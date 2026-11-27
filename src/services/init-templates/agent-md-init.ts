@@ -1,70 +1,44 @@
+import {findLockedUrls, type PublishState} from '../lock/lock-file.js'
 import type {AppConfig, DocEntryConfig} from '../../types/codoc-types.js'
 
-interface RoutingRule {
-  keywords: string[]
-  location: string
+const cleanPath = (p: string): string => p.replace(/\/\*\*?$/, '').replace(/\/$/, '')
+
+/** URLs Confluence connues dans le lock pour un fichier/dossier local (une par environnement publié). */
+function confluenceUrls(lock: PublishState | undefined, sourceFile: string): string[] {
+  return lock ? findLockedUrls(lock, sourceFile).map((u) => u.confluenceUrl) : []
 }
 
-function docRules(d: DocEntryConfig): RoutingRule[] {
-  const overrides = (d.keywordOverrides ?? []).map((o) => ({keywords: o.keywords, location: o.path}))
-  const baseKeywords = d.keywords?.length ? d.keywords : [d.confluence.title ?? d.path]
-  return [...overrides, {keywords: baseKeywords, location: d.path}]
+function docLine(path: string, topics: string[], lock: PublishState | undefined, master?: string): string {
+  const urls = confluenceUrls(lock, path)
+  const remote = urls.length ? ` - Confluence : ${urls.join(', ')}` : ''
+  const tag = master ? ` (${master})` : ''
+  return `\`${path}\`${tag}${remote}\n  À lire pour : ${topics.join(', ')}`
 }
 
-function renderRule(r: RoutingRule): string {
-  const contains = r.keywords.map((k) => JSON.stringify(k)).join(', ')
-  return `- when:\n    contains_any: [${contains}]\n  use: "${r.location}"`
+function docLines(d: DocEntryConfig, lock: PublishState | undefined): string[] {
+  const path = cleanPath(d.path)
+  const topics = d.keywords?.length ? d.keywords : [d.confluence.title ?? path]
+  const master = d.maintainedIn === 'confluence' ? 'Confluence fait foi' : undefined
+  const overrides = (d.keywordOverrides ?? []).map((o) => docLine(cleanPath(o.path), o.keywords, lock))
+  return [...overrides, docLine(path, topics, lock, master)].map((l) => `- ${l}`)
 }
 
-export function agentMdContent(config: AppConfig): string {
-  const rules = config.docs.flatMap(docRules)
+export function agentMdContent(config: AppConfig, lock?: PublishState): string {
+  const docs = config.docs.length
+    ? config.docs.flatMap((d) => docLines(d, lock)).join('\n')
+    : '_Aucune documentation indexée._'
 
-  const routing = rules.length
-    ? rules.map(renderRule).join('\n\n')
-    : '# (aucune documentation indexée pour ce projet)'
+  return `# Documentation du projet
 
-  const hasConfluenceDocs = config.docs.some((d) => d.maintainedIn === 'confluence')
+Avant de répondre sur un sujet listé ci-dessous, lis le fichier local correspondant et appuie-toi dessus plutôt que sur ta mémoire. Si plusieurs entrées correspondent, prends la plus spécifique. Si aucune ne correspond, cherche dans les fichiers de doc avant de lire le code.
 
-  const envsLines = config.atlassian.environments.length
-    ? config.atlassian.environments
-        .map((e) => `- \`${e.key}\` → baseUrl \`${e.baseUrl}\`, espace \`${e.spaceKey}\``)
-        .join('\n')
-    : '_Aucun environnement Confluence configuré._'
+${docs}
 
-  const confluenceSection = hasConfluenceDocs
-    ? `
-## CONFLUENCE
+## Réponse
 
-${envsLines}
-
-Pour une doc \`confluence\`, la page fait foi et \`codoc.lock\` (racine du projet) donne son URL :
-1. Cherche l'entrée dont \`sourceFile\` correspond au fichier \`use\` de la règle appliquée.
-2. \`confluenceUrl\` présent → lien direct.
-3. Absent (page pas encore publiée) → reconstruit avec \`{baseUrl}/wiki/spaces/{spaceKey}/pages/{confluencePageId}\`.
-`
-    : ''
-
-  return `# Documentation du projet - index pour agents IA
-
-## RÈGLES OBLIGATOIRES
-
-1. Avant de répondre, de proposer du code, ou de décrire un comportement existant : vérifie la section ROUTAGE.
-2. Une règle \`contains_any\` correspond au sujet → base ta réponse sur le fichier \`use\`, jamais sur ta mémoire générale ni une recherche libre dans le code. Plusieurs règles correspondent → privilégie celle dont le \`use\` est le plus spécifique (chemin le plus précis).
-3. Aucune règle ne correspond → dis-le explicitement, ne présume pas d'une source, puis appuie-toi sur une lecture directe du code.
-4. N'invente jamais un fichier ou une page Confluence absent de ce document.
-5. Termine toujours ta réponse au format défini dans FORMAT DE RÉPONSE.
-
-## ROUTAGE
-
-\`\`\`yaml
-${routing}
-\`\`\`
-${confluenceSection}
-## FORMAT DE RÉPONSE
-
-\`\`\`
-SOURCE: <fichier, code direct et/ou page Confluence associée dans le lock>
-RÉPONSE: <ta réponse>
-\`\`\`
+- Donne la réponse d'abord, en quelques lignes, sans préambule ni récapitulatif. Développe seulement si on te le demande ou si le sujet l'exige.
+- Si l'information manque dans la doc et le code, dis-le au lieu de supposer.
+- Si tu as lu de la doc pour répondre, termine par une ligne \`Sources :\` avec les chemins des fichiers locaux réellement ouverts et, le cas échéant, l'URL Confluence associée ci-dessus. Pas de numéros de ligne. Sans doc lue, omets cette ligne.
+- Ne cite jamais un fichier non ouvert ni une URL absente de cette liste.
 `
 }

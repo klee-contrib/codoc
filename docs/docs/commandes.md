@@ -31,6 +31,8 @@ Contrairement aux autres commandes (flag → `codoc.yaml` → prompt, cf. [Usage
 
 Synchronise chaque doc dans les deux sens selon son `maintainedIn`.
 
+En fin de `sync` (ainsi que de `publish` et `pull` quand ils mettent à jour `codoc.lock`), les contextes agent déjà générés (fichiers dédiés présents, ou bloc codoc dans `CLAUDE.md` / `copilot-instructions.md`) sont regénérés pour reporter les URL Confluence de `codoc.lock`. Aucune cible n'est créée.
+
 | Flag | Rôle |
 |---|---|
 | `--env <clé>` | Ne synchronise que cet environnement Confluence. Défaut : tous |
@@ -70,6 +72,15 @@ Affiche l'arborescence des documents déployés.
 | Flag | Rôle |
 |---|---|
 | `--env <clé>` | N'affiche que cet environnement Confluence. Défaut : tous |
+
+## `codoc get-url-from <chemin>`
+
+Affiche l'URL Confluence de la page publiée pour une doc locale (fichier `.md` ou dossier), d'après `codoc.lock` - sans appel réseau. Le chemin est relatif au projet ou absolu (`\`, `/**` et `/` final acceptés). Une URL par ligne, préfixée de l'environnement s'il y en a plusieurs ; code de sortie 1 si la doc n'a jamais été publiée. Utilisé par les outils tiers (ex. comutls) pour retrouver la page d'un fichier local.
+
+| Flag | Rôle |
+|---|---|
+| `--env <clé>` | Ne renvoie que la page de cet environnement. Défaut : tous |
+| `--json` | Sortie JSON : `{sourceFile, pages: [{environment, title, confluenceUrl}]}` |
 
 `pull` et `publish` demandent en fin de commande si le document importé/publié doit être ajouté à `codoc.yaml` (par défaut : oui). Répondre non (ou `--no-in-config`) laisse le fichier local et la page Confluence bien réels, mais ni `codoc.yaml` ni `codoc.lock` ne sont modifiés : usage volontairement "utilitaire", hors suivi - un futur `pull`/`publish` sur le même document ne le reconnaîtra pas via son ID (seul un rapprochement par titre peut s'appliquer), exactement comme pour quelqu'un qui n'utilise jamais la config.
 

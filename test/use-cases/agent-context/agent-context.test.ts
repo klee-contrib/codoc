@@ -6,6 +6,7 @@ import {describe, it} from 'node:test'
 
 import {InputRequest, InputsContext} from '../../../src/services/resolve-inputs.js'
 import {
+  detectGeneratedTargets,
   BLOCK_END,
   BLOCK_START,
   kiroSteeringContent,
@@ -151,5 +152,33 @@ describe('kiroSteeringContent', () => {
     const out = kiroSteeringContent('# corps')
     assert.strictEqual(out, '---\ninclusion: always\n---\n\n# corps')
     assert.ok(out.startsWith('---\n'))
+  })
+})
+
+describe('detectGeneratedTargets', () => {
+  it('ne retient que les fichiers dédiés présents et les fichiers partagés contenant le bloc codoc', () => {
+    const dir = tmpDir()
+    fs.writeFileSync(path.join(dir, 'CLAUDE.md'), 'instructions écrites à la main', 'utf8')
+    fs.mkdirSync(path.join(dir, '.github'), {recursive: true})
+    fs.writeFileSync(path.join(dir, '.github', 'copilot-instructions.md'), `intro
+${BLOCK_START}
+x
+`, 'utf8')
+    fs.mkdirSync(path.join(dir, '.kiro', 'steering'), {recursive: true})
+    fs.writeFileSync(path.join(dir, '.kiro', 'steering', 'codoc.md'), 'contenu', 'utf8')
+
+    assert.deepStrictEqual(detectGeneratedTargets(dir), ['copilot', 'kiro'])
+  })
+
+  it("détecte la cible agent via l'ancien emplacement .github/codoc-agent.md", () => {
+    const dir = tmpDir()
+    fs.mkdirSync(path.join(dir, '.github'), {recursive: true})
+    fs.writeFileSync(path.join(dir, '.github', 'codoc-agent.md'), 'ancien', 'utf8')
+
+    assert.deepStrictEqual(detectGeneratedTargets(dir), ['agent'])
+  })
+
+  it('renvoie une liste vide sur un projet sans contexte généré', () => {
+    assert.deepStrictEqual(detectGeneratedTargets(tmpDir()), [])
   })
 })

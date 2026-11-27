@@ -8,6 +8,8 @@ import {INPUTS, inConfigInputs} from '../../config/codoc-inputs.js'
 import {PROJECT_ROOT} from '../../config/codoc-paths.js'
 import {generateRandomCodocId} from '../../services/codoc-id.js'
 import {loadPublishState, savePublishState} from '../../services/lock/lock-file.js'
+import {printAgentContextRefresh} from '../../services/log/agent-context-printer.js'
+import {refreshAgentContexts} from '../agent-context/agent-context.js'
 import {log} from '../../services/log/logger.js'
 import {fileExists, isDirectory, readFile, toPosixPath} from '../../services/files-service.js'
 import {getDefaultBranch} from '../../services/git/default-branch.js'
@@ -320,6 +322,7 @@ export async function publish(inputPath: string, flags: PublishFlags = {}): Prom
     state.lastPublished = state.lastPublished || now
     savePublishState(state)
     log.success1('[UPDATED] codoc.lock mis à jour')
+    printAgentContextRefresh(refreshAgentContexts())
   }
 
   log.finalBanner('Publication terminée', {

@@ -1,9 +1,17 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import path from 'node:path'
 import {describe, it} from 'node:test'
 
 import {STATE_FILE} from '../../../src/config/codoc-paths.js'
-import {findLockedRef, loadPublishState, makePageState, savePublishState} from '../../../src/services/lock/lock-file.js'
+import {
+  findLockedRef,
+  findLockedUrls,
+  loadPublishState,
+  makePageState,
+  savePublishState,
+  toSourceFile,
+} from '../../../src/services/lock/lock-file.js'
 import type {PublishState} from '../../../src/services/lock/lock-file.js'
 
 describe('makePageState', () => {
@@ -64,41 +72,41 @@ describe('makePageState', () => {
   })
 })
 
-describe('findLockedRef', () => {
-  const lock: PublishState = {
-    lastPublished: '2026-01-01T00:00:00.000Z',
-    pages: {
-      a1: {
-        confluencePageId: '111',
-        environment: 'default',
-        title: 'Page A',
-        confluenceUrl: 'https://x/a',
-        sourceFile: 'doc/a.md',
-        publishedAt: '2026-01-01T00:00:00.000Z',
-        maintainedIn: 'code',
-      },
-      a2: {
-        confluencePageId: '111',
-        environment: 'preprod',
-        title: 'Page A (preprod)',
-        sourceFile: 'doc/a.md',
-        publishedAt: '2026-01-01T00:00:00.000Z',
-        maintainedIn: 'code',
-      },
-      folder1: {
-        confluencePageId: '222',
-        environment: 'default',
-        title: 'Dossier',
-        sourceFile: 'doc/folder',
-        publishedAt: '2026-01-01T00:00:00.000Z',
-        maintainedIn: 'code',
-        isFolder: true,
-        children: [{title: 'Enfant', confluencePageId: '333', sourceFile: 'doc/folder/child.md'}],
-      },
+const lock: PublishState = {
+  lastPublished: '2026-01-01T00:00:00.000Z',
+  pages: {
+    a1: {
+      confluencePageId: '111',
+      environment: 'default',
+      title: 'Page A',
+      confluenceUrl: 'https://x/a',
+      sourceFile: 'doc/a.md',
+      publishedAt: '2026-01-01T00:00:00.000Z',
+      maintainedIn: 'code',
     },
-  }
+    a2: {
+      confluencePageId: '111',
+      environment: 'preprod',
+      title: 'Page A (preprod)',
+      sourceFile: 'doc/a.md',
+      publishedAt: '2026-01-01T00:00:00.000Z',
+      maintainedIn: 'code',
+    },
+    folder1: {
+      confluencePageId: '222',
+      environment: 'default',
+      title: 'Dossier',
+      sourceFile: 'doc/folder',
+      publishedAt: '2026-01-01T00:00:00.000Z',
+      maintainedIn: 'code',
+      isFolder: true,
+      children: [{title: 'Enfant', confluencePageId: '333', sourceFile: 'doc/folder/child.md'}],
+    },
+  },
+}
 
-  it("trouve une entrée racine par (env, sourceFile)", () => {
+describe('findLockedRef', () => {
+  it('trouve une entrée racine par (env, sourceFile)', () => {
     const ref = findLockedRef(lock, 'default', 'doc/a.md')
     assert.deepEqual(ref, {confluencePageId: '111', confluenceUrl: 'https://x/a', title: 'Page A'})
   })
@@ -108,7 +116,7 @@ describe('findLockedRef', () => {
     assert.strictEqual(ref?.title, 'Page A (preprod)')
   })
 
-  it("trouve un enfant de dossier par sourceFile, sans confondre avec la racine du dossier", () => {
+  it('trouve un enfant de dossier par sourceFile, sans confondre avec la racine du dossier', () => {
     const ref = findLockedRef(lock, 'default', 'doc/folder/child.md')
     assert.deepEqual(ref, {confluencePageId: '333', confluenceUrl: undefined, title: 'Enfant'})
   })
@@ -117,13 +125,60 @@ describe('findLockedRef', () => {
     assert.strictEqual(findLockedRef(lock, 'inexistant', 'doc/a.md'), undefined)
   })
 
-  it("retourne undefined si le sourceFile ne correspond à rien (ni racine ni enfant)", () => {
+  it('retourne undefined si le sourceFile ne correspond à rien (ni racine ni enfant)', () => {
     assert.strictEqual(findLockedRef(lock, 'default', 'doc/inconnu.md'), undefined)
   })
 })
 
+describe('findLockedUrls', () => {
+  const withChildUrl: PublishState = {
+    ...lock,
+    pages: {
+      ...lock.pages,
+      folder1: {
+        ...lock.pages.folder1,
+        children: [
+          {title: 'Enfant', confluencePageId: '333', sourceFile: 'doc/folder/child.md', confluenceUrl: 'https://x/c'},
+        ],
+      },
+    },
+  }
+
+  it("renvoie l'URL de chaque environnement où la doc est publiée, en ignorant ceux sans URL", () => {
+    assert.deepEqual(findLockedUrls(lock, 'doc/a.md'), [
+      {environment: 'default', title: 'Page A', confluenceUrl: 'https://x/a'},
+    ])
+  })
+
+  it('trouve un enfant de dossier et filtre par environnement', () => {
+    assert.deepEqual(findLockedUrls(withChildUrl, 'doc/folder/child.md', 'default'), [
+      {environment: 'default', title: 'Enfant', confluenceUrl: 'https://x/c'},
+    ])
+    assert.deepEqual(findLockedUrls(withChildUrl, 'doc/folder/child.md', 'preprod'), [])
+  })
+
+  it('renvoie une liste vide pour une doc jamais publiée', () => {
+    assert.deepEqual(findLockedUrls(lock, 'doc/inconnu.md'), [])
+  })
+})
+
+describe('toSourceFile', () => {
+  const root = path.resolve('/projet')
+
+  it('ramène un chemin relatif ou absolu à la convention du lock (posix, relatif au projet)', () => {
+    assert.strictEqual(toSourceFile(path.join('doc', 'bl', 'bl-v4.md'), root), 'doc/bl/bl-v4.md')
+    assert.strictEqual(toSourceFile('./doc/a.md', root), 'doc/a.md')
+    assert.strictEqual(toSourceFile(path.join(root, 'doc', 'a.md'), root), 'doc/a.md')
+  })
+
+  it('retire le suffixe glob ou dossier', () => {
+    assert.strictEqual(toSourceFile('doc/bl/**', root), 'doc/bl')
+    assert.strictEqual(toSourceFile('doc/bl/', root), 'doc/bl')
+  })
+})
+
 describe('loadPublishState / savePublishState (round-trip réel sur STATE_FILE)', () => {
-  it('un état sauvegardé est relu à l\'identique (cache) et persiste bien tel quel sur disque', () => {
+  it("un état sauvegardé est relu à l'identique (cache) et persiste bien tel quel sur disque", () => {
     const before = fs.existsSync(STATE_FILE) ? fs.readFileSync(STATE_FILE, 'utf8') : undefined
     try {
       const state: PublishState = {

@@ -5,6 +5,7 @@ import {INPUTS} from '../../config/codoc-inputs.js'
 import {PROJECT_ROOT} from '../../config/codoc-paths.js'
 import {agentMdContent} from '../../services/init-templates/agent-md-init.js'
 import {ensureDir, fileExists, readFile, removePath, writeFile} from '../../services/files-service.js'
+import {loadPublishState} from '../../services/lock/lock-file.js'
 import {InputsContext, resolveInputs} from '../../services/resolve-inputs.js'
 import {
   AGENT_CONTEXT_TARGETS,
@@ -29,6 +30,23 @@ export function agentContext(keys: AgentContextTargetKey[], projectRoot: string 
   const warnings: string[] = []
   for (const key of keys) generateTarget(findTarget(key), projectRoot, created, warnings)
   return {created, warnings}
+}
+
+/**
+ * Cibles déjà générées dans le projet : fichier dédié présent (ou ancien `.github/codoc-agent.md`
+ * pour `agent`), ou fichier partagé contenant le bloc balisé codoc.
+ */
+export function detectGeneratedTargets(projectRoot: string = PROJECT_ROOT): AgentContextTargetKey[] {
+  return AGENT_CONTEXT_TARGETS.filter((t) => {
+    const absPath = path.join(projectRoot, t.relPath)
+    if (t.strategy === 'block') return fileExists(absPath) && readFile(absPath).includes(BLOCK_START)
+    return fileExists(absPath) || (t.key === 'agent' && fileExists(path.join(projectRoot, LEGACY_AGENT_MD_REL)))
+  }).map((t) => t.key)
+}
+
+/** Regénère les contextes agent déjà présents (ex. après un sync, pour reporter les nouvelles URL du lock). */
+export function refreshAgentContexts(projectRoot: string = PROJECT_ROOT): AgentContextResult {
+  return agentContext(detectGeneratedTargets(projectRoot), projectRoot)
 }
 
 /**
@@ -65,8 +83,15 @@ export async function resolveAgentContextTargets(
 function generateTarget(target: AgentContextTarget, projectRoot: string, created: string[], warnings: string[]): void {
   try {
     const config = getCodocConfig()
-    const body = agentMdContent(config)
-    const content = target.key === 'kiro' ? kiroSteeringContent(body) : body
+    const body = agentMdContent(config, loadPublishState())
+    const content =
+      target.key === 'kiro'
+        ? kiroSteeringContent(body)
+        : target.strategy === 'block'
+          ? `${body}
+Si une consigne écrite hors de ce bloc contredit celui-ci, elle prime.
+`
+          : body
     const absPath = path.join(projectRoot, target.relPath)
     const legacyAbsPath = path.join(projectRoot, LEGACY_AGENT_MD_REL)
     const hadLegacy = target.key === 'agent' && fileExists(legacyAbsPath)

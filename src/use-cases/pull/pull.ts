@@ -8,6 +8,8 @@ import {INPUTS, inConfigInputs} from '../../config/codoc-inputs.js'
 import {PROJECT_ROOT} from '../../config/codoc-paths.js'
 import {generateRandomCodocId} from '../../services/codoc-id.js'
 import {loadPublishState, makePageState, PublishState, savePublishState} from '../../services/lock/lock-file.js'
+import {printAgentContextRefresh} from '../../services/log/agent-context-printer.js'
+import {refreshAgentContexts} from '../agent-context/agent-context.js'
 import {log} from '../../services/log/logger.js'
 import {slugify} from '../../services/slugify.js'
 import {toPosixPath} from '../../services/files-service.js'
@@ -276,6 +278,7 @@ async function pullFolder(
       codocId,
     })
     await appendToDocsConfig(yamlEntry)
+    printAgentContextRefresh(refreshAgentContexts())
   } else {
     log.warning1(
       '[SKIPPED] codoc.yaml et codoc.lock non modifiés - import ponctuel, hors suivi ' +
@@ -425,6 +428,7 @@ export async function pull(flags: PullFlags): Promise<void> {
       state.lastPublished = state.lastPublished || now
       savePublishState(state)
       log.success1('[UPDATED] codoc.lock mis à jour')
+      printAgentContextRefresh(refreshAgentContexts())
     } else {
       log.warning1(
         '[SKIPPED] codoc.yaml et codoc.lock non modifiés - import ponctuel, hors suivi ' +

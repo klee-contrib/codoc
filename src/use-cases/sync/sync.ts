@@ -4,9 +4,11 @@
 import {getCodocConfig} from '../../config/codoc-config.js'
 import {closeDrawioRenderer} from '../../services/conversion/confluenceToMarkdown/diagrams/drawio-to-image.js'
 import {loadPublishState, PageState, savePublishState} from '../../services/lock/lock-file.js'
+import {printAgentContextRefresh} from '../../services/log/agent-context-printer.js'
 import {log} from '../../services/log/logger.js'
 import {getDefaultBranch} from '../../services/git/default-branch.js'
 import {resolveInputs} from '../../services/resolve-inputs.js'
+import {refreshAgentContexts} from '../agent-context/agent-context.js'
 import {DocTarget, listDocumentTargets} from '../shared/list-documents.js'
 import {EnvRegistry} from '../shared/confluence-client-registry.js'
 import {selectEnvs} from '../shared/env-select.js'
@@ -119,4 +121,6 @@ export async function sync(opts: SyncOptions = {}): Promise<void> {
 
   savePublishState({lastPublished: now, pages: newPages})
   log.endProcess(`codoc.lock mis à jour (${Object.keys(newPages).length} entrée(s)).`)
+
+  printAgentContextRefresh(refreshAgentContexts())
 }
