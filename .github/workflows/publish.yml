@@ -17,7 +17,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-          registry-url: https://registry.npmjs.org
 
       # Trusted Publishing nécessite npm >= 11.5.1
       - run: npm install -g npm@latest
@@ -26,4 +25,4 @@ jobs:
       - run: npm run lint
       - run: npm run test:ci
       - run: npm run build
-      - run: npm publish --access public
+      - run: npm publish --access public --loglevel verbose
