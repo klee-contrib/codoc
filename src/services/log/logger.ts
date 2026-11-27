@@ -1,5 +1,3 @@
-import {checkbox} from '@inquirer/prompts'
-
 const raw = (text: string): void => console.log(text)
 const warnRaw = (text: string): void => console.warn(text)
 
@@ -9,8 +7,7 @@ export const ansi = {
   green: (s: string) => `\x1b[32m${s}\x1b[0m`,
   yellow: (s: string) => `\x1b[33m${s}\x1b[0m`,
   cyan: (s: string) => `\x1b[36m${s}\x1b[0m`,
-  link: (text: string, url?: string): string =>
-    url ? `\x1b]8;;${url}\x1b\\${text}\x1b]8;;\x1b\\` : text,
+  link: (text: string, url?: string): string => (url ? `\x1b]8;;${url}\x1b\\${text}\x1b]8;;\x1b\\` : text),
 }
 
 const INDENT = ['', '  ', '   ', '     ', '        ']
@@ -125,6 +122,8 @@ export const log = {
     items: string[],
     options: {required?: boolean; pageSize?: number} = {},
   ): Promise<string[]> {
+    // Import à la demande : @inquirer/prompts charge des dizaines de fichiers, inutiles au démarrage.
+    const {checkbox} = await import('@inquirer/prompts')
     return checkbox<string>({
       choices: items.map((item) => ({name: item, value: item, checked: true})),
       loop: false,
