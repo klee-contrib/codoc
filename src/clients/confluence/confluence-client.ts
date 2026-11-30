@@ -1,6 +1,7 @@
 import { ConfluenceAttachmentsClient } from './clients/attachments-client.js'
 import { ConfluenceFoldersClient } from './clients/folders-client.js'
 import { ConfluencePagesClient } from './clients/pages-client.js'
+import { ConfluenceUsersClient } from './clients/users-client.js'
 import { ConfluenceConfig } from '../../types/codoc-types.js'
 import ky, { KyInstance } from 'ky'
 import { wikiBase } from './utils/confluence-url.js'
@@ -15,11 +16,13 @@ export function createConfluenceClient(
   const attachments = new ConfluenceAttachmentsClient(http)
   const pages = new ConfluencePagesClient(http, configuration)
   const folders = new ConfluenceFoldersClient(http)
+  const users = new ConfluenceUsersClient(http)
 
   return {
     pages,
     folders,
     attachments,
+    users,
     configuration,
     foldersV2Unavailable: false
   }

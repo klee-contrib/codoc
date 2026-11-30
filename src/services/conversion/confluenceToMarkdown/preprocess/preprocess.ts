@@ -130,13 +130,22 @@ function convertImages(html: string, imgRelPath?: string): string {
   );
 }
 
-// Cellule à <p> unique → contenu inline.
-// Ex. `<td><p>Contenu</p></td>` → `<td>Contenu</td>`
+// Cellule à <p> UNIQUE → contenu inline. Le contenu ne peut pas franchir un autre <p>/</p> (motif « tempéré ») :
+// sinon `[\s\S]*?` s'étirait jusqu'au prochain `</p></td>`, fusionnant les paragraphes en HTML invalide,
+// voire débordant sur les cellules suivantes (coût quadratique). `\b` : <pre>/<param> ne bloquent pas.
+// Un <p> porteur d'attributs (hors local-id) est conservé : son info (alignement…) survit au round-trip.
+// Ex. `<td><p>Contenu</p></td>` → `<td>Contenu</td>` ; `<td><p>A</p><p>B</p></td>` → inchangé
+const SINGLE_PARAGRAPH_CELL_RE =
+  /<(th|td)([^>]*)>\s*<p([^>]*)>((?:(?!<\/?p\b)[\s\S])*?)<\/p>\s*<\/(th|td)>/gi;
+
 function collapseSingleParagraphCells(html: string): string {
   return html.replace(
-    /<(th|td)([^>]*)>\s*<p[^>]*>([\s\S]*?)<\/p>\s*<\/(th|td)>/gi,
-    (match, open: string, attrs: string, content: string, close: string) =>
-      open.toLowerCase() === close.toLowerCase() ? `<${open}${attrs}>${content}</${close}>` : match,
+    SINGLE_PARAGRAPH_CELL_RE,
+    (match, open: string, attrs: string, pAttrs: string, content: string, close: string) => {
+      if (open.toLowerCase() !== close.toLowerCase()) return match;
+      if (pAttrs.replace(/\s+(?:ac:)?local-id="[^"]*"/g, "").trim()) return match;
+      return `<${open}${attrs}>${content}</${close}>`;
+    },
   );
 }
 
@@ -144,6 +153,25 @@ function collapseSingleParagraphCells(html: string): string {
 // Ex. `<ac:structured-macro ac:name="whiteboard">...</ac:structured-macro>` → `<div data-confluence-macro-preserved="1">...</div>`
 function preserveUnknownMacros(html: string): string {
   return html.replace(/<ac:structured-macro[\s\S]*?<\/ac:structured-macro>/g, (m) => preserveAsSentinel(m));
+}
+
+/** Libellé d'une mention dont le nom n'a pas pu être résolu (compte supprimé, 404, réseau…). */
+export const UNKNOWN_USER_LABEL = "Utilisateur inconnu";
+
+// Mention utilisateur → lien `user:<accountId>` (schéma relu par le publish, cf. markdownToConfluence/links.ts).
+// ri:local-id et le corps de lien éventuel sont abandonnés : Confluence régénère l'un et affiche le nom pour l'autre.
+// Doit passer APRÈS preserveUnknownMacros : un <ri:user> dans une macro préservée (échappée) reste intact.
+// Ex. `<ac:link><ri:user ri:account-id="712020:abc" ri:local-id="x" /></ac:link>` → `<a href="user:712020:abc">@Jean Dupont</a>`
+const USER_MENTION_RE =
+  /(?:<ac:link\b[^>]*>\s*)?<ri:user\b([^>]*?)\/?>(?:\s*<ac:(?:plain-text-)?link-body>[\s\S]*?<\/ac:(?:plain-text-)?link-body>)?(?:\s*<\/ac:link>)?/g;
+
+function convertUserMentions(html: string, userNames?: ReadonlyMap<string, string>): string {
+  return html.replace(USER_MENTION_RE, (match, attrs: string) => {
+    const accountId = attrs.match(/\bri:account-id="([^"]+)"/)?.[1];
+    if (!accountId) return match; // ancien format (ri:userkey/ri:username) : non géré, laissé au nettoyage final
+    const name = userNames?.get(accountId) ?? UNKNOWN_USER_LABEL;
+    return `<a href="user:${accountId}">@${escapeXml(name)}</a>`;
+  });
 }
 
 // Nettoyage final : attributs propriétaires, <hr>, balises ac:/ri: restantes.
@@ -157,7 +185,12 @@ function stripFinalArtifacts(html: string): string {
   return html.replace(/<\/?(?:ac|ri):[a-z-]+(?:\s[^>]*)?\/?>/g, "");
 }
 
-export function preprocessStorage(xml: string, imgRelPath?: string, baseUrl?: string): string {
+export function preprocessStorage(
+  xml: string,
+  imgRelPath?: string,
+  baseUrl?: string,
+  userNames?: ReadonlyMap<string, string>,
+): string {
   // Base URL Jira = domaine Confluence sans /wiki.
   const jiraBase = baseUrl ? baseUrl.replace(/\/wiki\/?$/, "").replace(/\/$/, "") : "";
 
@@ -173,6 +206,7 @@ export function preprocessStorage(xml: string, imgRelPath?: string, baseUrl?: st
     (html) => convertImages(html, imgRelPath),
     collapseSingleParagraphCells,
     preserveUnknownMacros,
+    (html) => convertUserMentions(html, userNames),
     stripFinalArtifacts,
   ];
 

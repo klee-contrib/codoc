@@ -6,6 +6,17 @@ import { PRESERVED_MACRO_ATTR } from "../shared/preserved-macros.js";
 
 let cached: TurndownService | undefined;
 
+// Contenu qu'une cellule de tableau pipe (une seule ligne, aucun attribut) ne peut pas représenter.
+const PIPE_CELL_BLOCK_TAGS = "p, ul, ol, table, blockquote, pre, div, h1, h2, h3, h4, h5, h6, hr, br";
+// (`align` n'y figure pas : gfm le traduit en `:---:`.)
+const PIPE_CELL_LOSSY_ATTRS = ["colspan", "rowspan", "style", "data-highlight-colour"];
+
+function isLossyInPipeCell(cell: any): boolean {
+  return (
+    PIPE_CELL_LOSSY_ATTRS.some((attr) => cell.hasAttribute?.(attr)) || !!cell.querySelector?.(PIPE_CELL_BLOCK_TAGS)
+  );
+}
+
 /** Instance mémoïsée : TurndownService + ses règles n'ont pas d'état entre deux `.turndown()`. */
 export function buildTurndown(): TurndownService {
   if (cached) return cached;
@@ -18,6 +29,16 @@ export function buildTurndown(): TurndownService {
   });
 
   td.use(gfm);
+
+  // gfm convertit en tableau pipe TOUTE table à ligne d'en-tête, quel que soit le contenu des cellules :
+  // un bloc (<p>, liste, <br>…) ou un attribut de cellule (couleur, fusion…) y casse la table ou s'y perd.
+  // Ces tables restent en HTML brut, comme celles sans en-tête (ajoutée après gfm → prioritaire).
+  td.addRule("lossy-heading-table", {
+    filter: (node: any) =>
+      node.nodeName === "TABLE" &&
+      Array.from(node.rows ?? []).some((row: any) => Array.from(row.cells ?? []).some(isLossyInPipeCell)),
+    replacement: (_content: string, node: any) => `\n\n${node.outerHTML}\n\n`,
+  });
 
   // <u> et <span style="color:…"> : pas d'équivalent GFM → conservés en HTML.
   td.addRule("underline", {

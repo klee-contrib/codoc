@@ -3,7 +3,7 @@ import { JIRA_KEY_PATTERN } from "../../shared/jira.js";
 import { RICH_BODY_MACRO_TYPES_PATTERN } from "../../shared/macro-types.js";
 import { findDivEnd } from "../../shared/read-storage-format.js";
 import { taskListDivToXml } from "./task-lists.js";
-import { buildJiraMacro } from "../links.js";
+import { buildJiraMacro, buildUserMention } from "../links.js";
 import { confluenceLanguage } from "../languages.js";
 
 const RAW_JIRA_LINK_RE = new RegExp(`<a\\s+href="([^"]*/browse/(${JIRA_KEY_PATTERN})[^"]*)"[^>]*>([^<]*)</a>`, "gi");
@@ -75,6 +75,14 @@ function rawJiraLinksToMacros(s: string): string {
   );
 }
 
+// Mention utilisateur dans du HTML brut (ex. cellule de table) → <ri:user>, comme `[@Nom](user:…)` hors HTML.
+// Ex. `<a href="user:712020:abc">@Jean Dupont</a>` → `<ac:link><ri:user ri:account-id="712020:abc" /></ac:link>`
+const rawUserMentionsToMacros = (s: string): string =>
+  s.replace(
+    /<a\s[^>]*?\bhref="user:([^"]+)"[^>]*>[\s\S]*?<\/a>/gi,
+    (_, accountId: string) => buildUserMention(unescapeXml(accountId.replace(/&quot;/g, '"'))),
+  );
+
 // Ex. `<img src="img/photo.png">` → `<ac:image><ri:attachment ri:filename="photo.png" /></ac:image>`
 function rawLocalImagesToAttachments(s: string): string {
   return s.replace(/<img\s[^>]*src="(?!https?:\/\/)([^"]+)"[^>]*\/?>/gi, (_, src: string) => {
@@ -130,6 +138,7 @@ const RAW_HTML_STEPS: Array<(s: string) => string> = [
   stripHtmlComments,
   rawBlockquotesToMacros,
   rawJiraLinksToMacros,
+  rawUserMentionsToMacros,
   rawLocalImagesToAttachments,
   rawExternalImagesToUrls,
   rawCodeBlocksToMacros,

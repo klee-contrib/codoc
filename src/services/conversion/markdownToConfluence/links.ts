@@ -44,6 +44,11 @@ export function buildJiraMacro(key: string, href: string): string {
 // accountId opaque, pas par un username (retiré côté Atlassian pour des raisons RGPD).
 const USER_MENTION_SCHEME = "user:";
 
+/** Mention Confluence Cloud (le libellé est ignoré : Confluence affiche le nom courant du compte). */
+export function buildUserMention(accountId: string): string {
+  return `<ac:link><ri:user ri:account-id="${escapeAttr(accountId)}" /></ac:link>`;
+}
+
 // Lien Markdown → forme Storage Format adaptée : carte Jira, macro jira, mention utilisateur, ou ancre simple.
 export function emitConfluenceLink(
   rawHref: string,
@@ -58,8 +63,7 @@ export function emitConfluenceLink(
     return buildJiraMacro(detectText.trim(), rawHref);
   }
   if (rawHref.toLowerCase().startsWith(USER_MENTION_SCHEME)) {
-    const accountId = rawHref.slice(USER_MENTION_SCHEME.length);
-    return `<ac:link><ri:user ri:account-id="${escapeAttr(accountId)}" /></ac:link>`;
+    return buildUserMention(rawHref.slice(USER_MENTION_SCHEME.length));
   }
   return `<a href="${escapeAttr(resolveHref(rawHref, title))}">${labelHtml}</a>`;
 }

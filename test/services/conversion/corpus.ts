@@ -277,14 +277,46 @@ export const XML_CASES: XmlCase[] = [
     xml: '<table><tbody><tr><td><p>para 1</p><p>para 2</p></td><td><blockquote data-macro-type="info"><p>info</p></blockquote></td></tr></tbody></table>',
   },
   {
+    // Plusieurs <p> : ne pas fusionner (auparavant `<td>A</p><p>B</td>`, HTML invalide).
+    name: "table-cell-multi-paragraph",
+    xml: '<table><tbody><tr><td><p local-id="1">Para A</p><p local-id="2">Para B</p></td><td><p>Seul</p></td></tr></tbody></table>',
+  },
+  {
+    // <p> + liste : ne pas déborder jusqu'au `</p></td>` de la cellule voisine.
+    name: "table-cell-p-then-list",
+    xml: "<table><tbody><tr><td><p>Intro</p><ul><li><p>item</p></li></ul></td><td><p>Voisine</p></td></tr></tbody></table>",
+  },
+  {
+    // <p> stylé : conservé (alignement), un <p> à local-id seul reste dépliable.
+    name: "table-cell-styled-paragraph",
+    xml: '<table><tbody><tr><th><p style="text-align: center;"><strong>Nombre de test</strong></p></th><th><p local-id="abc">Simple</p></th></tr></tbody></table>',
+  },
+  {
+    // `\b` : <pre> n'est pas un <p> - la cellule reste une cellule à paragraphe unique.
+    name: "table-cell-paragraph-with-pre",
+    xml: "<table><tbody><tr><td><p>avant <pre>x</pre> après</p></td></tr></tbody></table>",
+  },
+  {
     name: "hr-with-attrs",
     xml: '<p>Avant</p><hr data-x="1" /><p>Après</p>',
   },
   {
-    // Limitation connue : aucun convertisseur dédié pour <ri:user> - la mention est
-    // supprimée silencieusement (pas de "@Nom" ni d'avertissement). Voir preprocess.ts.
+    // Sans résolution de noms (pas de fetchUserName) : libellé « Utilisateur inconnu ».
     name: "user-mention",
     xml: '<p>Mention à <ri:user ri:account-id="712020:70035bdf" ri:local-id="7fcbba39" /></p>',
+  },
+  {
+    name: "user-mention-ac-link",
+    xml: '<p>Présentation par <ac:link><ri:user ri:account-id="712020:91979af7" ri:local-id="0b796cce" /></ac:link></p>',
+  },
+  {
+    name: "user-mention-two-in-paragraph",
+    xml: '<p><ac:link><ri:user ri:account-id="712020:aaaa" /></ac:link> et <ac:link><ri:user ri:local-id="x" ri:account-id="712020:bbbb" /></ac:link> valident.</p>',
+  },
+  {
+    // Table → HTML brut au pull : la mention y reste `<a href="user:…">`, reconvertie par sanitizeRawHtml au publish.
+    name: "user-mention-in-table-cell",
+    xml: '<table><tbody><tr><td><p>Présentation par <ac:link><ri:user ri:account-id="712020:aaaa" ri:local-id="1" /></ac:link></p><p>Démonstration par <ac:link><ri:user ri:account-id="712020:bbbb" ri:local-id="2" /></ac:link></p></td></tr></tbody></table>',
   },
   {
     name: "nested-list-in-cell",

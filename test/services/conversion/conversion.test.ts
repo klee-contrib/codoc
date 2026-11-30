@@ -81,7 +81,7 @@ describe('conversion golden-master', () => {
   })
 
   describe('round-trip (conf → md → conf)', () => {
-    const names = ['whiteboard-unknown-macro', 'drawio-adf', 'status-macro-standalone', 'status-macro-inline']
+    const names = ['whiteboard-unknown-macro', 'drawio-adf', 'status-macro-standalone', 'status-macro-inline', 'user-mention', 'user-mention-in-table-cell', 'table-cell-multi-paragraph', 'table-cell-styled-paragraph']
 
     for (const name of names) {
       const c = XML_CASES.find((x) => x.name === name)!
