@@ -35,11 +35,15 @@ atlassian:
 # Désactive complètement cette vérification.
 # autoUpdate: false
 
+# Outil de résolution des conflits du sync (docs maintainedIn both) : vscode, idea, none, ou une
+# commande avec $BASE $LOCAL $REMOTE $MERGED. Surchargé par CODOC_MERGE_TOOL. Défaut : VS Code s'il est dans le PATH.
+# mergeTool: idea
+
 docs:
   - codocId: ${codocId}        # identifiant stable (lien yaml ↔ codoc.lock) - unique, ne pas réutiliser
     path: ${docRelPath}
-    maintainedIn: code          # code → .md publie sur Confluence | confluence → Confluence publie en local
-    # generateSummary: false    # désactive le sommaire (macro toc) en haut de page - défaut : true (maintainedIn: code uniquement)
+    # maintainedIn: code        # absent = both (modifiable des deux côtés, merge au sync) | code → .md publie sur Confluence | confluence → Confluence publie en local
+    # generateSummary: false    # désactive le sommaire (macro toc) en haut de page - défaut : true (pages publiées depuis le code)
     keywords: ["codoc", "comment fonctionne la synchro Confluence"]  # mots-clés de routage - alimentent codoc-agent.md
     # Pour une entrée dossier/glob (path se terminant par /* ou /**), affine le routage par
     # sous-chemin - les keywords ci-dessus restent le repli pour tout le reste du dossier :

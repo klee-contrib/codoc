@@ -2,6 +2,7 @@ import {
   AppConfig,
   DocEntryConfig,
   GitLabConfig,
+  MaintainedIn,
 } from '../types/codoc-types.js'
 import {hasNoAtlassianEnvironments, parseAtlassianEnvironments} from './codoc-config-atlassian.js'
 import {
@@ -15,6 +16,13 @@ import {
 export {onlySingleEnv, resolveDocEnvironmentByKey as resolveDocEnvironment} from './codoc-config-atlassian.js'
 
 let cache: AppConfig | undefined
+
+// Valeur yaml (ou saisie) → MaintainedIn ; absente/inconnue → `both` (maintenue des deux côtés).
+// Ex. `parseMaintainedIn("Code")` → `"code"`, `parseMaintainedIn(undefined)` → `"both"`
+export function parseMaintainedIn(raw: string | undefined): MaintainedIn {
+  const v = raw?.trim().toLowerCase()
+  return v === 'code' || v === 'confluence' ? v : 'both'
+}
 
 function parseGitlab(raw: RawGitLab | undefined): GitLabConfig {
   return {baseUrl: raw?.baseUrl, defaultBranch: raw?.defaultBranch}
@@ -31,7 +39,7 @@ function parseDocs(raw: RawDocEntry[] | undefined): DocEntryConfig[] {
   return (raw ?? []).map((doc) => ({
     codocId: doc.codocId?.toString(),
     path: doc.path,
-    maintainedIn: doc.maintainedIn === 'confluence' ? 'confluence' : 'code',
+    maintainedIn: parseMaintainedIn(doc.maintainedIn),
     env: doc.env,
     imagesDir: doc.imagesDir,
     keywords: asStringList(doc.keywords),
@@ -58,6 +66,7 @@ export function getCodocConfig(): AppConfig {
     atlassian: {environments: parseAtlassianEnvironments(raw)},
     gitlab: parseGitlab(raw.gitlab),
     docs: parseDocs(raw.docs),
+    mergeTool: raw.mergeTool,
   }
 
   return cache
@@ -66,7 +75,12 @@ export function getCodocConfig(): AppConfig {
 export function getCodocConfigOrEmpty(): AppConfig {
   const raw = loadRawConfig()
   if (hasNoAtlassianEnvironments(raw)) {
-    return {atlassian: {environments: []}, gitlab: parseGitlab(raw.gitlab), docs: parseDocs(raw.docs)}
+    return {
+      atlassian: {environments: []},
+      gitlab: parseGitlab(raw.gitlab),
+      docs: parseDocs(raw.docs),
+      mergeTool: raw.mergeTool,
+    }
   }
   return getCodocConfig()
 }

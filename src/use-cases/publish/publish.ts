@@ -3,7 +3,7 @@
 import path from 'path'
 
 import {pageUrl} from '../../clients/confluence/utils/confluence-url.js'
-import {getCodocConfigOrEmpty, onlySingleEnv} from '../../config/codoc-config.js'
+import {getCodocConfigOrEmpty, onlySingleEnv, parseMaintainedIn} from '../../config/codoc-config.js'
 import {INPUTS, inConfigInputs} from '../../config/codoc-inputs.js'
 import {PROJECT_ROOT} from '../../config/codoc-paths.js'
 import {generateRandomCodocId} from '../../services/codoc-id.js'
@@ -172,13 +172,14 @@ async function collectPublishInput(
     // Applicable aussi bien à une page unique qu'à un dossier (préfixe chaque page générée) - cf.
     // buildDocTarget/buildFolderHierarchy dans list-documents.ts.
     prefix: {flag: flags.prefix, existing: kept?.confluence.titlePrefix, optional: true},
-    // code → le .md local fait foi ; confluence → la page fait foi (source de vérité pour les
-    // prochains `codoc sync` - n'affecte pas la publication en cours, toujours code → Confluence).
-    maintainedIn: {flag: flags.maintainedIn, existing: kept?.maintainedIn, suggested: 'code'},
+    // both (défaut) → merge 3-way ; code → le .md local fait foi ; confluence → la page fait foi
+    // (source de vérité pour les prochains `codoc sync` - n'affecte pas la publication en cours,
+    // toujours code → Confluence).
+    maintainedIn: {flag: flags.maintainedIn, existing: kept?.maintainedIn, suggested: 'both'},
   })
   const title = answers.title
   const titlePrefix = answers.prefix || undefined
-  const maintainedIn: MaintainedIn = answers.maintainedIn.toLowerCase() === 'confluence' ? 'confluence' : 'code'
+  const maintainedIn = parseMaintainedIn(answers.maintainedIn)
 
   const syntheticDoc: DocEntryConfig = {
     codocId,
@@ -318,7 +319,7 @@ export async function publish(inputPath: string, flags: PublishFlags = {}): Prom
   // 6. Persistance yaml (résolue via --in-config) + lock, uniquement si on garde une trace de cette doc.
   const addToConfig = await maybePersistYamlEntry(input, flags.inConfig, adHoc)
   if (addToConfig) {
-    state.pages[input.codocId] = published
+    state.pages[input.codocId] = {...published, maintainedIn: input.maintainedIn}
     state.lastPublished = state.lastPublished || now
     savePublishState(state)
     log.success1('[UPDATED] codoc.lock mis à jour')

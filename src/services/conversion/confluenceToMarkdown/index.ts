@@ -1,6 +1,6 @@
 import { convertDrawioBlocksToImages, DrawioAttachmentFetcher } from "./diagrams/drawio-diagrams.js";
 import { preprocessStorage } from "./preprocess/preprocess.js";
-import { buildTurndown } from "./turndown.js";
+import { buildTurndown, resolveLineStartEscapes } from "./turndown.js";
 
 export { preprocessStorage } from "./preprocess/preprocess.js";
 
@@ -17,13 +17,30 @@ function formatTableBlocks(md: string): string {
   );
 }
 
+// Lignes faites seulement d'espaces (ou des `>` d'une citation), laissées par Turndown dans les listes aérées :
+// vidées, car un publish → pull ne les reproduit pas. Blocs de code délimités épargnés.
+// Ex. `"-   un\n    \n    suite"` → `"-   un\n\n    suite"`
+function trimBlankLines(md: string): string {
+  let fence: string | undefined;
+  return md
+    .split("\n")
+    .map((line) => {
+      const marker = line.match(/^[\s>]*(`{3,}|~{3,})(.*)$/);
+      if (marker && !fence) fence = marker[1];
+      else if (marker && marker[1][0] === fence?.[0] && marker[1].length >= fence.length && !marker[2].trim()) fence = undefined;
+      else if (!fence && /^[\s>]*$/.test(line)) return line.trimEnd();
+      return line;
+    })
+    .join("\n");
+}
+
 export function confluenceStorageToMarkdown(
   storageXml: string,
   imgRelPath?: string,
   baseUrl?: string,
 ): string {
   const html = preprocessStorage(storageXml, imgRelPath, baseUrl); // Etape 1 : Storage Format → HTML (prétraitement des macros, etc.)
-  return formatTableBlocks(buildTurndown().turndown(html).trim()); // Etape 2 : HTML → Markdown (Turndown + règles Confluence)
+  return formatTableBlocks(trimBlankLines(resolveLineStartEscapes(buildTurndown().turndown(html)).trim())); // Etape 2 : HTML → Markdown (Turndown + règles Confluence)
 }
 
 export interface MarkdownPageOptions {

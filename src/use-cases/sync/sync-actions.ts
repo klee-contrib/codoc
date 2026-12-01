@@ -6,6 +6,7 @@ import path from 'path'
 import {pageUrl} from '../../clients/confluence/utils/confluence-url.js'
 import {syncDecisions} from '../../config/codoc-inputs.js'
 import {renderConfluencePage} from '../../services/conversion/markdownToConfluence/index.js'
+import {restoreInlineCommentMarkers} from '../../services/conversion/shared/inline-comments.js'
 import {findLockedRef, LockChild, makePageState, PageState, PublishState} from '../../services/lock/lock-file.js'
 import {log} from '../../services/log/logger.js'
 import {ConfirmInput} from '../../services/resolve-inputs.js'
@@ -13,7 +14,8 @@ import {AppConfig, ConfluenceConfig} from '../../types/codoc-types.js'
 import {DocTarget} from '../shared/list-documents.js'
 import {EnvRegistry} from '../shared/confluence-client-registry.js'
 import {fetchPageOrUndefined} from '../shared/fetch-page.js'
-import {renderRemotePageToLocal} from '../shared/render-remote-page.js'
+import {docSourceMarks, DocSourceMarks, localDrawioReader} from '../shared/local-drawio-files.js'
+import {imgRelPathFor, renderRemotePageToLocal} from '../shared/render-remote-page.js'
 import {uploadPageAttachments} from './attachment-upload.js'
 import {parentNum, urlOf} from './sync-helpers.js'
 import {SyncEntry} from './sync-entries.js'
@@ -41,6 +43,8 @@ export interface SyncCtx {
    * il se rabat sur le lien GitLab avec avertissement (comme tout autre cache miss). Limitation
    * connue et acceptée (même famille que les autres dépendances au lock), pas résolue ici. */
   lock: PublishState
+  /** Faux en mode non interactif (CI) : un conflit de merge (maintainedIn both) est alors ignoré, pas résolu. */
+  interactive?: boolean
 }
 
 // ─────────────────────────────── Helpers ───────────────────────────────
@@ -69,7 +73,23 @@ function renderTarget(
     generatedAt: ctx.generatedAt,
     generateSummary: t.generateSummary,
     resolveMdLink: (sourceFile) => findLockedRef(ctx.lock, t.env.key, sourceFile)?.confluenceUrl,
+    imgRelPath: imgRelPathFor(t.sourceFile, t.imagesDir),
+    readLocalDrawio: localDrawioReader(t.imagesDir),
   })
+}
+
+// Le .md ne porte pas les commentaires inline : leurs marqueurs sont repris de la version actuelle de la page,
+// autour du même texte. Texte commenté modifié ou supprimé → commentaire détaché (signalé).
+async function keepInlineComments(client: ConfluenceClient, pageId: string, xml: string, title: string): Promise<string> {
+  const current = await fetchPageOrUndefined(client, pageId)
+  if (!current) return xml
+  const {xml: withMarkers, lost} = restoreInlineCommentMarkers(xml, current.storageXml)
+  if (lost.length > 0) {
+    log.warning2(
+      `"${title}" : ${lost.length} commentaire(s) inline détaché(s), leur texte n'existe plus (ils restent sur la page, sans ancrage).`,
+    )
+  }
+  return withMarkers
 }
 
 // Crée/màj la page (id valide → update en place, sinon création qui, en cas de conflit de titre,
@@ -83,13 +103,21 @@ async function publishPage(
   attachments: Array<{filename: string; content: string}>,
   parentId: number | undefined,
   existingId: string | undefined,
-): Promise<{id: string; _links?: {webui?: string}}> {
+): Promise<{id: string; _links?: {webui?: string}; version: number}> {
   const onTitleConflict = (_existingPageId: string, existingUrl: string) =>
     confirm(syncDecisions.adoptPage(t.title, existingUrl))
-  const published = await createOrUpdatePage(client, t.title, xml, parentId, existingId, onTitleConflict)
-  await uploadPageAttachments(client, published.id, xml, t.imagesDir, attachments)
+  const body = existingId ? await keepInlineComments(client, existingId, xml, t.title) : xml
+  const published = await createOrUpdatePage(client, t.title, body, parentId, existingId, onTitleConflict)
+  await uploadPageAttachments(client, published.id, body, t.imagesDir, attachments)
   await pushKeywordLabels(client, published.id, t.keywords)
-  return published
+  // Relu après pièces jointes/labels : base exacte du prochain merge 3-way (maintainedIn both).
+  const version = await client.pages.getVersionNumber(published.id)
+  return {...published, version}
+}
+
+/** Version Confluence + empreintes du .md publié et de ses .drawio, à mémoriser dans le lock. */
+function syncMarks(t: DocTarget, version: number): {confluenceVersion: number} & DocSourceMarks {
+  return {confluenceVersion: version, ...docSourceMarks(t.markdown, t.imagesDir)}
 }
 
 // Lève si le parentPageId de l'entrée n'existe ni comme page ni comme dossier.
@@ -116,7 +144,7 @@ export function confluenceState(
     title,
     url: pageUrl(env.baseUrl, env.spaceKey, pageId),
     sourceFile: entry.relPath,
-    maintainedIn: 'confluence',
+    maintainedIn: entry.maintainedIn,
     publishedAt: now,
   })
 }
@@ -149,6 +177,8 @@ async function publishMulti(
   entry: SyncEntry,
   targets: DocTarget[],
   prevChildren: LockChild[] | undefined,
+  /** Enfants à ne pas republier (inchangés des deux côtés ou conflit ignoré) : entrée de lock reprise telle quelle. */
+  keepAsIs?: Map<string, LockChild>,
 ): Promise<PageState> {
   const client = await ctx.registry.connect(env)
   const prevBySource = new Map((prevChildren ?? []).map((c) => [c.sourceFile, c]))
@@ -176,6 +206,11 @@ async function publishMulti(
     const parentId = file.parentFolderKey
       ? Number(resolvedFolderIds.get(file.parentFolderKey) ?? file.parentPageId)
       : parentNum(file.parentPageId)
+    const kept = keepAsIs?.get(file.sourceFile)
+    if (kept) {
+      children.push(kept)
+      continue
+    }
     const {xml, attachments} = renderTarget(ctx, file)
     const existingId = prevBySource.get(file.sourceFile)?.confluencePageId
     log.itemPublished({env: env.key, isUpdate: Boolean(existingId), title: file.title})
@@ -185,6 +220,7 @@ async function publishMulti(
       confluencePageId: published.id,
       sourceFile: file.sourceFile,
       confluenceUrl: pageUrl(env.baseUrl, env.spaceKey, published.id),
+      ...syncMarks(file, published.version),
     })
   }
 
@@ -204,7 +240,7 @@ async function publishMulti(
     title: entry.title ?? entry.path,
     sourceFile: entry.relPath,
     publishedAt: ctx.now,
-    maintainedIn: 'code',
+    maintainedIn: entry.maintainedIn,
     ...(targets.some((t) => t.isFolder) ? {isFolder: true} : {}),
     children,
   }
@@ -215,6 +251,7 @@ export async function publishCode(
   entry: SyncEntry,
   existingId?: string,
   prevChildren?: LockChild[],
+  keepAsIs?: Map<string, LockChild>,
 ): Promise<PageState | undefined> {
   const env = entry.env
   const client = await ctx.registry.connect(env)
@@ -228,7 +265,7 @@ export async function publishCode(
 
   if (entry.kind !== 'page') {
     await assertParentExists(client, entry)
-    return publishMulti(ctx, env, entry, targets, prevChildren)
+    return publishMulti(ctx, env, entry, targets, prevChildren, keepAsIs)
   }
 
   const t = targets[0]
@@ -242,8 +279,9 @@ export async function publishCode(
     title: t.title,
     url: urlOf(env, published),
     sourceFile: t.sourceFile,
-    maintainedIn: 'code',
+    maintainedIn: entry.maintainedIn,
     publishedAt: ctx.now,
+    ...syncMarks(t, published.version),
   })
 }
 
@@ -255,6 +293,10 @@ export async function pullPageToLocal(
   id: string,
 ): Promise<PageState> {
   const page = await client.pages.fetchPage(id)
-  await renderRemotePageToLocal(client, page, entry.relPath, entry.imagesDir)
-  return confluenceState(entry, entry.env, id, page.title, ctx.now)
+  const markdown = await renderRemotePageToLocal(client, page, entry.relPath, entry.imagesDir)
+  return {
+    ...confluenceState(entry, entry.env, id, page.title, ctx.now),
+    ...(page.version !== undefined ? {confluenceVersion: page.version} : {}),
+    ...docSourceMarks(markdown, entry.imagesDir),
+  }
 }

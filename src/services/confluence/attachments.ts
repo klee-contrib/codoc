@@ -1,6 +1,3 @@
-import {readFile} from 'node:fs/promises'
-import {basename} from 'node:path'
-
 import {ConfluenceAttachmentsClient} from '../../clients/confluence/clients/attachments-client.js'
 import {
   AttachmentDownload,
@@ -89,15 +86,4 @@ export async function uploadAttachmentBuffer(
   mimeType = 'application/octet-stream',
 ): Promise<void> {
   await uploadAttachmentBlob(attachments, pageId, filename, new Blob([new Uint8Array(buffer)], {type: mimeType}))
-}
-
-export async function uploadAttachmentFile(
-  attachments: ConfluenceAttachmentsClient,
-  pageId: string,
-  filePath: string,
-  mimeType = 'application/octet-stream',
-): Promise<void> {
-  const buffer = await readFile(filePath)
-
-  await uploadAttachmentBuffer(attachments, pageId, basename(filePath), buffer, mimeType)
 }

@@ -3,7 +3,7 @@ import path from 'path'
 import {ConfluencePage} from '../../clients/confluence/clients/pages-client.js'
 import {ConfluenceClient} from '../../clients/confluence/confluence-client.js'
 import {pageUrl} from '../../clients/confluence/utils/confluence-url.js'
-import {getCodocConfigOrEmpty, onlySingleEnv} from '../../config/codoc-config.js'
+import {getCodocConfigOrEmpty, onlySingleEnv, parseMaintainedIn} from '../../config/codoc-config.js'
 import {INPUTS, inConfigInputs} from '../../config/codoc-inputs.js'
 import {PROJECT_ROOT} from '../../config/codoc-paths.js'
 import {generateRandomCodocId} from '../../services/codoc-id.js'
@@ -21,6 +21,7 @@ import {matchEnvByDomain} from '../shared/env-select.js'
 import {AdHocEnv, confirmPersistAdHocEnvOrSkip, resolveAdHocEnv} from '../shared/ad-hoc-env.js'
 import {closeDrawioRenderer} from '../../services/conversion/confluenceToMarkdown/diagrams/drawio-to-image.js'
 import {fetchPageOrUndefined} from '../shared/fetch-page.js'
+import {docSourceMarks} from '../shared/local-drawio-files.js'
 import {fetchFolderDescendants, pulledPagesToChildren, pullFolderToLocal} from '../shared/pull-folder.js'
 import {renderRemotePageToLocal} from '../shared/render-remote-page.js'
 import {cleanDocPath} from '../sync/sync-entries.js'
@@ -113,12 +114,12 @@ async function collectImportAnswers(
       suggested: page.parentId ?? confluence.defaultParentPageId,
       optional: true,
     },
-    // code → le .md local fait foi ; confluence → la page Confluence fait foi.
-    maintainedIn: {flag: flags.maintainedIn, existing: kept?.maintainedIn, suggested: 'confluence'},
+    // both (défaut) → merge 3-way au sync ; code → le .md local fait foi ; confluence → la page fait foi.
+    maintainedIn: {flag: flags.maintainedIn, existing: kept?.maintainedIn, suggested: 'both'},
     // Toujours résolu (vide → ignore) : le téléchargeur ne fait rien si le XML n'en référence aucune.
     imagesDir: {flag: flags.imagesDir, existing: kept?.imagesDir, suggested: 'doc/img', optional: true},
   })
-  const maintainedIn: MaintainedIn = answers.maintainedIn.toLowerCase() === 'code' ? 'code' : 'confluence'
+  const maintainedIn = parseMaintainedIn(answers.maintainedIn)
 
   return {
     localPath: answers.localPath,
@@ -204,12 +205,12 @@ async function pullFolder(
   const answers = await resolveInputs(INPUTS, {
     localFolder: {flag: flags.localPath, suggested: `doc/${slugify(rootPage.title)}/`},
     folderParentPageId: {suggested: rootPage.parentId ?? client.configuration.defaultParentPageId, optional: true},
-    maintainedIn: {flag: flags.maintainedIn, suggested: 'confluence'},
+    maintainedIn: {flag: flags.maintainedIn, suggested: 'both'},
     imagesDir: {flag: flags.imagesDir, suggested: 'doc/img', optional: true},
   })
   const localFolder = toPosixPath(answers.localFolder).replace(/\/?$/, '/')
   const parentPageId = answers.folderParentPageId ?? ''
-  const maintainedIn: MaintainedIn = answers.maintainedIn.toLowerCase() === 'code' ? 'code' : 'confluence'
+  const maintainedIn = parseMaintainedIn(answers.maintainedIn)
   const imagesDir = answers.imagesDir || undefined
 
   log.blank()
@@ -386,7 +387,7 @@ export async function pull(flags: PullFlags): Promise<void> {
     log.blank()
     log.step1('Conversion en Markdown')
 
-    await renderRemotePageToLocal(client, page, localPath, imagesDir)
+    const markdown = await renderRemotePageToLocal(client, page, localPath, imagesDir)
     log.success1(`[PULL] Fichier sauvegardé : ${path.resolve(PROJECT_ROOT, localPath)}`)
 
     // 8. Intégration dans codoc.yaml + codoc.lock : flag --in-config → prompt unique en fin de
@@ -424,6 +425,8 @@ export async function pull(flags: PullFlags): Promise<void> {
         sourceFile: localPath,
         maintainedIn,
         publishedAt: now,
+        confluenceVersion: page.version,
+        ...docSourceMarks(markdown, imagesDir),
       })
       state.lastPublished = state.lastPublished || now
       savePublishState(state)
@@ -436,10 +439,11 @@ export async function pull(flags: PullFlags): Promise<void> {
       )
     }
 
-    const maintainedHint =
-      maintainedIn === 'confluence'
-        ? `${maintainedIn} (Confluence fait foi → sync régénère le .md local)`
-        : `${maintainedIn} (le code fait foi → sync régénère la page Confluence)`
+    const maintainedHint = {
+      confluence: 'confluence (Confluence fait foi → sync régénère le .md local)',
+      code: 'code (le code fait foi → sync régénère la page Confluence)',
+      both: 'both (modifiable des deux côtés → sync fusionne les changements)',
+    }[maintainedIn]
     const nextSteps = addToConfig
       ? `1. Révise le Markdown généré dans ${localPath}\n2. Lance codoc sync pour re-synchroniser`
       : `1. Révise le Markdown généré dans ${localPath}\n2. Import hors suivi - codoc.yaml et codoc.lock non modifiés`

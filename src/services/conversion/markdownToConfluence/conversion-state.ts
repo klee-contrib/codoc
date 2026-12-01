@@ -9,6 +9,8 @@ export interface ConversionOptions {
   gitlab?: { baseUrl?: string; branch?: string };
   /** Résout un lien relatif vers un autre .md publié → URL Confluence, si connue (cf. sync-actions.ts). */
   resolveMdLink?: MdLinkResolver;
+  /** Dossier d'images de la page, relatif au .md : un lien vers un fichier de ce dossier devient une pièce jointe. */
+  imgRelPath?: string;
 }
 
 let convCtx: ConversionOptions = {};

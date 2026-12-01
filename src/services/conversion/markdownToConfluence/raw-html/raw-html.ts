@@ -1,15 +1,19 @@
-import { escapeXml, unescapeXml } from "../../shared/xml-escaping.js";
+import { decodeHtmlEntities, escapeXml, unescapeXml } from "../../shared/xml-escaping.js";
 import { JIRA_KEY_PATTERN } from "../../shared/jira.js";
-import { RICH_BODY_MACRO_TYPES_PATTERN } from "../../shared/macro-types.js";
-import { findDivEnd } from "../../shared/read-storage-format.js";
+import { ADF_PANEL_MARKERS, RICH_BODY_MARKERS_PATTERN, macroForMarker } from "../../shared/macro-types.js";
+import { adfPanelXml } from "../../shared/adf-panel.js";
+import { findDivEnd, findElementEnd } from "../../shared/read-storage-format.js";
 import { taskListDivToXml } from "./task-lists.js";
 import { buildJiraMacro } from "../links.js";
+import { crossPageImageXml, pageLinkXml, parsePageHref } from "../../shared/page-link-ref.js";
+import { acImageOpenTag } from "../../shared/image-attachments.js";
 import { confluenceLanguage } from "../languages.js";
 
 const RAW_JIRA_LINK_RE = new RegExp(`<a\\s+href="([^"]*/browse/(${JIRA_KEY_PATTERN})[^"]*)"[^>]*>([^<]*)</a>`, "gi");
+const RAW_BLOCKQUOTE_MACRO_START_RE = new RegExp(`<blockquote[^>]*data-macro-type="(?:${RICH_BODY_MARKERS_PATTERN})"[^>]*>`, "gi");
 const RAW_BLOCKQUOTE_MACRO_RE = new RegExp(
-  `<blockquote([^>]*)data-macro-type="(${RICH_BODY_MACRO_TYPES_PATTERN})"([^>]*)>([\\s\\S]*?)</blockquote>`,
-  "gi",
+  `^<blockquote([^>]*)data-macro-type="(${RICH_BODY_MARKERS_PATTERN})"([^>]*)>([\\s\\S]*)</blockquote>$`,
+  "i",
 );
 
 // <div data-ac-task-list> → <ac:task-list>.
@@ -30,19 +34,20 @@ function expandTaskListDivs(html: string): string {
 }
 
 // Restaure le XML d'origine depuis la sentinelle (2 formats : base64 écrit sur disque, ou XML échappé en mémoire).
+// `keep` reçoit le XML restauré et renvoie ce qui le remplace (le XML lui-même par défaut).
 // Ex. `<div data-confluence-macro="PGFjOnN0cnVjdHVyZWQtbWFjcm8vPg==">...</div>` → `<ac:structured-macro/>`
-function restorePreservedMacros(html: string): string {
+function restorePreservedMacros(html: string, keep: (xml: string) => string = (xml) => xml): string {
   let s = html;
   if (s.includes("data-confluence-macro=")) {
     s = s.replace(
       /<div[^>]*\sdata-confluence-macro="([^"]*)"[^>]*>\s*<\/div>/gi,
-      (_, b64: string) => Buffer.from(b64, "base64").toString("utf-8"),
+      (_, b64: string) => keep(Buffer.from(b64, "base64").toString("utf-8")),
     );
   }
   if (s.includes("data-confluence-macro-preserved")) {
     s = s.replace(
       /<div[^>]*data-confluence-macro-preserved[^>]*>([\s\S]*?)<\/div>/gi,
-      (_, escaped: string) => unescapeXml(escaped),
+      (_, escaped: string) => keep(unescapeXml(escaped)),
     );
   }
   return s;
@@ -50,20 +55,25 @@ function restorePreservedMacros(html: string): string {
 
 const stripHtmlComments = (s: string): string => s.replace(/<!--[\s\S]*?-->/g, "");
 
-// <blockquote data-macro-type> → <ac:structured-macro> (tables HTML brutes).
-// Ex. `<blockquote data-macro-type="info">Attention</blockquote>` → `<ac:structured-macro ac:name="info"><ac:rich-text-body>Attention</ac:rich-text-body></ac:structured-macro>`
+// <blockquote data-macro-type> (marqueur de panneau) → <ac:structured-macro> ou extension ADF (tables HTML brutes).
+// Ex. `<blockquote data-macro-type="warning">Attention</blockquote>` → `<ac:structured-macro ac:name="note"><ac:rich-text-body>Attention</ac:rich-text-body></ac:structured-macro>`
+// Citations imbriquées (expand contenant info) : de la dernière à la première, donc les internes d'abord.
 function rawBlockquotesToMacros(s: string): string {
-  return s.replace(
-    RAW_BLOCKQUOTE_MACRO_RE,
-    (fullMatch, _before, type: string, _after, content: string) => {
-      const title = fullMatch.match(/data-macro-title="([^"]*)"/i)?.[1]?.trim() ?? "";
-      const lines = [`<ac:structured-macro ac:name="${type}">`];
+  const starts = [...s.matchAll(RAW_BLOCKQUOTE_MACRO_START_RE)].map((m) => m.index);
+  for (const start of starts.reverse()) {
+    const end = findElementEnd(s, start, "blockquote");
+    const macro = s.slice(start, end).replace(RAW_BLOCKQUOTE_MACRO_RE, (_, before: string, marker: string, after: string, content: string) => {
+      if (ADF_PANEL_MARKERS.includes(marker.toLowerCase())) return adfPanelXml(marker.toLowerCase(), content);
+      const title = (before + after).match(/data-macro-title="([^"]*)"/i)?.[1]?.trim() ?? "";
+      const lines = [`<ac:structured-macro ac:name="${macroForMarker(marker) ?? "info"}">`];
       if (title) lines.push(`  <ac:parameter ac:name="title">${escapeXml(title)}</ac:parameter>`);
       lines.push(`  <ac:rich-text-body>${content}</ac:rich-text-body>`);
       lines.push(`</ac:structured-macro>`);
       return lines.join("\n");
-    },
-  );
+    });
+    s = s.slice(0, start) + macro + s.slice(end);
+  }
+  return s;
 }
 
 // <a href=".../browse/KEY">KEY</a> → macro jira (si le texte == la clé et Jira configuré).
@@ -75,19 +85,65 @@ function rawJiraLinksToMacros(s: string): string {
   );
 }
 
-// Ex. `<img src="img/photo.png">` → `<ac:image><ri:attachment ri:filename="photo.png" /></ac:image>`
+// Lien de page (forme écrite au pull, ex. dans un tableau) → `<ac:link>` + `<ri:page>`.
+// Ex. `<a href="confluence-page://EP/T">T</a>` → `<ac:link><ri:page ri:space-key="EP" ri:content-title="T" /><ac:link-body>T</ac:link-body></ac:link>`
+const rawPageLinksToAcLinks = (s: string): string =>
+  s.replace(/<a\s[^>]*?href="(confluence-page:[^"]*)"[^>]*>([\s\S]*?)<\/a>/gi, (full, href: string, body: string) => {
+    const ref = parsePageHref(decodeHtmlEntities(href));
+    return ref ? pageLinkXml(ref, body) : full;
+  });
+
+// Balise `<ac:image>` d'un `<img>` : texte alternatif, largeur et mise en page (`data-layout`) gardés au pull.
+// Sans mise en page ni largeur : image dans le texte (`ac:inline`) ; largeur seule : image ancien éditeur.
+// Ex. `<img src="img/a.png" alt="a" width="400" data-layout="center">` → `<ac:image ac:align="center" ac:alt="a" ac:custom-width="true" ac:layout="center" ac:width="400">`
+function rawImageOpenTag(tag: string): string {
+  const layout = tagAttr(tag, "data-layout");
+  const width = tagAttr(tag, "width");
+  return acImageOpenTag({ alt: tagAttr(tag, "alt"), width, layout, inline: !layout && !width });
+}
+
+function tagAttr(tag: string, name: string): string | undefined {
+  const v = tag.match(new RegExp(`\\s${name}="([^"]*)"`, "i"))?.[1];
+  return v === undefined ? undefined : decodeHtmlEntities(v);
+}
+
+// Vidéo locale (écrite au pull) → pièce jointe affichée en lecteur par Confluence (`<ac:image>`), centrée par défaut.
+// `</video>` resté seul (vidéo coupée en jetons HTML dans un paragraphe) retiré.
+// Ex. `<video src="img/v.mp4" controls data-layout="center">\n</video>` → `<ac:image ac:align="center" ac:alt="v.mp4" ac:layout="center"><ri:attachment ri:filename="v.mp4" /></ac:image>`
+function rawLocalVideosToAttachments(s: string): string {
+  const out = s.replace(
+    /<video\s[^>]*src="(?![a-z][\w+.-]*:|\/)([^"]+)"[^>]*>(?:\s*<\/video>)?/gi,
+    (tag: string, src: string) => {
+      const filename = src.split("/").pop() ?? src;
+      const open = acImageOpenTag({
+        alt: tagAttr(tag, "alt") ?? decodeHtmlEntities(filename),
+        width: tagAttr(tag, "width"),
+        layout: tagAttr(tag, "data-layout") ?? "center",
+      });
+      return `${open}<ri:attachment ri:filename="${filename}" /></ac:image>`;
+    },
+  );
+  return /<video\b/i.test(out) ? out : out.replace(/<\/video>/gi, "");
+}
+
+// Ex. `<img src="img/photo.png">` → `<ac:image ac:inline="true"><ri:attachment ri:filename="photo.png" /></ac:image>`
+// `title="confluence-page:…"` (image d'une autre page, écrit au pull) → `<ri:attachment>` contenant le `<ri:page>` source.
 function rawLocalImagesToAttachments(s: string): string {
-  return s.replace(/<img\s[^>]*src="(?!https?:\/\/)([^"]+)"[^>]*\/?>/gi, (_, src: string) => {
+  return s.replace(/<img\s[^>]*src="(?!https?:\/\/)([^"]+)"[^>]*\/?>/gi, (tag: string, src: string) => {
     const filename = src.split("/").pop() ?? src;
-    return `<ac:image><ri:attachment ri:filename="${filename}" /></ac:image>`;
+    const title = tag.match(/\stitle="([^"]*)"/i)?.[1];
+    const sourcePage = title ? parsePageHref(decodeHtmlEntities(title)) : undefined;
+    const open = rawImageOpenTag(tag);
+    if (sourcePage) return crossPageImageXml(decodeHtmlEntities(filename), sourcePage, open);
+    return `${open}<ri:attachment ri:filename="${filename}" /></ac:image>`;
   });
 }
 
-// Ex. `<img src="https://x.com/p.png">` → `<ac:image><ri:url ri:value="https://x.com/p.png" /></ac:image>`
+// Ex. `<img src="https://x.com/p.png">` → `<ac:image ac:inline="true"><ri:url ri:value="https://x.com/p.png" /></ac:image>`
 const rawExternalImagesToUrls = (s: string): string =>
   s.replace(
     /<img\s[^>]*src="(https?:\/\/[^"]+)"[^>]*\/?>/gi,
-    (_, url: string) => `<ac:image><ri:url ri:value="${url}" /></ac:image>`,
+    (tag: string, url: string) => `${rawImageOpenTag(tag)}<ri:url ri:value="${url}" /></ac:image>`,
   );
 
 // Ex. `<pre><code class="language-js">const x = 1</code></pre>` → `<ac:structured-macro ac:name="code">...<![CDATA[const x = 1]]>...</ac:structured-macro>`
@@ -96,7 +152,7 @@ function rawCodeBlocksToMacros(s: string): string {
     /<pre><code(?:\s+class="language-([^"]+)")?>([\s\S]*?)<\/code><\/pre>/gi,
     (_, lang: string | undefined, code: string) => {
       const cfLang = confluenceLanguage(lang);
-      const decoded = unescapeXml(code); // entités introduites par escapeXml au pull
+      const decoded = decodeHtmlEntities(code); // entités du HTML sérialisé au pull (`&lt;`, `&amp;`, `&nbsp;`…)
       const lines: string[] = [`<ac:structured-macro ac:name="code">`];
       if (cfLang && cfLang !== "none") lines.push(`  <ac:parameter ac:name="language">${cfLang}</ac:parameter>`);
       lines.push(`  <ac:plain-text-body><![CDATA[${decoded}]]></ac:plain-text-body>`);
@@ -114,34 +170,61 @@ const stripUnsupportedTags = (s: string): string =>
     "",
   );
 
-// <span> sans couleur → contenu seul (garde les <span style="color:…">).
+// <span> sans couleur ni statut → contenu seul (garde les <span style="color:…"> et <span data-confluence-status>,
+// ce dernier écrit à la main sans `style`, converti ensuite en macro status).
 // Ex. `<span class="foo">Texte</span>` → `Texte`
 const stripNonColorSpans = (s: string): string =>
   s
-    .replace(/<span(?![^>]*\bcolor\b)[^>]*>([\s\S]*?)<\/span>/gi, "$1")
-    .replace(/<span(?![^>]*\bcolor\b)[^>]*>/gi, "");
+    .replace(/<span(?![^>]*\b(?:color|data-confluence-status)\b)[^>]*>([\s\S]*?)<\/span>/gi, "$1")
+    .replace(/<span(?![^>]*\b(?:color|data-confluence-status)\b)[^>]*>/gi, "");
 
-// Attributs propriétaires retirés (whitelist : data-card-appearance, data-layout, data-confluence-status).
+// Attributs propriétaires retirés (whitelist : data-card-appearance, data-layout, data-table-width, data-confluence-status,
+// data-highlight-colour = couleur de fond d'une cellule).
 // Ex. `<p local-id="abc" data-foo="x">Texte</p>` → `<p>Texte</p>`
 const stripProprietaryAttributes = (s: string): string =>
-  s.replace(/\s+(?:local-id|ac:local-id|data-(?!(?:card-appearance|layout|confluence-status)\b)[\w-]+)="[^"]*"/gi, "");
+  s.replace(
+    /\s+(?:local-id|ac:local-id|data-(?!(?:card-appearance|layout|table-width|confluence-status|highlight-colour)\b)[\w-]+)="[^"]*"/gi,
+    "",
+  );
 
-const RAW_HTML_STEPS: Array<(s: string) => string> = [
-  stripHtmlComments,
+// Balises vides fermées (le Storage Format est du XHTML). Ex. `<col style="width: 10px;">` → `<col style="width: 10px;" />`
+const closeVoidTags = (s: string): string => s.replace(/<(br|hr|col|wbr)\b((?:\s+[^\s>/]+(?:="[^"]*")?)*)\s*\/?>/gi, "<$1$2 />");
+
+// Reconversion en XML du HTML produit au pull (citations typées, images, code, liens Jira).
+const RAW_HTML_CONVERSIONS: Array<(s: string) => string> = [
   rawBlockquotesToMacros,
   rawJiraLinksToMacros,
+  rawPageLinksToAcLinks,
   rawLocalImagesToAttachments,
+  rawLocalVideosToAttachments,
   rawExternalImagesToUrls,
   rawCodeBlocksToMacros,
+];
+const convertRawHtml = (s: string): string => RAW_HTML_CONVERSIONS.reduce((acc, step) => step(acc), s);
+
+const RAW_HTML_CLEANUPS: Array<(s: string) => string> = [
   stripUnsupportedTags,
   stripNonColorSpans,
   stripProprietaryAttributes,
+  closeVoidTags,
 ];
 
+// Image locale relative (forme des anciens pulls) ; les `src` absolus ou à schéma du XML Confluence d'origine restent.
+const rawRelativeImagesToAttachments = (s: string): string =>
+  s.replace(/<img\s[^>]*src="(?![a-z][\w+.-]*:|\/)([^"]+)"[^>]*\/?>/gi, (_, src: string) =>
+    `<ac:image><ri:attachment ri:filename="${src.split("/").pop() ?? src}" /></ac:image>`);
+
+// XML d'une macro préservée : restauré tel quel, ni nettoyé ni reconverti (ses <img>, liens et <div> sont ceux de Confluence).
+// Seules les formes sans ambiguïté laissées par les anciens pulls (contenu converti avant la préservation) sont reconverties.
+const restorePreservedXml = (xml: string): string =>
+  rawRelativeImagesToAttachments(rawBlockquotesToMacros(expandTaskListDivs(restorePreservedMacros(xml))));
+
 export function sanitizeRawHtml(html: string): string {
-  // Expansion des task-lists et restauration des macros AVANT le stripping des div.
-  let processed = expandTaskListDivs(html);
-  processed = restorePreservedMacros(processed);
-  for (const step of RAW_HTML_STEPS) processed = step(processed);
-  return processed.trim();
+  // Expansion des task-lists AVANT le stripping des div.
+  let processed = stripHtmlComments(expandTaskListDivs(html));
+  // Macros préservées mises de côté pendant le nettoyage, puis réinjectées.
+  const preserved: string[] = [];
+  processed = restorePreservedMacros(processed, (xml) => `\uE002${preserved.push(restorePreservedXml(xml)) - 1}\uE002`);
+  processed = RAW_HTML_CLEANUPS.reduce((acc, step) => step(acc), convertRawHtml(processed));
+  return processed.replace(/\uE002(\d+)\uE002/g, (_, i: string) => preserved[Number(i)]).trim();
 }

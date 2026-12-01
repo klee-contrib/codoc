@@ -1,0 +1,274 @@
+{
+  "Codoc : Panneau Info": {
+    "prefix": [
+      "codoc-panel-info"
+    ],
+    "body": [
+      "> [info${1: Titre}]",
+      "> ${0:Contenu}"
+    ],
+    "description": "macro info (panneau bleu) - Blockquote typé > [info]. Titre facultatif dans les crochets : > [info Mon titre]. Chaque ligne du contenu commence par > ."
+  },
+  "Codoc : Panneau Réussite": {
+    "prefix": [
+      "codoc-panel-success"
+    ],
+    "body": [
+      "> [success${1: Titre}]",
+      "> ${0:Contenu}"
+    ],
+    "description": "macro tip (panneau vert) - Blockquote typé > [success]. Titre facultatif dans les crochets : > [success Mon titre]. Chaque ligne du contenu commence par > ."
+  },
+  "Codoc : Panneau Avertissement": {
+    "prefix": [
+      "codoc-panel-warning"
+    ],
+    "body": [
+      "> [warning${1: Titre}]",
+      "> ${0:Contenu}"
+    ],
+    "description": "macro note (panneau jaune) - Blockquote typé > [warning]. Titre facultatif dans les crochets : > [warning Mon titre]. Chaque ligne du contenu commence par > ."
+  },
+  "Codoc : Panneau Erreur": {
+    "prefix": [
+      "codoc-panel-error"
+    ],
+    "body": [
+      "> [error${1: Titre}]",
+      "> ${0:Contenu}"
+    ],
+    "description": "macro warning (panneau rouge) - Blockquote typé > [error]. Titre facultatif dans les crochets : > [error Mon titre]. Chaque ligne du contenu commence par > ."
+  },
+  "Codoc : Panneau Note": {
+    "prefix": [
+      "codoc-panel-note"
+    ],
+    "body": [
+      "> [note]",
+      "> ${0:Contenu}"
+    ],
+    "description": "panneau note violet (extension ADF, sans titre) - Blockquote typé > [note]. Chaque ligne du contenu commence par > ."
+  },
+  "Codoc : Bloc dépliable": {
+    "prefix": [
+      "codoc-expand"
+    ],
+    "body": [
+      "> [expand ${1:Titre}]",
+      "> ${0:Contenu}"
+    ],
+    "description": "macro expand - Contenu replié sous un titre cliquable : > [expand Titre]. Peut contenir d'autres panneaux."
+  },
+  "Codoc : Citation": {
+    "prefix": [
+      "codoc-quote"
+    ],
+    "body": [
+      "> [quote]",
+      "> ${0:Texte cité}"
+    ],
+    "description": "citation <blockquote> - Citation native : > [quote]. Attention, un > sans marqueur publie un panneau Info."
+  },
+  "Codoc : Colonnes (2)": {
+    "prefix": [
+      "codoc-layout-2"
+    ],
+    "body": [
+      "<!-- layout ${1|two_equal,two_left_sidebar,two_right_sidebar|} ${2|default,wide,full-width|} -->",
+      "",
+      "<!-- column -->",
+      "",
+      "${3:Colonne 1}",
+      "",
+      "<!-- column -->",
+      "",
+      "${0:Colonne 2}",
+      "",
+      "<!-- /layout -->"
+    ],
+    "description": "<ac:layout-section> à 2 cellules - Section à 2 colonnes, au premier niveau du document (pas dans une liste ni un panneau). Les commentaires sont invisibles au rendu Markdown. Largeur : default, wide ou full-width, suivie d'une largeur en px facultative."
+  },
+  "Codoc : Colonnes (3)": {
+    "prefix": [
+      "codoc-layout-3"
+    ],
+    "body": [
+      "<!-- layout ${1|three_equal,three_with_sidebars|} ${2|default,wide,full-width|} -->",
+      "",
+      "<!-- column -->",
+      "",
+      "${3:Colonne 1}",
+      "",
+      "<!-- column -->",
+      "",
+      "${4:Colonne 2}",
+      "",
+      "<!-- column -->",
+      "",
+      "${0:Colonne 3}",
+      "",
+      "<!-- /layout -->"
+    ],
+    "description": "<ac:layout-section> à 3 cellules - Section à 3 colonnes, au premier niveau du document. Même syntaxe que les colonnes (2)."
+  },
+  "Codoc : Extrait": {
+    "prefix": [
+      "codoc-excerpt"
+    ],
+    "body": [
+      "<!-- excerpt${1::nom} -->",
+      "",
+      "${0:Contenu}",
+      "",
+      "<!-- /excerpt -->"
+    ],
+    "description": "macro excerpt - Contenu réutilisable par la macro « Inclure un extrait » d'autres pages. Nom facultatif : <!-- excerpt:nom -->."
+  },
+  "Codoc : Statut": {
+    "prefix": [
+      "codoc-status"
+    ],
+    "body": [
+      "<span data-confluence-status=\"${1|Green,Yellow,Red,Blue,Purple,Grey|}\">${0:Statut}</span>"
+    ],
+    "description": "macro status - Pastille colorée. Couleurs : Green, Yellow, Red, Blue, Purple, Grey."
+  },
+  "Codoc : Date": {
+    "prefix": [
+      "codoc-date"
+    ],
+    "body": [
+      "📅 ${1:${CURRENT_YEAR}-${CURRENT_MONTH}-${CURRENT_DATE}}"
+    ],
+    "description": "élément <time> - Date Confluence (pastille calendrier) : 📅 AAAA-MM-JJ."
+  },
+  "Codoc : Émoticône Atlassian": {
+    "prefix": [
+      "codoc-emoticon"
+    ],
+    "body": [
+      ":${1|info,check_mark,cross_mark,warning,question_mark,note,plus,minus,light_bulb_on,light_bulb_off,yellow_star,red_star,green_star,blue_star|}:"
+    ],
+    "description": "<ac:emoticon> - Code court Atlassian entre :. Reconnus : :info:, :check_mark:, :cross_mark:, :warning:, :question_mark:, :note:, :plus:, :minus:, :light_bulb_on:, :light_bulb_off:, :yellow_star:, :red_star:, :green_star:, :blue_star:. Les emoji Unicode passent tels quels."
+  },
+  "Codoc : Texte coloré": {
+    "prefix": [
+      "codoc-colored-text"
+    ],
+    "body": [
+      "<span style=\"color: ${1:#de350b}\">${0:texte}</span>"
+    ],
+    "description": "<span style=\"color: …\"> - Texte en couleur : seul l'attribut style=\"color: …\" est conservé sur un <span>."
+  },
+  "Codoc : Mention utilisateur": {
+    "prefix": [
+      "codoc-mention"
+    ],
+    "body": [
+      "[@${1:Prénom Nom}](user:${2:accountId})"
+    ],
+    "description": "<ac:link><ri:user ri:account-id> - Mention d'un utilisateur par son accountId Atlassian (visible dans l'URL de son profil)."
+  },
+  "Codoc : Lien vers une page Confluence": {
+    "prefix": [
+      "codoc-page-link"
+    ],
+    "body": [
+      "[${1:libellé}](<confluence-page://${2:ESPACE}/${3:Titre de la page}>)"
+    ],
+    "description": "<ac:link><ri:page> - Lien vers une page par son titre. Espace facultatif (confluence-page:Titre = même espace), ancre facultative (#Section). Les <…> autorisent espaces et crochets dans le titre. Un lien relatif vers un autre .md publié fonctionne aussi."
+  },
+  "Codoc : Image": {
+    "prefix": [
+      "codoc-image"
+    ],
+    "body": [
+      "![${1:description}](${2:img/}${3:image.png})"
+    ],
+    "description": "<ac:image> + pièce jointe - Image du dossier d'images de la page, publiée en pièce jointe. Seule dans son paragraphe : centrée ; dans du texte : en ligne. Un .drawio du même nom à côté du PNG est republié en diagramme draw.io."
+  },
+  "Codoc : Pièce jointe": {
+    "prefix": [
+      "codoc-attachment"
+    ],
+    "body": [
+      "[${1:document.pdf}](${2:img/}$1)"
+    ],
+    "description": "macro view-file - Lien vers un fichier (PDF, Excel…) du dossier d'images de la page, publié en pièce jointe avec aperçu."
+  },
+  "Codoc : Liste de tâches": {
+    "prefix": [
+      "codoc-task-list"
+    ],
+    "body": [
+      "- [ ] ${1:Tâche à faire}",
+      "- [x] ${0:Tâche terminée}"
+    ],
+    "description": "<ac:task-list> - Cases à cocher : - [ ] à faire, - [x] fait."
+  },
+  "Codoc : Bloc de code": {
+    "prefix": [
+      "codoc-code"
+    ],
+    "body": [
+      "```${1|bash,javascript,json,yaml,sql,java,python,xml,powershell,none,actionscript3,csharp,coldfusion,cpp,css,delphi,diff,erlang,groovy,html,javafx,lua,perl,php,ruby,scala,vbnet|}",
+      "${0:code}",
+      "```"
+    ],
+    "description": "macro code - Macro code avec numéros de ligne. Langages Confluence : actionscript3, bash, csharp, coldfusion, cpp, css, delphi, diff, erlang, groovy, html, java, javafx, javascript, json, lua, none, perl, php, powershell, python, ruby, scala, sql, vbnet, xml, yaml. Alias acceptés (ex. ts → javascript) ; langage inconnu → none."
+  },
+  "Codoc : Diagramme Mermaid": {
+    "prefix": [
+      "codoc-mermaid"
+    ],
+    "body": [
+      "```mermaid",
+      "flowchart LR",
+      "  A[\"${1:Début}\"]",
+      "  B[\"${2:Fin}\"]",
+      "  A --> B$0",
+      "```"
+    ],
+    "description": "macro draw.io + pièce jointe .drawio - Diagramme Mermaid converti en diagramme draw.io éditable dans Confluence. Déclarez chaque nœud (A[\"libellé\"]) avant de le relier."
+  },
+  "Codoc : Ticket Jira": {
+    "prefix": [
+      "codoc-jira-issue"
+    ],
+    "body": [
+      "[${1:PROJ-123}](${2:https://jira.example.com}/browse/$1)"
+    ],
+    "description": "macro jira - Lien dont le texte est exactement la clé du ticket et l'URL contient /browse/. Nécessite jira.serverId (ou jira.server) dans codoc.yaml, sinon simple lien."
+  },
+  "Codoc : Graphique Jira": {
+    "prefix": [
+      "codoc-jira-chart"
+    ],
+    "body": [
+      "```jira-chart",
+      "{",
+      "  \"jql\": \"${1:project = PROJ}\",",
+      "  \"serverId\": \"${2:serverId}\",",
+      "  \"periodName\": \"${3|daily,weekly,monthly,quarterly,yearly|}\",",
+      "  \"daysprevious\": ${4:180}",
+      "}",
+      "```"
+    ],
+    "description": "macro jirachart - Graphique Jira dynamique (créés vs résolus par défaut). jql et serverId obligatoires ; JSON invalide → bloc laissé tel quel. Aperçu local facultatif : <!-- jira-chart-preview --> suivi d'une image juste avant le bloc."
+  },
+  "Codoc : Rapport eazyBI": {
+    "prefix": [
+      "codoc-eazybi-report"
+    ],
+    "body": [
+      "```eazybi-report",
+      "{",
+      "  \"accountId\": \"${1:accountId}\",",
+      "  \"reportId\": \"${2:reportId}\",",
+      "  \"height\": ${3:450}",
+      "}",
+      "```"
+    ],
+    "description": "macro jira-report-gadget - Rapport eazyBI dynamique. accountId et reportId obligatoires ; options : selectedPages, height, showHeader, showBorder, enableExport… Aperçu local facultatif : <!-- eazybi-preview --> suivi d'une image juste avant le bloc."
+  }
+}

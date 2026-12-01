@@ -6,7 +6,7 @@ import {PROJECT_ROOT} from '../../config/codoc-paths.js'
 import {findLockedRef, loadPublishState, PublishState} from '../../services/lock/lock-file.js'
 import {log} from '../../services/log/logger.js'
 import {slugify} from '../../services/slugify.js'
-import {collectFiles, readFile, toPosixPath} from '../../services/files-service.js'
+import {collectFiles, fileExists, readFile, toPosixPath} from '../../services/files-service.js'
 import {ConfluenceConfig, DocEntryConfig, MaintainedIn} from '../../types/codoc-types.js'
 
 // Markdown → texte du premier titre H1, s'il existe.
@@ -101,10 +101,12 @@ function deriveTarget(
   const sourceFile = toPosixPath(path.relative(PROJECT_ROOT, filePath))
 
   // Pour `confluence`, le vrai titre vient du lock (dernier pull) - le H1 local peut être absent ou trompeur.
-  const lockedTitle = doc.maintainedIn === 'confluence' ? findLockedRef(lock, env.key, sourceFile)?.title : undefined
+  // Pour `both`, le H1 local prime (éditable des deux côtés) ; le lock ne sert que de repli.
+  const lockedTitle = doc.maintainedIn === 'code' ? undefined : findLockedRef(lock, env.key, sourceFile)?.title
+  const h1 = extractH1(markdown)
+  const fromContent = doc.maintainedIn === 'both' ? (h1 ?? lockedTitle) : (lockedTitle ?? h1)
 
-  const baseTitle =
-    (isSingleFile ? conf.title : undefined) ?? lockedTitle ?? extractH1(markdown) ?? capitalizeFirst(filenameWithoutExt)
+  const baseTitle = (isSingleFile ? conf.title : undefined) ?? fromContent ?? capitalizeFirst(filenameWithoutExt)
   const title = `${conf.titlePrefix ?? ''}${baseTitle}`
 
   const id = slugify(filenameWithoutExt)
@@ -207,6 +209,15 @@ export async function expandDocEntry(
   lock: PublishState = loadPublishState(),
 ): Promise<DocTarget[]> {
   const targets: DocTarget[] = []
+
+  // `both` fichier unique absent localement (supprimé, ou pas encore tiré) : cible vide, le sync décide.
+  if (doc.maintainedIn === 'both' && !isFolderPath(doc.path)) {
+    const filePath = path.resolve(PROJECT_ROOT, normalizeDocPath(doc.path).cleanPath)
+    if (filePath.endsWith('.md') && !fileExists(filePath)) {
+      targets.push(deriveTarget(filePath, '', doc, true, env, lock))
+      return targets
+    }
+  }
 
   if (doc.maintainedIn === 'confluence') {
     if (isFolderPath(doc.path)) {

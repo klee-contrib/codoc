@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import {describe, it} from 'node:test'
 
-import {convertDrawioBlocksToImages} from '../../../../../src/services/conversion/confluenceToMarkdown/diagrams/drawio-diagrams.js'
+import {convertDrawioBlocksToImages, drawioAttachments, drawioPngFilenames} from '../../../../../src/services/conversion/confluenceToMarkdown/diagrams/drawio-diagrams.js'
 
 function tmpImagesDir(): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'codoc-drawio-images-'))
@@ -84,5 +84,33 @@ describe('convertDrawioBlocksToImages', () => {
     assert.deepEqual(requested, ['a.drawio', 'b.drawio'])
     assert.strictEqual(result, xml)
     fs.rmSync(imagesDir, {recursive: true, force: true})
+  })
+
+  it('écrit la pièce jointe .drawio brute à côté du PNG, même si le rendu échoue (le diagramme n’est jamais perdu)', async () => {
+    const imagesDir = tmpImagesDir()
+    const xml = `${CLASSIC_MACRO('Archi')}${CLASSIC_MACRO('Flux.drawio')}`
+    const contents: Record<string, string> = {Archi: '<mxfile>archi</mxfile>', 'Flux.drawio': '<mxfile>flux</mxfile>'}
+
+    const result = await convertDrawioBlocksToImages(xml, async (name) => contents[name], imagesDir, 'img')
+
+    assert.strictEqual(result, xml) // rendu impossible (pas de mxGraphModel) → blocs conservés
+    assert.strictEqual(fs.readFileSync(path.join(imagesDir, 'Archi.drawio'), 'utf8'), '<mxfile>archi</mxfile>')
+    assert.strictEqual(fs.readFileSync(path.join(imagesDir, 'Flux.drawio'), 'utf8'), '<mxfile>flux</mxfile>')
+    fs.rmSync(imagesDir, {recursive: true, force: true})
+  })
+})
+
+describe('drawioPngFilenames', () => {
+  it('nomme les PNG comme le pull (extension .drawio retirée, nom assaini)', () => {
+    assert.deepEqual(drawioPngFilenames(`${CLASSIC_MACRO('Archi')}${ADF_BLOCK('b.drawio')}`), ['Archi.png', 'b.png'])
+  })
+})
+
+describe('drawioAttachments', () => {
+  it('associe le nom de la pièce jointe Confluence au .drawio local du pull', () => {
+    assert.deepEqual(drawioAttachments(`${CLASSIC_MACRO('Archi')}${ADF_BLOCK('b.drawio')}`), [
+      {attachment: 'Archi', localDrawio: 'Archi.drawio'},
+      {attachment: 'b.drawio', localDrawio: 'b.drawio'},
+    ])
   })
 })

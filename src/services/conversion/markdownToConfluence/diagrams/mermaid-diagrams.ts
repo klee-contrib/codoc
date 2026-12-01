@@ -8,7 +8,7 @@ import {escapeXml} from '../../shared/xml-escaping.js'
 import {mermaidToDrawio} from './mermaid-to-drawio.js'
 
 /** Macro draw.io référençant `filename` - diagramName ET attachment doivent porter le nom exact, sinon « fichier introuvable ». */
-function buildDrawioMacro(filename: string, cfg: DrawioConfig): string {
+export function buildDrawioMacro(filename: string, cfg: DrawioConfig): string {
   const params: Array<[string, string]> = [
     ['diagramName', escapeXml(filename)],
     ['attachment', escapeXml(filename)],

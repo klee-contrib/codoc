@@ -1,0 +1,74 @@
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import {afterEach, beforeEach, describe, it} from 'node:test'
+
+import {hashContent} from '../../../src/services/lock/lock-file.js'
+import {
+  docSourceMarks,
+  drawioFilenameFor,
+  hashDocSource,
+  localDrawioReader,
+} from '../../../src/use-cases/shared/local-drawio-files.js'
+
+describe('local-drawio-files', () => {
+  let dir: string
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'codoc-drawio-files-'))
+  })
+  afterEach(() => fs.rmSync(dir, {recursive: true, force: true}))
+
+  const md = '# Doc\n\n![Archi.png](img/Archi.png)\n'
+
+  it('drawioFilenameFor remplace .png par .drawio', () => {
+    assert.equal(drawioFilenameFor('Archi.png'), 'Archi.drawio')
+  })
+
+  it('localDrawioReader lit le .drawio voisin, undefined sinon', () => {
+    fs.writeFileSync(path.join(dir, 'Archi.drawio'), '<mxfile/>')
+    const read = localDrawioReader(dir)!
+    assert.equal(read('Archi.png'), '<mxfile/>')
+    assert.equal(read('Autre.png'), undefined)
+    assert.equal(localDrawioReader(undefined), undefined)
+  })
+
+  it('sans .drawio : identique à hashContent (locks existants inchangés)', () => {
+    assert.equal(hashDocSource(md, dir), hashContent(md))
+    assert.equal(hashDocSource(md, undefined), hashContent(md))
+  })
+
+  it('un .drawio référencé modifié change l’empreinte', () => {
+    fs.writeFileSync(path.join(dir, 'Archi.drawio'), '<mxfile>v1</mxfile>')
+    const v1 = hashDocSource(md, dir)
+    assert.notEqual(v1, hashContent(md))
+    fs.writeFileSync(path.join(dir, 'Archi.drawio'), '<mxfile>v2</mxfile>')
+    assert.notEqual(hashDocSource(md, dir), v1)
+  })
+
+  it('un .drawio non référencé par le markdown est ignoré', () => {
+    fs.writeFileSync(path.join(dir, 'Autre.drawio'), '<mxfile/>')
+    assert.equal(hashDocSource(md, dir), hashContent(md))
+  })
+
+  it('image en HTML (<img src>) aussi prise en compte', () => {
+    fs.writeFileSync(path.join(dir, 'Archi.drawio'), '<mxfile/>')
+    const html = '<p><img src="img/Archi.png" width="200"></p>\n'
+    assert.notEqual(hashDocSource(html, dir), hashContent(html))
+  })
+
+  it('docSourceMarks : empreinte de la doc + empreinte de chaque .drawio référencé', () => {
+    fs.writeFileSync(path.join(dir, 'Archi.drawio'), '<mxfile/>')
+    assert.deepEqual(docSourceMarks(md, dir), {
+      sourceHash: hashDocSource(md, dir),
+      drawioHashes: {'Archi.drawio': hashContent('<mxfile/>')},
+    })
+  })
+
+  it('docSourceMarks sans diagramme : drawioHashes présent mais undefined (écrase l’ancienne valeur au spread)', () => {
+    const marks = docSourceMarks(md, dir)
+    assert.equal(marks.sourceHash, hashContent(md))
+    assert.ok('drawioHashes' in marks)
+    assert.equal(marks.drawioHashes, undefined)
+  })
+})

@@ -13,6 +13,7 @@ Chaque doc déclarée dans \`codoc.yaml\` a une "source de vérité" mentionnée
 |---|---|---|
 | \`code\` | Le \`.md\` local | Publie / met à jour la page Confluence |
 | \`confluence\` | La page Confluence | Régénère le \`.md\` local |
+| \`both\` (défaut si absent) | Les deux | Reprend les modifs des deux côtés depuis le dernier sync (\`codoc.lock\`) ; si les deux ont bougé, merge 3-way puis publie une seule version fusionnée. Conflit → outil de merge (\`mergeTool\`) ; hors terminal interactif, la doc est ignorée |
 
 ## Commandes
 
@@ -47,7 +48,7 @@ Importe une page Confluence existante en local (interactif). L'environnement est
 | \`--in-config\` / \`--no-in-config\` | Ajoute/met à jour l'entrée \`codoc.yaml\`. \`--no-in-config\` : import ponctuel, hors suivi (yaml et lock non touchés). Non fourni : demande en fin de commande |
 | \`--local-path <chemin>\` | Chemin local du \`.md\` (page unique) ou dossier de destination (import dossier) |
 | \`--title <titre>\` | Titre de la page Confluence (page unique). Défaut : config existante, sinon le titre Confluence |
-| \`--maintained-in <code\\|confluence>\` | \`code\` → le \`.md\` fait foi ; \`confluence\` → la page fait foi. Défaut : \`confluence\` |
+| \`--maintained-in <both\\|code\\|confluence>\` | \`both\` → modifiable des deux côtés ; \`code\` → le \`.md\` fait foi ; \`confluence\` → la page fait foi. Défaut : \`both\` |
 | \`--images-dir <chemin>\` | Dossier local pour les images (\`""\` pour désactiver). Défaut : \`doc/img\` |
 
 ### \`codoc publish <chemin>\`
@@ -60,7 +61,7 @@ Publie un \`.md\` local vers Confluence (interactif). L'environnement est dédui
 | \`--keep-existing\` / \`--no-keep-existing\` | Entrée \`codoc.yaml\` déjà existante pour ce chemin : la remplace, ou en crée une séparée. Non fourni : demande le cas échéant |
 | \`--parent-page <url>\` | URL de la page Confluence parente cible (\`""\` pour aucun parent). Défaut : config existante, sinon prompt |
 | \`--title <titre>\` | Titre de la page Confluence (fichier unique). Défaut : config existante, sinon le H1 du fichier |
-| \`--maintained-in <code\\|confluence>\` | Source de vérité pour les prochains \`sync\`. Défaut : \`code\`. N'affecte pas cette publication (toujours code → Confluence) |
+| \`--maintained-in <both\\|code\\|confluence>\` | Source de vérité pour les prochains \`sync\`. Défaut : \`both\`. N'affecte pas cette publication (toujours code → Confluence) |
 
 ### \`codoc tree\`
 
@@ -69,6 +70,17 @@ Affiche l'arborescence des docs déployées.
 | Flag | Rôle |
 |---|---|
 | \`--env <clé>\` | N'affiche que cet environnement Confluence. Défaut : tous |
+
+### \`codoc audit-conversion [url]\`
+
+Simule pull puis publish de chaque page (sans rien modifier) et mesure ce que la conversion ferait perdre (macros, attributs, texte). Sans URL : pages de \`codoc.lock\`. À lancer avant de passer une page née dans Confluence en \`maintainedIn: both\`.
+
+| Flag | Rôle |
+|---|---|
+| \`--env <clé>\` | Environnement Confluence. Défaut : déduit de l'URL, ou tous ceux du lock |
+| \`-r\`, \`--recursive\` | Avec une URL de page : inclut les sous-pages |
+| \`--images-dir <dossier>\` | Dossier d'images supposé hors \`codoc.yaml\` (\`""\` : draw.io conservés en macro). Défaut : \`doc/img\` |
+| \`-o\`, \`--output <fichier>\` | Rapport détaillé markdown. Défaut : \`codoc-audit.md\` |
 
 \`pull\` et \`publish\` demandent en fin de commande s'il faut ajouter le document à \`codoc.yaml\` (défaut : oui) - répondre non (ou \`--no-in-config\`) permet un import/publication ponctuel, sans toucher ni à \`codoc.yaml\` ni à \`codoc.lock\`, non suivi par les prochains \`sync\`.
 
@@ -84,8 +96,9 @@ Affiche l'arborescence des docs déployées.
 | \`jira.serverId\` / \`jira.server\` | Rend les liens de tickets Jira sous forme de macro Confluence native (optionnel) |
 | \`docs[].codocId\` | Lien stable yaml ↔ lock |
 | \`docs[].path\` | Chemin du \`.md\` (ou glob \`/**\`) |
-| \`docs[].maintainedIn\` | \`code\` ou \`confluence\` |
-| \`docs[].generateSummary\` | Génère le sommaire (macro toc) en haut de page - \`maintainedIn: code\` uniquement (défaut : \`true\`) |
+| \`docs[].maintainedIn\` | \`both\` (défaut si absent), \`code\` ou \`confluence\` |
+| \`docs[].generateSummary\` | Génère le sommaire (macro toc) en haut de page - pages publiées depuis le code (\`code\`, \`both\`) (défaut : \`true\`) |
+| \`mergeTool\` | Outil de résolution des conflits du \`sync\` (\`both\`) : \`vscode\`, \`idea\`, \`none\` (édition manuelle des marqueurs) ou commande avec \`$BASE $LOCAL $REMOTE $MERGED\`. Surchargé par \`CODOC_MERGE_TOOL\`. Défaut : VS Code s'il est dans le PATH, sinon \`none\` |
 | \`docs[].confluence.title\` | Titre de la page (défaut : \`# H1\` du fichier) |
 
 ## Identifiants - \`.env-codoc\`
@@ -116,6 +129,7 @@ Toujours préfixées par la clé de l'environnement (\`atlassian.environments.<c
 | \`\`\`code\`\`\` | Code inline |
 | Bloc \`\`\`lang | Bloc de code avec coloration |
 | Bloc \`\`\`mermaid | Diagramme draw.io (converti + upload en pièce jointe) |
+| \`![X.png](img/X.png)\` + \`img/X.drawio\` (écrit par le pull) | Diagramme draw.io (le \`.drawio\` local est republié, pas l'image) |
 | \`- [ ] tâche\` | Liste de tâches Confluence |
 | \`📅 2024-01-15\` | \`<time datetime="2024-01-15"/>\` |
 | \`<span data-confluence-status="Green">Livré</span>\` | Macro Status |

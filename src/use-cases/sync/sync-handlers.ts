@@ -18,6 +18,7 @@ import {
   pullPageToLocal,
   SyncCtx,
 } from './sync-actions.js'
+import {syncBothFolder, syncBothPage} from './sync-both.js'
 import {SyncEntry} from './sync-entries.js'
 
 /** Passe 1 - entrée de lock sans config. Retourne l'entrée conservée, ou null si retirée. */
@@ -29,6 +30,11 @@ export async function handleLockOrphan(ctx: SyncCtx, lock: PageState): Promise<P
   }
   const client = await ctx.registry.connect(env)
   const absLocal = path.resolve(PROJECT_ROOT, lock.sourceFile)
+
+  if (lock.maintainedIn === 'both') {
+    log.itemCleaned(`"${lock.title}" retirée de la config → oubliée du lock (doc locale et page Confluence conservées).`)
+    return null
+  }
 
   if (lock.maintainedIn === 'confluence') {
     const exists = lock.isFolder
@@ -62,11 +68,16 @@ export async function handleLockOrphan(ctx: SyncCtx, lock: PageState): Promise<P
   return null
 }
 
-/** Passe 1 - entrée appariée (codocId présent des deux côtés). On garde le confluencePageId. */
-export async function syncMatched(ctx: SyncCtx, entry: SyncEntry, lock: PageState): Promise<PageState> {
+/** Passe 1 - entrée appariée (codocId présent des deux côtés). On garde le confluencePageId.
+ * Retourne null si la doc a été supprimée (maintainedIn both, suppression confirmée). */
+export async function syncMatched(ctx: SyncCtx, entry: SyncEntry, lock: PageState): Promise<PageState | null> {
   const env = entry.env
   const client = await ctx.registry.connect(env)
   const cpid = lock.confluencePageId
+
+  if (entry.maintainedIn === 'both') {
+    return entry.kind === 'page' ? syncBothPage(ctx, entry, lock) : syncBothFolder(ctx, entry, lock)
+  }
 
   if (entry.maintainedIn === 'code') {
     return (await publishCode(ctx, entry, cpid, lock.children)) ?? lock
@@ -120,11 +131,12 @@ export async function syncNew(ctx: SyncCtx, entry: SyncEntry): Promise<PageState
   const env = entry.env
   const client = await ctx.registry.connect(env)
 
-  if (entry.maintainedIn === 'code') {
+  // both : la doc locale existe → publiée ; sinon tirée depuis Confluence comme une doc `confluence`.
+  if (entry.maintainedIn === 'code' || (entry.maintainedIn === 'both' && fileExists(entry.localPath))) {
     return publishCode(ctx, entry)
   }
 
-  // confluence sans lock → on retrouve l'élément distant par son titre
+  // confluence (ou both sans doc locale) sans lock → on retrouve l'élément distant par son titre
   if (entry.kind === 'page') {
     if (!entry.title)
       throw new Error(`"${entry.path}" : titre Confluence requis dans la config pour retrouver la page.`)

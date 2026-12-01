@@ -5,7 +5,8 @@ import {ConfluenceConfig} from '../../types/codoc-types.js'
 /** Cache des clients Confluence par environnement. */
 export class EnvRegistry {
   private clients = new Map<string, ConfluenceClient>()
-  private connected = new Set<string>()
+  /** Connexion (test + log) par environnement, partagée par les appels concurrents. */
+  private connections = new Map<string, Promise<ConfluenceClient>>()
 
   raw(env: ConfluenceConfig): ConfluenceClient {
     let c = this.clients.get(env.key)
@@ -16,15 +17,19 @@ export class EnvRegistry {
     return c
   }
 
-  async connect(env: ConfluenceConfig): Promise<ConfluenceClient> {
-    const c = this.raw(env)
-    if (!this.connected.has(env.key)) {
-      if (!(await c.pages.testConnection())) {
-        throw new Error(`Connexion impossible à l'environnement "${env.key}" (${env.baseUrl}).`)
-      }
-      log.success0(`Connecté à Confluence [${env.key}] - ${env.baseUrl}`)
-      this.connected.add(env.key)
+  connect(env: ConfluenceConfig): Promise<ConfluenceClient> {
+    let pending = this.connections.get(env.key)
+    if (!pending) {
+      const c = this.raw(env)
+      pending = c.pages.testConnection().then((ok) => {
+        if (!ok) throw new Error(`Connexion impossible à l'environnement "${env.key}" (${env.baseUrl}).`)
+        log.success0(`Connecté à Confluence [${env.key}] - ${env.baseUrl}`)
+        return c
+      })
+      // Échec : on retentera au prochain appel.
+      pending.catch(() => this.connections.delete(env.key))
+      this.connections.set(env.key, pending)
     }
-    return c
+    return pending
   }
 }

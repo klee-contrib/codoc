@@ -1,0 +1,391 @@
+{
+  "name": "codoc-klee",
+  "displayName": "Codoc Klee",
+  "description": "Composants Confluence en Markdown pour codoc : snippets, menu contextuel, autocomplétion et survol",
+  "version": "0.1.0",
+  "publisher": "klee-contrib",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/klee-contrib/codoc.git",
+    "directory": "vscode-extension"
+  },
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Snippets",
+    "Other"
+  ],
+  "activationEvents": [
+    "onLanguage:markdown"
+  ],
+  "main": "./dist/extension.js",
+  "scripts": {
+    "generate": "esbuild scripts/generate-manifest.ts --bundle --platform=node --format=esm --outfile=dist/generate-manifest.mjs --log-level=warning && node dist/generate-manifest.mjs",
+    "build": "npm run generate && esbuild src/extension.ts --bundle --platform=node --format=cjs --external:vscode --outfile=dist/extension.js --log-level=warning",
+    "typecheck": "tsc --noEmit",
+    "package": "npm run build && vsce package --no-dependencies"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "@types/vscode": "1.90.0",
+    "@vscode/vsce": "4.1.1",
+    "esbuild": "0.28.2",
+    "typescript": "6.0.3"
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "codoc.insertComponent",
+        "title": "Insérer un composant…",
+        "category": "Codoc"
+      },
+      {
+        "command": "codoc.insert.panel-info",
+        "title": "Insérer Panneau Info",
+        "category": "Codoc"
+      },
+      {
+        "command": "codoc.insert.panel-success",
+        "title": "Insérer Panneau Réussite",
+        "category": "Codoc"
+      },
+      {
+        "command": "codoc.insert.panel-warning",
+        "title": "Insérer Panneau Avertissement",
+        "category": "Codoc"
+      },
+      {
+        "command": "codoc.insert.panel-error",
+        "title": "Insérer Panneau Erreur",
+        "category": "Codoc"
+      },
+      {
+        "command": "codoc.insert.panel-note",
+        "title": "Insérer Panneau Note",
+        "category": "Codoc"
+      },
+      {
+        "command": "codoc.insert.expand",
+        "title": "Insérer Bloc dépliable",
+        "category": "Codoc"
+      },
+      {
+        "command": "codoc.insert.quote",
+        "title": "Insérer Citation",
+        "category": "Codoc"
+      },
+      {
+        "command": "codoc.insert.layout-2",
+        "title": "Insérer Colonnes (2)",
+        "category": "Codoc"
+      },
+      {
+        "command": "codoc.insert.layout-3",
+        "title": "Insérer Colonnes (3)",
+        "category": "Codoc"
+      },
+      {
+        "command": "codoc.insert.excerpt",
+        "title": "Insérer Extrait",
+        "category": "Codoc"
+      },
+      {
+        "command": "codoc.insert.status",
+        "title": "Insérer Statut",
+        "category": "Codoc"
+      },
+      {
+        "command": "codoc.insert.date",
+        "title": "Insérer Date",
+        "category": "Codoc"
+      },
+      {
+        "command": "codoc.insert.emoticon",
+        "title": "Insérer Émoticône Atlassian",
+        "category": "Codoc"
+      },
+      {
+        "command": "codoc.insert.colored-text",
+        "title": "Insérer Texte coloré",
+        "category": "Codoc"
+      },
+      {
+        "command": "codoc.insert.mention",
+        "title": "Insérer Mention utilisateur",
+        "category": "Codoc"
+      },
+      {
+        "command": "codoc.insert.page-link",
+        "title": "Insérer Lien vers une page Confluence",
+        "category": "Codoc"
+      },
+      {
+        "command": "codoc.insert.image",
+        "title": "Insérer Image",
+        "category": "Codoc"
+      },
+      {
+        "command": "codoc.insert.attachment",
+        "title": "Insérer Pièce jointe",
+        "category": "Codoc"
+      },
+      {
+        "command": "codoc.insert.task-list",
+        "title": "Insérer Liste de tâches",
+        "category": "Codoc"
+      },
+      {
+        "command": "codoc.insert.code",
+        "title": "Insérer Bloc de code",
+        "category": "Codoc"
+      },
+      {
+        "command": "codoc.insert.mermaid",
+        "title": "Insérer Diagramme Mermaid",
+        "category": "Codoc"
+      },
+      {
+        "command": "codoc.insert.jira-issue",
+        "title": "Insérer Ticket Jira",
+        "category": "Codoc"
+      },
+      {
+        "command": "codoc.insert.jira-chart",
+        "title": "Insérer Graphique Jira",
+        "category": "Codoc"
+      },
+      {
+        "command": "codoc.insert.eazybi-report",
+        "title": "Insérer Rapport eazyBI",
+        "category": "Codoc"
+      }
+    ],
+    "submenus": [
+      {
+        "id": "codoc.context",
+        "label": "Codoc"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "submenu": "codoc.context",
+          "when": "editorLangId == markdown",
+          "group": "1_codoc"
+        }
+      ],
+      "codoc.context": [
+        {
+          "command": "codoc.insertComponent",
+          "group": "0_all"
+        },
+        {
+          "command": "codoc.insert.panel-info",
+          "group": "1_Panneaux@0"
+        },
+        {
+          "command": "codoc.insert.panel-success",
+          "group": "1_Panneaux@1"
+        },
+        {
+          "command": "codoc.insert.panel-warning",
+          "group": "1_Panneaux@2"
+        },
+        {
+          "command": "codoc.insert.panel-error",
+          "group": "1_Panneaux@3"
+        },
+        {
+          "command": "codoc.insert.panel-note",
+          "group": "1_Panneaux@4"
+        },
+        {
+          "command": "codoc.insert.expand",
+          "group": "1_Panneaux@5"
+        },
+        {
+          "command": "codoc.insert.quote",
+          "group": "1_Panneaux@6"
+        },
+        {
+          "command": "codoc.insert.layout-2",
+          "group": "2_Mise en page@7"
+        },
+        {
+          "command": "codoc.insert.layout-3",
+          "group": "2_Mise en page@8"
+        },
+        {
+          "command": "codoc.insert.excerpt",
+          "group": "2_Mise en page@9"
+        },
+        {
+          "command": "codoc.insert.status",
+          "group": "3_Texte et liens@10"
+        },
+        {
+          "command": "codoc.insert.date",
+          "group": "3_Texte et liens@11"
+        },
+        {
+          "command": "codoc.insert.emoticon",
+          "group": "3_Texte et liens@12"
+        },
+        {
+          "command": "codoc.insert.colored-text",
+          "group": "3_Texte et liens@13"
+        },
+        {
+          "command": "codoc.insert.mention",
+          "group": "3_Texte et liens@14"
+        },
+        {
+          "command": "codoc.insert.page-link",
+          "group": "3_Texte et liens@15"
+        },
+        {
+          "command": "codoc.insert.image",
+          "group": "3_Texte et liens@16"
+        },
+        {
+          "command": "codoc.insert.attachment",
+          "group": "3_Texte et liens@17"
+        },
+        {
+          "command": "codoc.insert.task-list",
+          "group": "4_Blocs@18"
+        },
+        {
+          "command": "codoc.insert.code",
+          "group": "4_Blocs@19"
+        },
+        {
+          "command": "codoc.insert.mermaid",
+          "group": "4_Blocs@20"
+        },
+        {
+          "command": "codoc.insert.jira-issue",
+          "group": "5_Jira et rapports@21"
+        },
+        {
+          "command": "codoc.insert.jira-chart",
+          "group": "5_Jira et rapports@22"
+        },
+        {
+          "command": "codoc.insert.eazybi-report",
+          "group": "5_Jira et rapports@23"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "codoc.insertComponent",
+          "when": "editorLangId == markdown"
+        },
+        {
+          "command": "codoc.insert.panel-info",
+          "when": "editorLangId == markdown"
+        },
+        {
+          "command": "codoc.insert.panel-success",
+          "when": "editorLangId == markdown"
+        },
+        {
+          "command": "codoc.insert.panel-warning",
+          "when": "editorLangId == markdown"
+        },
+        {
+          "command": "codoc.insert.panel-error",
+          "when": "editorLangId == markdown"
+        },
+        {
+          "command": "codoc.insert.panel-note",
+          "when": "editorLangId == markdown"
+        },
+        {
+          "command": "codoc.insert.expand",
+          "when": "editorLangId == markdown"
+        },
+        {
+          "command": "codoc.insert.quote",
+          "when": "editorLangId == markdown"
+        },
+        {
+          "command": "codoc.insert.layout-2",
+          "when": "editorLangId == markdown"
+        },
+        {
+          "command": "codoc.insert.layout-3",
+          "when": "editorLangId == markdown"
+        },
+        {
+          "command": "codoc.insert.excerpt",
+          "when": "editorLangId == markdown"
+        },
+        {
+          "command": "codoc.insert.status",
+          "when": "editorLangId == markdown"
+        },
+        {
+          "command": "codoc.insert.date",
+          "when": "editorLangId == markdown"
+        },
+        {
+          "command": "codoc.insert.emoticon",
+          "when": "editorLangId == markdown"
+        },
+        {
+          "command": "codoc.insert.colored-text",
+          "when": "editorLangId == markdown"
+        },
+        {
+          "command": "codoc.insert.mention",
+          "when": "editorLangId == markdown"
+        },
+        {
+          "command": "codoc.insert.page-link",
+          "when": "editorLangId == markdown"
+        },
+        {
+          "command": "codoc.insert.image",
+          "when": "editorLangId == markdown"
+        },
+        {
+          "command": "codoc.insert.attachment",
+          "when": "editorLangId == markdown"
+        },
+        {
+          "command": "codoc.insert.task-list",
+          "when": "editorLangId == markdown"
+        },
+        {
+          "command": "codoc.insert.code",
+          "when": "editorLangId == markdown"
+        },
+        {
+          "command": "codoc.insert.mermaid",
+          "when": "editorLangId == markdown"
+        },
+        {
+          "command": "codoc.insert.jira-issue",
+          "when": "editorLangId == markdown"
+        },
+        {
+          "command": "codoc.insert.jira-chart",
+          "when": "editorLangId == markdown"
+        },
+        {
+          "command": "codoc.insert.eazybi-report",
+          "when": "editorLangId == markdown"
+        }
+      ]
+    },
+    "snippets": [
+      {
+        "language": "markdown",
+        "path": "./snippets/codoc.code-snippets"
+      }
+    ]
+  }
+}
