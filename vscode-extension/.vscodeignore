@@ -1,0 +1,6 @@
+**
+!dist/extension.js
+!snippets/**
+!package.json
+!README.md
+!LICENSE

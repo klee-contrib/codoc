@@ -2,17 +2,18 @@ import { marked, Token, Tokens } from "marked";
 
 import { escapeXml, escapeCdata } from "../../shared/xml-escaping.js";
 import { structuredMacro } from "../../shared/confluence-macro-builder.js";
-import { RICH_BODY_MACRO_TYPES_PATTERN } from "../../shared/macro-types.js";
+import { ADF_PANEL_MARKERS, NATIVE_QUOTE_MARKER, RICH_BODY_MARKERS_PATTERN, macroForMarker } from "../../shared/macro-types.js";
+import { adfPanelXml } from "../../shared/adf-panel.js";
 import { nextTaskId } from "../conversion-state.js";
 import { confluenceLanguage } from "../languages.js";
 import { emitConfluenceLink } from "../links.js";
 import { emitTask } from "../raw-html/task-lists.js";
-import { fromMarked, renderInline, renderInlineToken, renderInlineImage } from "./inline.js";
+import { fromMarked, renderImagesOnly, renderInline, renderInlineToken, renderInlineImage } from "./inline.js";
 import { sanitizeRawHtml } from "../raw-html/raw-html.js";
 import { log } from "../../../log/logger.js";
 
 const BLOCKQUOTE_MACRO_TYPE_RE = new RegExp(
-  `^\\[(${RICH_BODY_MACRO_TYPES_PATTERN})(?: ([^\\n\\]]+))?\\]\\s*\\n?([\\s\\S]*)$`,
+  `^\\[(${RICH_BODY_MARKERS_PATTERN}|${NATIVE_QUOTE_MARKER})(?: ([^\\n\\]]+))?\\]\\s*\\n?([\\s\\S]*)$`,
 );
 
 export function renderTokens(tokens: readonly Token[]): string {
@@ -54,9 +55,8 @@ function renderHeading(token: Tokens.Heading): string {
 }
 
 function renderParagraph(token: Tokens.Paragraph): string {
-  if (token.tokens.length === 1 && token.tokens[0].type === "image") {
-    return renderInlineToken(token.tokens[0]);
-  }
+  const images = renderImagesOnly(token.tokens);
+  if (images !== undefined) return images;
   const content = renderInline(token.tokens).trim();
   return content ? `<p>${content}</p>` : "";
 }
@@ -77,7 +77,7 @@ interface BlockquoteMacroHeader {
   restOfFirstPara: string;
 }
 
-/** Parse `[info]` / `[note]` / `[warning]` / `[tip]` / `[expand Titre]` en tête de blockquote. */
+/** Parse `[info]` / `[success]` / `[warning]` / `[error]` / `[note]` / `[expand Titre]` en tête de blockquote. */
 function parseBlockquoteMacroHeader(paraText: string): BlockquoteMacroHeader | undefined {
   const typeMatch = paraText.trim().match(BLOCKQUOTE_MACRO_TYPE_RE);
   if (!typeMatch) return undefined;
@@ -88,7 +88,8 @@ function parseBlockquoteMacroHeader(paraText: string): BlockquoteMacroHeader | u
   };
 }
 
-// [info]/[note]/[warning]/[tip]/[expand] → macro typée ; sans marqueur, toujours `info`.
+// Marqueur de panneau → macro typée (cf. macroForMarker) ou extension ADF (`[note]` violette) ; [quote] → citation
+// native ; sans marqueur, toujours `info`.
 function renderBlockquote(token: Tokens.Blockquote): string {
   const first = token.tokens[0];
   const header = first?.type === "paragraph" ? parseBlockquoteMacroHeader((first as Tokens.Paragraph).text ?? "") : undefined;
@@ -98,7 +99,9 @@ function renderBlockquote(token: Tokens.Blockquote): string {
   const bodyTokens: readonly Token[] = restOfFirstPara
     ? [...marked.lexer(restOfFirstPara, { gfm: true }), ...token.tokens.slice(1)]
     : token.tokens.slice(1);
-  return structuredMacro(macroName, {
+  if (macroName === NATIVE_QUOTE_MARKER) return `<blockquote>\n${renderTokens(bodyTokens)}\n</blockquote>`;
+  if (ADF_PANEL_MARKERS.includes(macroName.toLowerCase())) return adfPanelXml(macroName.toLowerCase(), renderTokens(bodyTokens));
+  return structuredMacro(macroForMarker(macroName) ?? "info", {
     params: title ? [["title", escapeXml(title)]] : [],
     richTextBody: renderTokens(bodyTokens),
   });
@@ -139,14 +142,21 @@ function renderListItem(item: Tokens.ListItem): string {
 }
 
 function renderListItemInner(tokens: readonly Token[]): string {
+  // Item à plusieurs blocs (paragraphes, image, code… hors sous-listes) : texte dans son <p>, sinon collé
+  // au bloc suivant (`<li>unsuite</li>`, `<li>texte<ac:image …></li>` → image dans la ligne au re-pull).
+  const wrap = tokens.filter((t) => t.type !== "list" && t.type !== "space").length > 1
+    ? (html: string) => `<p>${html}</p>`
+    : (html: string) => html;
   return tokens
     .map((t) => {
       switch (t.type) {
-        case "paragraph":
-          return renderInline((t as Tokens.Paragraph).tokens);
+        case "paragraph": {
+          const tokens = (t as Tokens.Paragraph).tokens;
+          return renderImagesOnly(tokens) ?? wrap(renderInline(tokens));
+        }
         case "text": {
           const tt = t as Tokens.Text;
-          return tt.tokens?.length ? renderInline(tt.tokens) : renderInlineText(tt.text);
+          return renderImagesOnly(tt.tokens) ?? wrap(tt.tokens?.length ? renderInline(tt.tokens) : renderInlineText(tt.text));
         }
         case "list":
           return renderList(t as Tokens.List);
@@ -204,18 +214,20 @@ function alignStyle(align: "left" | "right" | "center" | null): string {
   return align ? ` style="text-align: ${align};"` : "";
 }
 
+const renderCell = (tokens: Token[]): string => renderImagesOnly(tokens) ?? renderInline(tokens);
+
 function renderTable(token: Tokens.Table): string {
   const parts: string[] = ["<table>\n<thead><tr>\n"];
   for (let i = 0; i < token.header.length; i++) {
     const align = alignStyle((token.align?.[i]) as any ?? null);
-    parts.push(`<th${align}>${renderInline(token.header[i].tokens)}</th>\n`);
+    parts.push(`<th${align}>${renderCell(token.header[i].tokens)}</th>\n`);
   }
   parts.push("</tr></thead>\n<tbody>\n");
   for (const row of token.rows) {
     parts.push("<tr>\n");
     for (let i = 0; i < row.length; i++) {
       const align = alignStyle((token.align?.[i]) as any ?? null);
-      parts.push(`<td${align}>${renderInline(row[i].tokens)}</td>\n`);
+      parts.push(`<td${align}>${renderCell(row[i].tokens)}</td>\n`);
     }
     parts.push("</tr>\n");
   }

@@ -1,4 +1,6 @@
-export type MaintainedIn = 'code' | 'confluence'
+/** Source de vérité d'une doc pour `sync` : `code` (le .md écrase Confluence), `confluence` (la page
+ * écrase le .md) ou `both` (défaut, `maintainedIn` absent du yaml) : merge 3-way des deux côtés. */
+export type MaintainedIn = 'code' | 'confluence' | 'both'
 
 export interface KeywordOverride {
   path: string
@@ -52,4 +54,6 @@ export interface AppConfig {
   atlassian: {environments: ConfluenceConfig[]}
   gitlab: GitLabConfig
   docs: DocEntryConfig[]
+  /** Outil de merge des conflits du sync (`mergeTool` yaml, surchargé par `CODOC_MERGE_TOOL`). */
+  mergeTool?: string
 }

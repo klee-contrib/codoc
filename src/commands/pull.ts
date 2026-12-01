@@ -46,8 +46,10 @@ export default class Pull extends Command {
         'Titre de la page Confluence (page unique). Par défaut : celui de la config existante, sinon le titre Confluence.',
     }),
     'maintained-in': Flags.string({
-      options: ['code', 'confluence'],
-      description: 'code → le .md local fait foi ; confluence → la page Confluence fait foi. Par défaut : confluence.',
+      options: ['both', 'code', 'confluence'],
+      description:
+        'both → modifiable des deux côtés (merge au sync) ; code → le .md local fait foi ; ' +
+        'confluence → la page Confluence fait foi. Par défaut : both.',
     }),
     'images-dir': Flags.string({
       description: 'Dossier local pour les images ("" pour désactiver). Par défaut : doc/img.',

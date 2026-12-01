@@ -29,7 +29,8 @@ export function buildYamlEntry(params: {
   } else {
     lines.push(`\n  - path: ${params.localPath}`)
   }
-  lines.push(`    maintainedIn: ${params.maintainedIn}`)
+  // `both` est la valeur par défaut : omise du yaml.
+  if (params.maintainedIn !== 'both') lines.push(`    maintainedIn: ${params.maintainedIn}`)
 
   if (params.env) {
     lines.push(`    env: ${params.env}`)

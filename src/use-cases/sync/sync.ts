@@ -58,10 +58,10 @@ export async function sync(opts: SyncOptions = {}): Promise<void> {
   // Garde-fou : codocId présents et uniques (yaml + lock) - pas de mauvaise association.
   validateCodocIds(entries)
 
-  // Cibles maintenues côté code (expansion des globs incluse), groupées par codocId.
+  // Cibles maintenues côté code ou des deux côtés (expansion des globs incluse), groupées par codocId.
   const codeTargetsByCodocId = new Map<string, DocTarget[]>()
   for (const t of await listDocumentTargets()) {
-    if (t.maintainedIn !== 'code' || !t.codocId) continue
+    if (t.maintainedIn === 'confluence' || !t.codocId) continue
     const list = codeTargetsByCodocId.get(t.codocId)
     if (list) list.push(t)
     else codeTargetsByCodocId.set(t.codocId, [t])
@@ -80,6 +80,7 @@ export async function sync(opts: SyncOptions = {}): Promise<void> {
     codeTargetsByCodocId,
     defaultBranch: await getDefaultBranch(),
     lock: previousState,
+    interactive: Boolean(process.stdin.isTTY),
   }
 
   const newPages: Record<string, PageState> = {...keptOutOfScope}
@@ -102,7 +103,8 @@ export async function sync(opts: SyncOptions = {}): Promise<void> {
       log.blank()
     }
     for (const {entry, lock} of assoc.matched) {
-      newPages[entry.codocId!] = await syncMatched(ctx, entry, lock)
+      const state = await syncMatched(ctx, entry, lock)
+      if (state) newPages[entry.codocId!] = state
     }
 
     // Passe 2 - nouvelles entrées yaml.

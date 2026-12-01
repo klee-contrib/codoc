@@ -8,6 +8,8 @@ export interface ConfluencePage {
   storageXml: string
   parentId?: string
   hasImages: boolean
+  /** Numéro de version Confluence de la page récupérée. */
+  version?: number
 }
 
 interface ConfluenceVersionResponse {
@@ -51,22 +53,47 @@ export class ConfluencePagesClient {
     const data = await this.http.v1
       .get(`content/${pageId}`, {
         searchParams: {
-          expand: 'body.storage,ancestors',
+          expand: 'body.storage,ancestors,version',
         },
       })
       .json<any>()
 
-    const storageXml = data.body?.storage?.value ?? ''
+    return toConfluencePage(data)
+  }
 
-    const parent = data.ancestors?.[data.ancestors.length - 1]
+  /** Contenu d'une version passée de la page (base du merge 3-way du `sync`). */
+  async fetchPageVersion(pageId: string, version: number): Promise<ConfluencePage> {
+    const data = await this.http.v1
+      .get(`content/${pageId}`, {
+        searchParams: {status: 'historical', version, expand: 'body.storage,ancestors,version'},
+      })
+      .json<any>()
 
-    return {
-      id: String(data.id),
-      title: data.title,
-      storageXml,
-      parentId: parent?.id ? parent.id : undefined,
-      hasImages: /ri:attachment/i.test(storageXml) || /ri:url/i.test(storageXml),
+    return toConfluencePage(data)
+  }
+
+  /** Numéro de version courant de la page. */
+  async getVersionNumber(pageId: string): Promise<number> {
+    return (await this.getVersion(pageId)).version.number
+  }
+
+  /** Historique des versions (numéro + date ISO), plus récente en premier. */
+  async listVersions(pageId: string): Promise<Array<{number: number; when: string}>> {
+    const results: Array<{number: number; when: string}> = []
+    const limit = 200
+    let start = 0
+
+    for (let page = 0; page < 100; page++) {
+      const data = await this.http.v1.get(`content/${pageId}/version`, {searchParams: {start, limit}}).json<any>()
+
+      const batch = data.results ?? []
+      results.push(...batch.map((v: any) => ({number: Number(v.number), when: String(v.when)})))
+
+      if (batch.length < limit) break
+      start += limit
     }
+
+    return results.sort((a, b) => b.number - a.number)
   }
 
   async fetchAncestors(pageId: string): Promise<Array<{id: string; title: string}>> {
@@ -115,13 +142,14 @@ export class ConfluencePagesClient {
     return results
   }
 
-  async findByTitle(title: string) {
+  /** Page de titre `title` dans l'espace `spaceKey` (par défaut celui de la configuration). */
+  async findByTitle(title: string, spaceKey: string = this.configuration.spaceKey) {
     for (const variant of titleVariants(title)) {
       const data = await this.http.v1
         .get('content', {
           searchParams: {
             title: variant,
-            spaceKey: this.configuration.spaceKey,
+            spaceKey,
             expand: 'version',
           },
         })
@@ -228,5 +256,19 @@ export class ConfluencePagesClient {
     const page = await this.getVersion(pageId)
 
     return this.update(pageId, page.title, storageContent)
+  }
+}
+
+function toConfluencePage(data: any): ConfluencePage {
+  const storageXml = data.body?.storage?.value ?? ''
+  const parent = data.ancestors?.[data.ancestors.length - 1]
+
+  return {
+    id: String(data.id),
+    title: data.title,
+    storageXml,
+    parentId: parent?.id ? parent.id : undefined,
+    hasImages: /ri:attachment/i.test(storageXml) || /ri:url/i.test(storageXml),
+    version: typeof data.version?.number === 'number' ? data.version.number : undefined,
   }
 }

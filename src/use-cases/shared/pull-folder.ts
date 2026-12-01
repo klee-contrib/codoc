@@ -5,6 +5,7 @@ import {pageUrl} from '../../clients/confluence/utils/confluence-url.js'
 import {LockChild} from '../../services/lock/lock-file.js'
 import {slugify} from '../../services/slugify.js'
 import {toPosixPath} from '../../services/files-service.js'
+import {docSourceMarks} from './local-drawio-files.js'
 import {renderRemotePageToLocal} from './render-remote-page.js'
 
 interface FolderDescendant {
@@ -73,6 +74,10 @@ export interface PulledPage {
   id: string
   title: string
   localPath: string
+  /** Version Confluence tirée et empreintes du .md écrit et de ses .drawio (base du merge 3-way au prochain `sync`). */
+  confluenceVersion?: number
+  sourceHash?: string
+  drawioHashes?: Record<string, string>
 }
 
 // Pages tirées → entrées LockChild pour le fichier de lock.
@@ -83,6 +88,9 @@ export function pulledPagesToChildren(pages: PulledPage[], baseUrl: string, spac
     confluencePageId: p.id,
     sourceFile: p.localPath,
     confluenceUrl: pageUrl(baseUrl, spaceKey, p.id),
+    ...(p.confluenceVersion !== undefined ? {confluenceVersion: p.confluenceVersion} : {}),
+    ...(p.sourceHash ? {sourceHash: p.sourceHash} : {}),
+    ...(p.drawioHashes ? {drawioHashes: p.drawioHashes} : {}),
   }))
 }
 
@@ -116,8 +124,14 @@ export async function pullFolderToLocal(params: {
       const page = await confluenceClient.pages.fetchPage(id)
       // Sous-dossier d'images qui miroite l'arborescence (`imagesDir/sous/dossier`) ; sans imagesDir, pas de download.
       const pageImagesDir = imagesDir ? imagesDirForPage(imagesDir, folderBase, localPath) : undefined
-      await renderRemotePageToLocal(confluenceClient, page, localPath, pageImagesDir)
-      const pulled = {id, title, localPath}
+      const markdown = await renderRemotePageToLocal(confluenceClient, page, localPath, pageImagesDir)
+      const pulled: PulledPage = {
+        id,
+        title,
+        localPath,
+        confluenceVersion: page.version,
+        ...docSourceMarks(markdown, pageImagesDir),
+      }
       written.push(pulled)
       onPage?.(pulled, i + 1, pages.length)
     } catch (err) {
@@ -128,7 +142,7 @@ export async function pullFolderToLocal(params: {
   return written
 }
 
-function imagesDirForPage(imagesDir: string, folderBase: string, localPath: string): string {
+export function imagesDirForPage(imagesDir: string, folderBase: string, localPath: string): string {
   const pageDir = path.posix.dirname(toPosixPath(localPath))
   const base = toPosixPath(folderBase)
   const sub = path.posix.relative(base, pageDir) // peut être "" si la page est à la racine

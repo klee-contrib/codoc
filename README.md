@@ -49,7 +49,16 @@ Contrairement aux autres commandes (flag → `codoc.yaml` → prompt, cf. [Usage
 
 ### `codoc sync`
 
-Synchronise chaque doc dans les deux sens selon son `maintainedIn`.
+Synchronise chaque doc dans les deux sens selon son `maintainedIn` :
+
+- `code` : le `.md` local fait foi, la page Confluence est publiée / mise à jour ;
+- `confluence` : la page fait foi, le `.md` local est régénéré ;
+- `both` (défaut quand `maintainedIn` est absent) : les modifications locales et Confluence depuis le dernier
+  sync (version Confluence et empreinte du `.md` mémorisées dans `codoc.lock`) sont reprises. Si les deux côtés
+  ont bougé, merge 3-way (base : la version Confluence du dernier sync) puis publication d'une seule version
+  fusionnée. En cas de conflit, l'outil de merge s'ouvre (`mergeTool` dans `codoc.yaml` ou `CODOC_MERGE_TOOL` :
+  `vscode`, `idea`, `none` ou commande avec `$BASE $LOCAL $REMOTE $MERGED` ; défaut VS Code s'il est dans le
+  PATH, sinon résolution manuelle des marqueurs). Hors terminal interactif (CI), une doc en conflit est ignorée.
 
 En fin de `sync` (ainsi que de `publish` et `pull` quand ils mettent à jour `codoc.lock`), les contextes agent déjà générés (fichiers dédiés présents, ou bloc codoc dans `CLAUDE.md` / `copilot-instructions.md`) sont regénérés pour reporter les URL Confluence de `codoc.lock`. Aucune cible n'est créée.
 
@@ -69,7 +78,7 @@ Importe une page Confluence existante en local (interactif). L'environnement est
 | `--in-config` / `--no-in-config` | Ajoute (ou met à jour) l'entrée `codoc.yaml`. `--no-in-config` : import ponctuel, sans toucher ni à `codoc.yaml` ni à `codoc.lock`. Non fourni : demande en fin de commande |
 | `--local-path <chemin>` | Chemin local du fichier `.md` (page unique) ou dossier de destination (import dossier) |
 | `--title <titre>` | Titre de la page Confluence (page unique). Défaut : config existante, sinon le titre Confluence |
-| `--maintained-in <code\|confluence>` | `code` → le `.md` local fait foi ; `confluence` → la page fait foi. Défaut : `confluence` |
+| `--maintained-in <both\|code\|confluence>` | `both` → modifiable des deux côtés ; `code` → le `.md` local fait foi ; `confluence` → la page fait foi. Défaut : `both` |
 | `--images-dir <chemin>` | Dossier local pour les images (`""` pour désactiver). Défaut : `doc/img` |
 
 ### `codoc publish <chemin>`
@@ -83,7 +92,7 @@ Publie un `.md` local vers Confluence (interactif). L'environnement est déduit 
 | `--parent-page <url>` | URL de la page Confluence parente cible (`""` pour aucun parent). Défaut : celle de la config existante, sinon prompt |
 | `--title <titre>` | Titre de la page Confluence (fichier unique). Défaut : config existante, sinon le H1 du fichier |
 | `--prefix <préfixe>` | Préfixe ajouté devant le titre (fichier unique) ou devant celui de chaque page générée (dossier). Défaut : config existante, sinon aucun (prompt, vide accepté) |
-| `--maintained-in <code\|confluence>` | Source de vérité enregistrée pour les prochains `sync` : `code` ou `confluence`. Défaut : `code`. N'affecte pas cette publication (toujours un envoi local → Confluence) |
+| `--maintained-in <both\|code\|confluence>` | Source de vérité enregistrée pour les prochains `sync` : `both`, `code` ou `confluence`. Défaut : `both`. N'affecte pas cette publication (toujours un envoi local → Confluence) |
 
 ### `codoc tree`
 
@@ -103,6 +112,23 @@ Affiche l'URL Confluence de la page publiée pour une doc locale (fichier `.md` 
 | `--json` | Sortie JSON : `{sourceFile, pages: [{environment, title, confluenceUrl}]}` |
 
 `pull` et `publish` demandent en fin de commande si le document importé/publié doit être ajouté à `codoc.yaml` (par défaut : oui). Répondre non (ou `--no-in-config`) laisse le fichier local et la page Confluence bien réels, mais ni `codoc.yaml` ni `codoc.lock` ne sont modifiés : usage volontairement "utilitaire", hors suivi - un futur `pull`/`publish` sur le même document ne le reconnaîtra pas via son ID (seul un rapprochement par titre peut s'appliquer), exactement comme pour quelqu'un qui n'utilise jamais la config.
+
+### `codoc audit-conversion [url]`
+
+Mesure la fidélité de la conversion Confluence ↔ markdown, sans rien modifier : chaque page est tirée en `.md` (comme `pull`) puis reconvertie (comme `publish`) en mémoire, et le Storage Format obtenu est comparé à l'original. Permet de savoir, avant de passer une page née dans Confluence en `maintainedIn: both`, ce qu'un aller-retour lui ferait perdre (macros non gérées, attributs, mentions, texte).
+
+Sans URL : toutes les pages suivies dans `codoc.lock` (avec leur réglage `codoc.yaml`). Avec une URL de page ou de dossier : les pages ciblées, suivies ou non.
+
+Une ligne par page en console (✅ identique, ⚠️ mise en forme modifiée, ❌ texte modifié, avec le % de blocs conservés), puis la synthèse des pertes les plus fréquentes. Le rapport détaillé (markdown) liste par page les fonctionnalités perdues/ajoutées et les blocs modifiés en diff (`[-perdu-]` / `{+ajouté+}`). Le bandeau « Généré le », les identifiants techniques (`ac:macro-id`, `local-id`…) et les différences d'espacement sans effet visible sont ignorés. Le sommaire (macro `toc`) est compté à part, hors score : ajouté par le publish si `generateSummary`, perdu sinon.
+
+L'audit vérifie aussi la stabilité du markdown : la page republiée est re-tirée en `.md` et comparée au premier pull. Une page « instable » changerait de `.md` à chaque cycle pull → publish → pull (faux conflits en `maintainedIn: both`) ; le rapport montre la première ligne qui diffère.
+
+| Flag | Rôle |
+|---|---|
+| `--env <clé>` | Environnement Confluence. Défaut : déduit de l'URL, ou tous ceux du lock |
+| `-r`, `--recursive` | Avec une URL de page : audite aussi ses sous-pages |
+| `--images-dir <dossier>` | Dossier d'images supposé pour les pages hors `codoc.yaml`, comme `pull --images-dir` (`""` : aucun, les draw.io restent des macros). Défaut : `doc/img` |
+| `-o`, `--output <fichier>` | Rapport détaillé. Défaut : `codoc-audit.md` |
 
 ### `pull`/`publish` hors scope de projet
 

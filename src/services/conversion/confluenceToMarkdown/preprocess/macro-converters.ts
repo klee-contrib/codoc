@@ -1,6 +1,7 @@
-import { escapeXml, escapeAttr } from "../../shared/xml-escaping.js";
+import { escapeAttr } from "../../shared/xml-escaping.js";
 import { JIRA_KEY_PATTERN } from "../../shared/jira.js";
-import { macroParam, macroRegex } from "../../shared/read-storage-format.js";
+import { findElementEnd, macroParam, macroRegex } from "../../shared/read-storage-format.js";
+import { ADF_PANEL_MARKERS, markerForMacro } from "../../shared/macro-types.js";
 import { preserveAsSentinel } from "../../shared/preserved-macros.js";
 
 const JIRA_BROWSE_KEY_RE = new RegExp(`/browse/(${JIRA_KEY_PATTERN})`, "i");
@@ -28,7 +29,8 @@ export function convertStatusMacros(html: string): string {
     (_, inner: string) => {
       const title = macroParam(inner, "title") ?? "";
       const colour = macroParam(inner, "colou?r") ?? "Grey";
-      return `<span data-confluence-status="${escapeAttr(colour)}" style="${statusStyle(colour)}">${escapeXml(title)}</span>`;
+      // `title` est déjà du texte XML (entités comprises, ex. `Tr&egrave;s`) : le ré-échapper doublerait les entités.
+      return `<span data-confluence-status="${escapeAttr(colour)}" style="${statusStyle(colour)}">${title}</span>`;
     },
   );
 }
@@ -61,6 +63,8 @@ export function convertJiraElements(html: string, jiraBase: string): string {
     (_, before: string, after: string) => {
       const url = (before + after).match(/href="([^"]+)"/)?.[1] ?? "";
       const key = url.match(JIRA_BROWSE_KEY_RE)?.[1];
+      // Hors Jira : la carte reste marquée, turndown en fait un lien `<url>` republié en carte.
+      if (!key && url) return `<a href="${url}" data-card-appearance="inline">${url}</a>`;
       return `<a href="${url}">${key ?? url}</a>`;
     },
   );
@@ -78,11 +82,31 @@ export function convertJiraElements(html: string, jiraBase: string): string {
   return html;
 }
 
-// Macro à corps riche → <blockquote data-macro-type>.
-// Ex. `richMacroToBlockquote("info", "<ac:rich-text-body><p>Attention</p></ac:rich-text-body>")` → `<blockquote data-macro-type="info"><p>Attention</p></blockquote>`
+// Macro à corps riche → <blockquote data-macro-type> portant le marqueur (nom affiché dans l'UI).
+// Ex. `richMacroToBlockquote("note", "<ac:rich-text-body><p>Attention</p></ac:rich-text-body>")` → `<blockquote data-macro-type="warning"><p>Attention</p></blockquote>`
 export function richMacroToBlockquote(type: string, inner: string): string {
-  const title = macroParam(inner, "title") ?? "";
-  const body = inner.match(/<ac:rich-text-body>([\s\S]*?)<\/ac:rich-text-body>/)?.[1] ?? "";
+  const title = macroParam(inner.split("<ac:rich-text-body>")[0], "title") ?? ""; // pas celui d'une macro imbriquée
+  const body = inner.match(/<ac:rich-text-body>([\s\S]*)<\/ac:rich-text-body>/)?.[1] ?? ""; // gourmand : macros imbriquées
   const titleAttr = title ? ` data-macro-title="${title.replace(/"/g, "&quot;")}"` : "";
-  return `<blockquote data-macro-type="${type}"${titleAttr}>${body}</blockquote>`;
+  return `<blockquote data-macro-type="${markerForMacro(type)}"${titleAttr}>${body}</blockquote>`;
+}
+
+// Panneau ADF (note violette) → <blockquote data-macro-type="note">. Seuls les attributs panel-type / local-id sont
+// reconnus : un panneau personnalisé (couleur, icône) reste préservé tel quel.
+// Ex. `<ac:adf-extension><ac:adf-node type="panel"><ac:adf-attribute key="panel-type">note</ac:adf-attribute><ac:adf-content><p>x</p></ac:adf-content></ac:adf-node><ac:adf-fallback>…</ac:adf-fallback></ac:adf-extension>`
+// → `<blockquote data-macro-type="note"><p>x</p></blockquote>`
+export function convertAdfPanels(html: string): string {
+  const starts = [...html.matchAll(/<ac:adf-extension>\s*<ac:adf-node type="panel">/g)].map((m) => m.index);
+  for (const start of starts.reverse()) {
+    const end = findElementEnd(html, start, "ac:adf-extension");
+    const block = html.slice(start, end);
+    const head = block.slice(0, block.indexOf("<ac:adf-content>"));
+    const type = head.match(/<ac:adf-attribute key="panel-type">(\w+)<\/ac:adf-attribute>/)?.[1];
+    const keys = [...head.matchAll(/<ac:adf-attribute key="([^"]+)"/g)].map((m) => m[1]);
+    const contentEnd = block.lastIndexOf("</ac:adf-content>");
+    if (!type || !ADF_PANEL_MARKERS.includes(type) || keys.some((k) => k !== "panel-type" && k !== "local-id") || contentEnd < head.length) continue;
+    const body = block.slice(head.length + "<ac:adf-content>".length, contentEnd);
+    html = `${html.slice(0, start)}<blockquote data-macro-type="${type}">${body}</blockquote>${html.slice(end)}`;
+  }
+  return html;
 }

@@ -3,11 +3,14 @@ import {marked} from 'marked'
 import {DrawioConfig, JiraLinkConfig} from '../../../types/codoc-types.js'
 import {structuredMacro} from '../shared/confluence-macro-builder.js'
 import {escapeXml} from '../shared/xml-escaping.js'
+import {restoreEmoticons} from '../shared/emoticons.js'
 import {renderTokens} from './render/blocks.js'
+import {renderWithLayouts} from './render/layouts.js'
 import {ConversionOptions, beginConversion, endConversion} from './conversion-state.js'
 import {manageEazybiReportsInMarkdown} from './diagrams/eazybi-report.js'
 import {manageJiraChartsInMarkdown} from './diagrams/jira-chart.js'
 import {DrawioAttachment, manageMermaidsInMarkdownFile} from './diagrams/mermaid-diagrams.js'
+import {LocalDrawioReader, restoreLocalDrawioDiagrams} from './diagrams/local-drawio.js'
 import {manageExcerptsInMarkdown} from './excerpts.js'
 import {buildConfluencePage} from './render/page.js'
 
@@ -24,11 +27,15 @@ function restoreStatusMacros(xml: string): string {
   return xml.replace(
     /<span[^>]*\sdata-confluence-status="([^"]*)"[^>]*>([\s\S]*?)<\/span>/gi,
     (_, colour: string, inner: string) => {
-      const title = inner.replace(/<[^>]+>/g, '').trim()
+      // `inner` est déjà du HTML : n'échappe que les `&` nus, les entités (`&amp;`, `&eacute;`) restent telles quelles.
+      const title = inner
+        .replace(/<[^>]+>/g, '')
+        .trim()
+        .replace(/&(?![a-z][a-z0-9]*;|#\d+;|#x[0-9a-f]+;)/gi, '&amp;')
       return structuredMacro('status', {
         schemaVersion: true,
         params: [
-          ['title', escapeXml(title)],
+          ['title', title],
           ['colour', escapeXml(colour)],
         ],
       })
@@ -38,7 +45,7 @@ function restoreStatusMacros(xml: string): string {
 
 function cleanup(xml: string): string {
   return xml
-    .replace(/[ \t]+\n/g, '\n') // espaces de fin de ligne
+    .replace(/(<!\[CDATA\[[\s\S]*?\]\]>)|[ \t]+\n/g, (_, cdata?: string) => cdata ?? '\n') // espaces de fin de ligne (hors CDATA : code)
     .replace(/\n{3,}/g, '\n\n') // lignes vides multiples
     .replace(/<p>\s*<\/p>/g, '') // paragraphes vides
     .trim()
@@ -54,7 +61,8 @@ export function convertMarkdownToConfluence(markdown: string, options?: Conversi
   try {
     const withExcerpts = manageExcerptsInMarkdown(markdown, renderFragment)
     const tokens = marked.lexer(withExcerpts, {gfm: true})
-    return restoreSpecialElements(restoreStatusMacros(cleanup(renderTokens(tokens))))
+    const body = renderWithLayouts(tokens, renderTokens) ?? renderTokens(tokens)
+    return restoreEmoticons(restoreSpecialElements(restoreStatusMacros(cleanup(body))))
   } finally {
     endConversion()
   }
@@ -76,6 +84,10 @@ export interface ConfluencePageOptions {
   /** Résout un lien .md → URL Confluence publiée (cf. ConversionOptions.resolveMdLink). Fourni par
    * sync ; absent ailleurs (pull/prévisualisation) → repli GitLab inchangé. */
   resolveMdLink?: ConversionOptions['resolveMdLink']
+  /** Dossier d'images relatif au .md (cf. ConversionOptions.imgRelPath). */
+  imgRelPath?: string
+  /** Lit le .drawio local voisin d'une image : s'il existe, le diagramme est republié à la place de l'image. */
+  readLocalDrawio?: LocalDrawioReader
 }
 
 /** Sens publish : Markdown → page Confluence (Storage Format + pièces jointes). */
@@ -97,6 +109,13 @@ export function renderConfluencePage(
     jira: options.jira,
     gitlab: options.gitlab,
     resolveMdLink: options.resolveMdLink,
+    imgRelPath: options.imgRelPath,
   })
-  return {xml: buildConfluencePage(body, options.generatedAt, options.generateSummary), attachments}
+  const local = options.readLocalDrawio
+    ? restoreLocalDrawioDiagrams(body, options.readLocalDrawio, options.drawio)
+    : {xml: body, attachments: []}
+  return {
+    xml: buildConfluencePage(local.xml, options.generatedAt, options.generateSummary),
+    attachments: [...attachments, ...local.attachments],
+  }
 }

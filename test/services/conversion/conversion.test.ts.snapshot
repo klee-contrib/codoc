@@ -1,3 +1,32 @@
+exports[`conversion golden-master > confluence → markdown > adf-panel-custom-preserved 1`] = `
+<div data-confluence-macro="PGFjOmFkZi1leHRlbnNpb24+PGFjOmFkZi1ub2RlIHR5cGU9InBhbmVsIj48YWM6YWRmLWF0dHJpYnV0ZSBrZXk9InBhbmVsLXR5cGUiPmN1c3RvbTwvYWM6YWRmLWF0dHJpYnV0ZT48YWM6YWRmLWF0dHJpYnV0ZSBrZXk9InBhbmVsLWNvbG9yIj4jZmYwMDAwPC9hYzphZGYtYXR0cmlidXRlPjxhYzphZGYtY29udGVudD48cD5QZXJzbzwvcD48L2FjOmFkZi1jb250ZW50PjwvYWM6YWRmLW5vZGU+PGFjOmFkZi1mYWxsYmFjaz48ZGl2IGNsYXNzPSJwYW5lbCI+PHA+UGVyc288L3A+PC9kaXY+PC9hYzphZGYtZmFsbGJhY2s+PC9hYzphZGYtZXh0ZW5zaW9uPg=="></div>
+`;
+
+exports[`conversion golden-master > confluence → markdown > adf-panel-note 1`] = `
+> [note]
+>
+> Note **violette**
+`;
+
+exports[`conversion golden-master > confluence → markdown > attachment-link 1`] = `
+Voir [la spec](<img/Spec v2.pdf>).
+`;
+
+exports[`conversion golden-master > confluence → markdown > code-in-html-table-nbsp 1`] = `
+<table>
+<tbody>
+<tr><td><p>a</p><pre><code>x&nbsp;= 1 &lt; 2</code></pre></td></tr>
+</tbody>
+</table>
+`;
+
+exports[`conversion golden-master > confluence → markdown > code-trailing-space 1`] = `
+\`\`\`bash
+echo a  
+echo b
+\`\`\`
+`;
+
 exports[`conversion golden-master > confluence → markdown > color-span 1`] = `
 Texte <span style="color: rgb(255,86,48);">rouge</span> ici.
 `;
@@ -14,8 +43,24 @@ exports[`conversion golden-master > confluence → markdown > drawio-classic 1`]
 <div data-confluence-macro="PGFjOnN0cnVjdHVyZWQtbWFjcm8gYWM6bmFtZT0iZHJhd2lvIiBhYzpzY2hlbWEtdmVyc2lvbj0iMSI+PGFjOnBhcmFtZXRlciBhYzpuYW1lPSJkaWFncmFtTmFtZSI+bW9uLWRpYWdyYW1tZS5kcmF3aW88L2FjOnBhcmFtZXRlcj48L2FjOnN0cnVjdHVyZWQtbWFjcm8+"></div>
 `;
 
+exports[`conversion golden-master > confluence → markdown > emoticons 1`] = `
+OK :check_mark: et ⚠️ puis 🙂
+
+\`a :info: b\`
+
+<table>
+<tbody>
+<tr><td><p>(:info: note)</p><ul><li>x</li></ul></td></tr>
+</tbody>
+</table>
+`;
+
 exports[`conversion golden-master > confluence → markdown > generated-info-block 1`] = `
 Contenu réel.
+`;
+
+exports[`conversion golden-master > confluence → markdown > generated-info-block-entities 1`] = `
+# Titre
 `;
 
 exports[`conversion golden-master > confluence → markdown > heading 1`] = `
@@ -35,15 +80,87 @@ Après
 `;
 
 exports[`conversion golden-master > confluence → markdown > image-attachment 1`] = `
-![photo.png](img/photo.png)
+<img src="img/photo.png" alt="mon image" width="300" data-layout="center">
 `;
 
 exports[`conversion golden-master > confluence → markdown > image-attachment-no-relpath 1`] = `
-![photo.png](photo.png)
+Exemples : ![photo.png](photo.png) ici.
+`;
+
+exports[`conversion golden-master > confluence → markdown > image-consecutive-spaces 1`] = `
+Avant
+
+<img src="img/a.png" alt="a.png" width="360" data-layout="center">
+
+![Diagramme sans nom (1).png](<img/Diagramme sans nom (1).png>)
+
+Après
+`;
+
+exports[`conversion golden-master > confluence → markdown > image-cross-page 1`] = `
+![a.png](img/a.png "confluence-page:IHM-008 - Sélection d’un forfait (dates) %3F")
+
+Entre
+
+<img src="img/photo.png" alt="photo.png" width="500" data-layout="align-start">
+
+<table>
+<tbody>
+<tr><td><img src="img/b.png" alt="b.png" title="confluence-page://EP/Autre" data-layout="center"></td></tr>
+</tbody>
+</table>
+`;
+
+exports[`conversion golden-master > confluence → markdown > image-full-width-layout 1`] = `
+<!-- layout two_equal -->
+
+<!-- column -->
+
+<img src="img/photo.png" alt="photo.png" width="960" data-layout="full-width">
+
+Texte
+
+<!-- column -->
+
+Autre
+
+<!-- /layout -->
 `;
 
 exports[`conversion golden-master > confluence → markdown > image-url 1`] = `
 ![](https://example.com/x.png)
+`;
+
+exports[`conversion golden-master > confluence → markdown > info-panel-before-generated-block 1`] = `
+> [info]
+>
+> Panneau à garder.
+
+Contenu réel.
+`;
+
+exports[`conversion golden-master > confluence → markdown > inline-card 1`] = `
+Voir <https://example.com/doc?a=1&b=2> ici.
+
+<table>
+<tbody>
+<tr><td><a href="https://example.com/b" data-card-appearance="inline">https://example.com/b</a></td></tr>
+</tbody>
+</table>
+`;
+
+exports[`conversion golden-master > confluence → markdown > inline-comments 1`] = `
+Un texte commenté et **du gras**.
+
+<table>
+<tbody>
+<tr><td>cellule</td></tr>
+</tbody>
+</table>
+`;
+
+exports[`conversion golden-master > confluence → markdown > intraword-emphasis 1`] = `
+des *x*s, comptes<em>.</em> et Nom<strong><span style="color: rgb(255,86,48);">\\*</span></strong> fin
 `;
 
 exports[`conversion golden-master > confluence → markdown > jira-datasource-attrs-reversed 1`] = `
@@ -55,9 +172,9 @@ Contenu introuvable
 `;
 
 exports[`conversion golden-master > confluence → markdown > jira-datasource-table 1`] = `
-<table>
+<table data-table-width="1800" data-layout="default">
 <tbody>
-<tr><td><p><a href="https://example.atlassian.net/issues/?jql=text%20~%20%22DEP-918%22">Tableau Jira</a></p></td></tr>
+<tr><td><a href="https://example.atlassian.net/issues/?jql=text%20~%20%22DEP-918%22">Tableau Jira</a></td></tr>
 </tbody>
 </table>
 `;
@@ -68,6 +185,54 @@ Ticket [DEP-918](https://example.atlassian.net/browse/DEP-918) ici.
 
 exports[`conversion golden-master > confluence → markdown > jira-macro-old 1`] = `
 Ticket [DEP-918](https://example.atlassian.net/browse/DEP-918) ici.
+`;
+
+exports[`conversion golden-master > confluence → markdown > layouts 1`] = `
+Intro
+
+<!-- layout two_equal wide 845 -->
+
+<!-- column -->
+
+## Gauche
+
+-   a
+
+<!-- column -->
+
+Droite
+
+<!-- /layout -->
+
+<!-- layout three_with_sidebars -->
+
+<!-- column -->
+
+A
+
+<!-- column -->
+
+<!-- column -->
+
+C
+
+<!-- /layout -->
+
+Fin
+`;
+
+exports[`conversion golden-master > confluence → markdown > line-start-escape-mid-line 1`] = `
+~Rue~<strong><span style="color: rgb(255,86,48);">\\*</span> => x</strong>
+
+\\- pas une liste
+`;
+
+exports[`conversion golden-master > confluence → markdown > list-item-text-image 1`] = `
+-   L'écran :
+
+    <img src="img/a.png" alt="a.png" width="400" data-layout="align-start">
+
+-   Suite
 `;
 
 exports[`conversion golden-master > confluence → markdown > macro-code-entities 1`] = `
@@ -107,23 +272,31 @@ exports[`conversion golden-master > confluence → markdown > macro-info-title 1
 `;
 
 exports[`conversion golden-master > confluence → markdown > macro-note-warning-tip 1`] = `
-> [note]
+> [warning]
 >
 > Note
 
-> [warning]
+> [error]
 >
 > Warn
 
-> [tip]
+> [success]
 >
 > Tip
+`;
+
+exports[`conversion golden-master > confluence → markdown > native-quote 1`] = `
+> [quote]
+>
+> Citation native
+
+Après.
 `;
 
 exports[`conversion golden-master > confluence → markdown > nested-list-in-cell 1`] = `
 <table>
 <tbody>
-<tr><td><ul><li><p>Liste 1</p></li><li><p>Liste 2</p><ul><li><p>Sous liste 1</p></li></ul></li></ul></td></tr>
+<tr><td><ul><li>Liste 1</li><li>Liste 2<ul><li>Sous liste 1</li></ul></li></ul></td></tr>
 </tbody>
 </table>
 `;
@@ -131,13 +304,27 @@ exports[`conversion golden-master > confluence → markdown > nested-list-in-cel
 exports[`conversion golden-master > confluence → markdown > ordered-list-in-cell 1`] = `
 <table>
 <tbody>
-<tr><td><ol start="1"><li><p>Numéro 1</p></li><li><p>Numéro 2</p><ol start="1"><li><p>Sous numero a</p></li></ol></li></ol></td></tr>
+<tr><td><ol start="1"><li>Numéro 1</li><li>Numéro 2<ol start="1"><li>Sous numero a</li></ol></li></ol></td></tr>
+</tbody>
+</table>
+`;
+
+exports[`conversion golden-master > confluence → markdown > page-link 1`] = `
+Voir [SOLU - _Accès_](<confluence-page://EP/SOLU [DEP-507] Accès?card=inline#Modif-de-l'%C3%A9cran-%3F>) et [](<confluence-page:Sans corps>).
+
+<table>
+<tbody>
+<tr><td><a href="confluence-page:A/B (v2) %3F 100%25 &amp; %3Cx%3E">A &amp; B</a></td></tr>
 </tbody>
 </table>
 `;
 
 exports[`conversion golden-master > confluence → markdown > paragraph-inline 1`] = `
 Texte **gras** et _italique_ et \`code\`.
+`;
+
+exports[`conversion golden-master > confluence → markdown > status-entities 1`] = `
+<span data-confluence-status="Green" style="background-color:#E3FCEF;color:#006644;padding:2px 6px;border-radius:3px;font-weight:bold">Très bien & fini</span>
 `;
 
 exports[`conversion golden-master > confluence → markdown > status-macro-inline 1`] = `
@@ -148,10 +335,25 @@ exports[`conversion golden-master > confluence → markdown > status-macro-stand
 <span data-confluence-status="Blue" style="background-color:#DEEBFF;color:#0747A6;padding:2px 6px;border-radius:3px;font-weight:bold">NEW</span>
 `;
 
+exports[`conversion golden-master > confluence → markdown > table-cell-br 1`] = `
+<table>
+<tbody>
+<tr><th>A</th><th>B</th></tr>
+<tr><td>ligne 1<br><br>ligne 2</td><td>x</td></tr>
+</tbody>
+</table>
+`;
+
 exports[`conversion golden-master > confluence → markdown > table-cell-multi-block 1`] = `
 <table>
 <tbody>
-<tr><td><p>para 1</p><p>para 2</p></td><td><blockquote data-macro-type="info"><p>info</p></blockquote></td></tr>
+<tr><td><p>para 1</p><p>para 2</p></td><td>
+
+> [info]
+>
+> info
+
+</td></tr>
 </tbody>
 </table>
 `;
@@ -167,7 +369,46 @@ exports[`conversion golden-master > confluence → markdown > table-cell-multi-p
 exports[`conversion golden-master > confluence → markdown > table-cell-p-then-list 1`] = `
 <table>
 <tbody>
-<tr><td><p>Intro</p><ul><li><p>item</p></li></ul></td><td>Voisine</td></tr>
+<tr><td><p>Intro</p><ul><li>item</li></ul></td><td>Voisine</td></tr>
+</tbody>
+</table>
+`;
+
+exports[`conversion golden-master > confluence → markdown > table-cell-panels 1`] = `
+<table>
+<tbody>
+<tr><td>
+
+> [warning]
+>
+> Avertissement
+
+</td><td><p>Avant</p>
+
+> [note]
+>
+> Note
+
+<p>Après</p></td></tr>
+<tr><td>
+
+> [success]
+>
+> OK
+
+> [error]
+>
+> KO
+
+</td><td><blockquote data-macro-type="info"><p>Info</p></blockquote>suite <strong>inline</strong></td></tr>
+</tbody>
+</table>
+
+-   Liste
+
+    <table>
+<tbody>
+<tr><td><blockquote data-macro-type="info"><p>Dans liste</p></blockquote></td></tr>
 </tbody>
 </table>
 `;
@@ -181,15 +422,39 @@ exports[`conversion golden-master > confluence → markdown > table-cell-paragra
 `;
 
 exports[`conversion golden-master > confluence → markdown > table-cell-single-p 1`] = `
-| **Table 1** | **Table 2** |
-| --- | --- |
-| elm 1 | elm 2 |
+<table>
+<tbody>
+<tr><th><strong>Table 1</strong></th><th><strong>Table 2</strong></th></tr>
+<tr><td>elm 1</td><td>elm 2</td></tr>
+</tbody>
+</table>
 `;
 
 exports[`conversion golden-master > confluence → markdown > table-cell-styled-paragraph 1`] = `
 <table>
 <tbody>
 <tr><th><p style="text-align: center;"><strong>Nombre de test</strong></p></th><th>Simple</th></tr>
+</tbody>
+</table>
+`;
+
+exports[`conversion golden-master > confluence → markdown > table-colgroup-layout 1`] = `
+<table data-table-width="1800" data-layout="align-start">
+<colgroup><col style="width: 226.0px;"><col style="width: 532.0px;"></colgroup>
+<tbody>
+<tr><th>A</th><th>B</th></tr>
+<tr><td rowspan="2" data-highlight-colour="#f4f5f7">x</td><td style="text-align: right;">1</td></tr>
+<tr><td>2</td></tr>
+</tbody>
+</table>
+`;
+
+exports[`conversion golden-master > confluence → markdown > table-colgroup-rowspan-status 1`] = `
+<table>
+<colgroup><col style="width: 100.0px;"><col style="width: 200.0px;"></colgroup>
+<tbody>
+<tr><td rowspan="2">x</td><td><span data-confluence-status="Green" style="background-color:#E3FCEF;color:#006644;padding:2px 6px;border-radius:3px;font-weight:bold">OK</span></td></tr>
+<tr><td>y</td></tr>
 </tbody>
 </table>
 `;
@@ -250,8 +515,37 @@ exports[`conversion golden-master > confluence → markdown > user-mention-two-i
 [@Utilisateur inconnu](user:712020:aaaa) et [@Utilisateur inconnu](user:712020:bbbb) valident.
 `;
 
+exports[`conversion golden-master > confluence → markdown > video-attachment 1`] = `
+Démo :
+
+<video src="img/POC demo.mp4" controls width="800" data-layout="center">
+</video>
+
+Fin
+`;
+
+exports[`conversion golden-master > confluence → markdown > video-consecutive 1`] = `
+<video src="img/a.mp4" controls data-layout="center">
+</video>
+
+<video src="img/b.mp4" controls data-layout="center">
+</video>
+`;
+
 exports[`conversion golden-master > confluence → markdown > whiteboard-unknown-macro 1`] = `
 <div data-confluence-macro="PGFjOnN0cnVjdHVyZWQtbWFjcm8gYWM6bmFtZT0ibmF0aXZlLWVtYmVkOndoaXRlYm9hcmQiIGFjOnNjaGVtYS12ZXJzaW9uPSIxIiBhYzptYWNyby1pZD0iZDVmNmY5YmIiPjxhYzpwYXJhbWV0ZXIgYWM6bmFtZT0iYWxpZ25tZW50Ij5jZW50ZXI8L2FjOnBhcmFtZXRlcj48YWM6cGFyYW1ldGVyIGFjOm5hbWU9InVybCI+aHR0cHM6Ly9leGFtcGxlLmF0bGFzc2lhbi5uZXQvd2lraS9zcGFjZXMvREEvd2hpdGVib2FyZC81ODc0NjE0MzMxPC9hYzpwYXJhbWV0ZXI+PGFjOnBhcmFtZXRlciBhYzpuYW1lPSJhbHdheXNTaG93VGl0bGUiPmZhbHNlPC9hYzpwYXJhbWV0ZXI+PGFjOnBhcmFtZXRlciBhYzpuYW1lPSJoZWlnaHQiPjYwMDwvYWM6cGFyYW1ldGVyPjwvYWM6c3RydWN0dXJlZC1tYWNybz4="></div>
+`;
+
+exports[`conversion golden-master > markdown → confluence > autolink-card (sourceFile) 1`] = `
+<p>Voir <a href="https://example.com/doc" data-card-appearance="inline">https://example.com/doc</a> ici, pas <a href="https://example.com/nue">https://example.com/nue</a>.</p>
+`;
+
+exports[`conversion golden-master > markdown → confluence > blockquote-error (sourceFile) 1`] = `
+<ac:structured-macro ac:name="warning">
+  <ac:rich-text-body>
+<p>Échec.</p>
+  </ac:rich-text-body>
+</ac:structured-macro>
 `;
 
 exports[`conversion golden-master > markdown → confluence > blockquote-expand (sourceFile) 1`] = `
@@ -305,17 +599,23 @@ exports[`conversion golden-master > markdown → confluence > blockquote-no-mark
 `;
 
 exports[`conversion golden-master > markdown → confluence > blockquote-note (sourceFile) 1`] = `
-<ac:structured-macro ac:name="note">
-  <ac:rich-text-body>
+<ac:adf-extension><ac:adf-node type="panel"><ac:adf-attribute key="panel-type">note</ac:adf-attribute><ac:adf-content><p>Corps de la note.</p></ac:adf-content></ac:adf-node><ac:adf-fallback><div class="panel conf-macro output-block" style="background-color: rgb(234,230,255);border-color: rgb(153,141,217);border-width: 1.0px;"><div class="panelContent" style="background-color: rgb(234,230,255);">
 <p>Corps de la note.</p>
-  </ac:rich-text-body>
-</ac:structured-macro>
+</div></div></ac:adf-fallback></ac:adf-extension>
 `;
 
 exports[`conversion golden-master > markdown → confluence > blockquote-plain (sourceFile) 1`] = `
 <ac:structured-macro ac:name="info">
   <ac:rich-text-body>
 <p>Une citation simple.</p>
+  </ac:rich-text-body>
+</ac:structured-macro>
+`;
+
+exports[`conversion golden-master > markdown → confluence > blockquote-success (sourceFile) 1`] = `
+<ac:structured-macro ac:name="tip">
+  <ac:rich-text-body>
+<p>Opération réussie.</p>
   </ac:rich-text-body>
 </ac:structured-macro>
 `;
@@ -329,7 +629,7 @@ exports[`conversion golden-master > markdown → confluence > blockquote-tip (so
 `;
 
 exports[`conversion golden-master > markdown → confluence > blockquote-warning (sourceFile) 1`] = `
-<ac:structured-macro ac:name="warning">
+<ac:structured-macro ac:name="note">
   <ac:rich-text-body>
 <p>Attention danger.</p>
   </ac:rich-text-body>
@@ -437,15 +737,24 @@ exports[`conversion golden-master > markdown → confluence > hr (sourceFile) 1`
 `;
 
 exports[`conversion golden-master > markdown → confluence > image-attachment (sourceFile) 1`] = `
-<ac:image><ri:attachment ri:filename="photo.png" /></ac:image>
+<ac:image ac:align="center" ac:alt="mon image" ac:layout="center"><ri:attachment ri:filename="photo.png" /></ac:image>
+`;
+
+exports[`conversion golden-master > markdown → confluence > image-cross-page (sourceFile) 1`] = `
+<ac:image ac:align="center" ac:alt="a.png" ac:layout="center"><ri:attachment ri:filename="Sans titre.png"><ri:page ri:content-title="IHM-008 - Sélection (dates) ?" /></ri:attachment></ac:image>
+<ac:image ac:align="center" ac:alt="b.png" ac:layout="center"><ri:attachment ri:filename="b.png"><ri:page ri:space-key="EP" ri:content-title="Autre" /></ri:attachment></ac:image>
 `;
 
 exports[`conversion golden-master > markdown → confluence > image-external (sourceFile) 1`] = `
-<ac:image><ri:url ri:value="https://example.com/x.png" /></ac:image>
+<ac:image ac:align="center" ac:layout="center"><ri:url ri:value="https://example.com/x.png" /></ac:image>
 `;
 
 exports[`conversion golden-master > markdown → confluence > image-in-paragraph (sourceFile) 1`] = `
-<p>Avant <ac:image><ri:attachment ri:filename="a.png" /></ac:image> après.</p>
+<p>Avant <ac:image ac:alt="x" ac:inline="true"><ri:attachment ri:filename="a.png" /></ac:image> après.</p>
+`;
+
+exports[`conversion golden-master > markdown → confluence > image-raw-layout (sourceFile) 1`] = `
+<ac:image ac:align="left" ac:alt="schéma" ac:custom-width="true" ac:layout="align-start" ac:width="400"><ri:attachment ri:filename="a.png" /></ac:image>
 `;
 
 exports[`conversion golden-master > markdown → confluence > inline-br (sourceFile) 1`] = `
@@ -566,6 +875,10 @@ exports[`conversion golden-master > markdown → confluence > only-whitespace (s
 
 `;
 
+exports[`conversion golden-master > markdown → confluence > page-link (sourceFile) 1`] = `
+<p>Voir <ac:link ac:card-appearance="inline" ac:anchor="Contexte"><ri:page ri:space-key="EP" ri:content-title="SOLU [DEP-7] Spec" /><ac:link-body>la <em>spec</em></ac:link-body></ac:link>, <ac:link><ri:page ri:content-title="Sans corps" /></ac:link> et <ac:link><ri:page ri:content-title="Titre ?" /><ac:link-body>x</ac:link-body></ac:link>.</p>
+`;
+
 exports[`conversion golden-master > markdown → confluence > paragraph-simple (sourceFile) 1`] = `
 <p>Un paragraphe simple avec du texte.</p>
 `;
@@ -612,7 +925,15 @@ exports[`conversion golden-master > markdown → confluence > raw-html-table-com
 `;
 
 exports[`conversion golden-master > markdown → confluence > raw-html-table-img (sourceFile) 1`] = `
-<table><tbody><tr><td><ac:image><ri:attachment ri:filename="x.png" /></ac:image></td><td><ac:image><ri:url ri:value="https://e.com/y.png" /></ac:image></td></tr></tbody></table>
+<table><tbody><tr><td><ac:image ac:alt="x.png" ac:inline="true"><ri:attachment ri:filename="x.png" /></ac:image></td><td><ac:image ac:inline="true"><ri:url ri:value="https://e.com/y.png" /></ac:image></td><td><ac:image ac:alt="z.png" ac:inline="true"><ri:attachment ri:filename="z.png"><ri:page ri:space-key="EP" ri:content-title="Autre &amp; Cie" /></ri:attachment></ac:image></td></tr></tbody></table>
+`;
+
+exports[`conversion golden-master > markdown → confluence > raw-html-table-panel-markers (sourceFile) 1`] = `
+<table><tbody><tr><td><ac:structured-macro ac:name="tip">
+  <ac:rich-text-body><p>OK</p></ac:rich-text-body>
+</ac:structured-macro></td><td><ac:adf-extension><ac:adf-node type="panel"><ac:adf-attribute key="panel-type">note</ac:adf-attribute><ac:adf-content><p>Note</p></ac:adf-content></ac:adf-node><ac:adf-fallback>
+<p>Note</p>
+</ac:adf-fallback></ac:adf-extension></td></tr></tbody></table>
 `;
 
 exports[`conversion golden-master > markdown → confluence > raw-html-table-tasklist (sourceFile) 1`] = `
@@ -654,6 +975,24 @@ exports[`conversion golden-master > markdown → confluence > table-align (sourc
 <td style="text-align: center;">b</td>
 <td style="text-align: right;">c</td>
 </tr>
+</tbody>
+</table>
+`;
+
+exports[`conversion golden-master > markdown → confluence > table-cell-panels-markdown (sourceFile) 1`] = `
+<table>
+<tbody>
+<tr><td>
+<ac:structured-macro ac:name="warning">
+  <ac:rich-text-body>
+<p>Erreur <strong>cellule</strong></p>
+  </ac:rich-text-body>
+</ac:structured-macro>
+</td><td><p>Avant</p>
+<ac:adf-extension><ac:adf-node type="panel"><ac:adf-attribute key="panel-type">note</ac:adf-attribute><ac:adf-content><p>Note cellule</p></ac:adf-content></ac:adf-node><ac:adf-fallback><div class="panel conf-macro output-block" style="background-color: rgb(234,230,255);border-color: rgb(153,141,217);border-width: 1.0px;"><div class="panelContent" style="background-color: rgb(234,230,255);">
+<p>Note cellule</p>
+</div></div></ac:adf-fallback></ac:adf-extension>
+<p>Après</p></td></tr>
 </tbody>
 </table>
 `;
@@ -779,6 +1118,31 @@ exports[`conversion golden-master > markdown → confluence > user-mention-link 
 <p>Merci de contacter <ac:link><ri:user ri:account-id="jdupont" /></ac:link> pour toute question.</p>
 `;
 
+exports[`conversion golden-master > markdown → confluence > video-raw-inline (sourceFile) 1`] = `
+<p><ac:image ac:align="center" ac:alt="demo.mp4" ac:layout="center"><ri:attachment ri:filename="demo.mp4" /></ac:image></p>
+`;
+
+exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > adf-panel-custom-preserved 1`] = `
+<div data-confluence-macro-preserved="1">&lt;ac:adf-extension&gt;&lt;ac:adf-node type="panel"&gt;&lt;ac:adf-attribute key="panel-type"&gt;custom&lt;/ac:adf-attribute&gt;&lt;ac:adf-attribute key="panel-color"&gt;#ff0000&lt;/ac:adf-attribute&gt;&lt;ac:adf-content&gt;&lt;p&gt;Perso&lt;/p&gt;&lt;/ac:adf-content&gt;&lt;/ac:adf-node&gt;&lt;ac:adf-fallback&gt;&lt;div class="panel"&gt;&lt;p&gt;Perso&lt;/p&gt;&lt;/div&gt;&lt;/ac:adf-fallback&gt;&lt;/ac:adf-extension&gt;</div>
+`;
+
+exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > adf-panel-note 1`] = `
+<blockquote data-macro-type="note"><p>Note <strong>violette</strong></p></blockquote>
+`;
+
+exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > attachment-link 1`] = `
+<p>Voir <a href="img/Spec v2.pdf">la spec</a>.</p>
+`;
+
+exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > code-in-html-table-nbsp 1`] = `
+<table><tbody><tr><td><p>a</p><pre><code>x = 1 &lt; 2</code></pre></td></tr></tbody></table>
+`;
+
+exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > code-trailing-space 1`] = `
+<pre><code class="language-bash">echo a  
+echo b</code></pre>
+`;
+
 exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > color-span 1`] = `
 <p>Texte <span style="color: rgb(255,86,48);">rouge</span> ici.</p>
 `;
@@ -795,8 +1159,18 @@ exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > 
 <div data-confluence-macro-preserved="1">&lt;ac:structured-macro ac:name="drawio" ac:schema-version="1"&gt;&lt;ac:parameter ac:name="diagramName"&gt;mon-diagramme.drawio&lt;/ac:parameter&gt;&lt;/ac:structured-macro&gt;</div>
 `;
 
+exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > emoticons 1`] = `
+<p>OK :check_mark: et ⚠️ puis 🙂</p><p><code>a :info: b</code></p><table><tbody><tr><td><p>(:info: note)</p><ul><li>x</li></ul></td></tr></tbody></table>
+`;
+
 exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > generated-info-block 1`] = `
 <p>Contenu réel.</p>
+`;
+
+exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > generated-info-block-entities 1`] = `
+
+
+<h1>Titre</h1>
 `;
 
 exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > heading 1`] = `
@@ -808,15 +1182,45 @@ exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > 
 `;
 
 exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > image-attachment 1`] = `
-<img src="img/photo.png" alt="photo.png">
+<img src="img/photo.png" alt="mon image" width="300" data-layout="center">
 `;
 
 exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > image-attachment-no-relpath 1`] = `
-<img src="photo.png" alt="photo.png">
+<p>Exemples : <img src="photo.png" alt="photo.png"> ici.</p>
+`;
+
+exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > image-consecutive-spaces 1`] = `
+<p>Avant</p>
+<img src="img/a.png" alt="a.png" width="360" data-layout="center"><img src="img/Diagramme sans nom (1).png" alt="Diagramme sans nom (1).png" data-layout="center">
+<p>Après</p>
+`;
+
+exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > image-cross-page 1`] = `
+<img src="img/a.png" alt="a.png" title="confluence-page:IHM-008 - Sélection d’un forfait (dates) %3F" data-layout="center"><p>Entre</p><img src="img/photo.png" alt="photo.png" width="500" data-layout="align-start"><table><tbody><tr><td><img src="img/b.png" alt="b.png" title="confluence-page://EP/Autre" data-layout="center"></td></tr></tbody></table>
+`;
+
+exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > image-full-width-layout 1`] = `
+<div data-layout-section="two_equal"><div data-layout-cell="1"><img src="img/photo.png" alt="photo.png" width="960" data-layout="full-width"><p>Texte</p></div><div data-layout-cell="1"><p>Autre</p></div></div>
 `;
 
 exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > image-url 1`] = `
 <img src="https://example.com/x.png" alt="">
+`;
+
+exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > info-panel-before-generated-block 1`] = `
+<blockquote data-macro-type="info"><p>Panneau à garder.</p></blockquote><p>Contenu réel.</p>
+`;
+
+exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > inline-card 1`] = `
+<p>Voir <a href="https://example.com/doc?a=1&amp;b=2" data-card-appearance="inline">https://example.com/doc?a=1&amp;b=2</a> ici.</p><table><tbody><tr><td><a href="https://example.com/b" data-card-appearance="inline">https://example.com/b</a></td></tr></tbody></table>
+`;
+
+exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > inline-comments 1`] = `
+<p>Un texte commenté et <strong>du gras</strong>.</p><table><tbody><tr><td>cellule</td></tr></tbody></table>
+`;
+
+exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > intraword-emphasis 1`] = `
+<p>des <em>x</em>s, comptes<em>.</em> et Nom<strong><span style="color: rgb(255,86,48);">*</span></strong> fin</p>
 `;
 
 exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > jira-datasource-attrs-reversed 1`] = `
@@ -828,7 +1232,7 @@ exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > 
 `;
 
 exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > jira-datasource-table 1`] = `
-<table><tbody><tr><td><p /><a href="https://example.atlassian.net/issues/?jql=text%20~%20%22DEP-918%22">Tableau Jira</a></td></tr></tbody></table>
+<table data-table-width="1800" data-layout="default"><tbody><tr><td><a href="https://example.atlassian.net/issues/?jql=text%20~%20%22DEP-918%22">Tableau Jira</a></td></tr></tbody></table>
 `;
 
 exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > jira-inline-card 1`] = `
@@ -837,6 +1241,18 @@ exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > 
 
 exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > jira-macro-old 1`] = `
 <p>Ticket <a href="https://example.atlassian.net/browse/DEP-918">DEP-918</a> ici.</p>
+`;
+
+exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > layouts 1`] = `
+<p>Intro</p><div data-layout-section="two_equal wide 845"><div data-layout-cell="1"><h2>Gauche</h2><ul><li>a</li></ul></div><div data-layout-cell="1"><p>Droite</p></div></div><div data-layout-section="three_with_sidebars"><div data-layout-cell="1"><p>A</p></div><div data-layout-cell="1"></div><div data-layout-cell="1"><p>C</p></div></div><p>Fin</p>
+`;
+
+exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > line-start-escape-mid-line 1`] = `
+<p><del>Rue</del><strong><span style="color: rgb(255,86,48);">* </span>=&gt; x</strong></p><p>- pas une liste</p>
+`;
+
+exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > list-item-text-image 1`] = `
+<ul><li><p>L'écran :</p><p><img src="img/a.png" alt="a.png" width="400" data-layout="align-start"></p></li><li>Suite</li></ul>
 `;
 
 exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > macro-code-entities 1`] = `
@@ -864,19 +1280,31 @@ exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > 
 `;
 
 exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > macro-note-warning-tip 1`] = `
-<blockquote data-macro-type="note"><p>Note</p></blockquote><blockquote data-macro-type="warning"><p>Warn</p></blockquote><blockquote data-macro-type="tip"><p>Tip</p></blockquote>
+<blockquote data-macro-type="warning"><p>Note</p></blockquote><blockquote data-macro-type="error"><p>Warn</p></blockquote><blockquote data-macro-type="success"><p>Tip</p></blockquote>
+`;
+
+exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > native-quote 1`] = `
+<blockquote><p>Citation native</p></blockquote><p>Après.</p>
 `;
 
 exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > nested-list-in-cell 1`] = `
-<table><tbody><tr><td><ul><li><p>Liste 1</p></li><li><p>Liste 2</p><ul><li><p>Sous liste 1</p></li></ul></li></ul></td></tr></tbody></table>
+<table><tbody><tr><td><ul><li>Liste 1</li><li>Liste 2<ul><li>Sous liste 1</li></ul></li></ul></td></tr></tbody></table>
 `;
 
 exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > ordered-list-in-cell 1`] = `
-<table><tbody><tr><td><ol start="1"><li><p>Numéro 1</p></li><li><p>Numéro 2</p><ol start="1"><li><p>Sous numero a</p></li></ol></li></ol></td></tr></tbody></table>
+<table><tbody><tr><td><ol start="1"><li>Numéro 1</li><li>Numéro 2<ol start="1"><li>Sous numero a</li></ol></li></ol></td></tr></tbody></table>
+`;
+
+exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > page-link 1`] = `
+<p>Voir <a href="confluence-page://EP/SOLU [DEP-507] Accès?card=inline#Modif-de-l'%C3%A9cran-%3F">SOLU - <em>Acc&egrave;s</em></a> et <a href="confluence-page:Sans corps"></a>.</p><table><tbody><tr><td><a href="confluence-page:A/B (v2) %3F 100%25 &amp; %3Cx%3E">A &amp; B</a></td></tr></tbody></table>
 `;
 
 exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > paragraph-inline 1`] = `
 <p>Texte <strong>gras</strong> et <em>italique</em> et <code>code</code>.</p>
+`;
+
+exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > status-entities 1`] = `
+<p><span data-confluence-status="Green" style="background-color:#E3FCEF;color:#006644;padding:2px 6px;border-radius:3px;font-weight:bold">Tr&egrave;s bien &amp; fini</span></p>
 `;
 
 exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > status-macro-inline 1`] = `
@@ -885,6 +1313,10 @@ exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > 
 
 exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > status-macro-standalone 1`] = `
 <p><span data-confluence-status="Blue" style="background-color:#DEEBFF;color:#0747A6;padding:2px 6px;border-radius:3px;font-weight:bold">NEW</span></p>
+`;
+
+exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > table-cell-br 1`] = `
+<table><tbody><tr><th>A</th><th>B</th></tr><tr><td>ligne 1<br /><br />ligne 2</td><td>x</td></tr></tbody></table>
 `;
 
 exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > table-cell-multi-block 1`] = `
@@ -896,7 +1328,11 @@ exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > 
 `;
 
 exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > table-cell-p-then-list 1`] = `
-<table><tbody><tr><td><p>Intro</p><ul><li><p>item</p></li></ul></td><td>Voisine</td></tr></tbody></table>
+<table><tbody><tr><td><p>Intro</p><ul><li>item</li></ul></td><td>Voisine</td></tr></tbody></table>
+`;
+
+exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > table-cell-panels 1`] = `
+<table><tbody><tr><td><blockquote data-macro-type="warning"><p>Avertissement</p></blockquote></td><td><p>Avant</p><blockquote data-macro-type="note"><p>Note</p></blockquote><p>Après</p></td></tr><tr><td><blockquote data-macro-type="success"><p>OK</p></blockquote><blockquote data-macro-type="error"><p>KO</p></blockquote></td><td><blockquote data-macro-type="info"><p>Info</p></blockquote>suite <strong>inline</strong></td></tr></tbody></table><ul><li><p>Liste</p><table><tbody><tr><td><blockquote data-macro-type="info"><p>Dans liste</p></blockquote></td></tr></tbody></table></li></ul>
 `;
 
 exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > table-cell-paragraph-with-pre 1`] = `
@@ -909,6 +1345,14 @@ exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > 
 
 exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > table-cell-styled-paragraph 1`] = `
 <table><tbody><tr><th><p style="text-align: center;"><strong>Nombre de test</strong></p></th><th>Simple</th></tr></tbody></table>
+`;
+
+exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > table-colgroup-layout 1`] = `
+<table data-table-width="1800" data-layout="align-start"><colgroup><col style="width: 226.0px;" /><col style="width: 532.0px;" /></colgroup><tbody><tr><th>A</th><th>B</th></tr><tr><td rowspan="2" data-highlight-colour="#f4f5f7">x</td><td style="text-align: right;">1</td></tr><tr><td>2</td></tr></tbody></table>
+`;
+
+exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > table-colgroup-rowspan-status 1`] = `
+<table><colgroup><col style="width: 100.0px;" /><col style="width: 200.0px;" /></colgroup><tbody><tr><td rowspan="2">x</td><td><span data-confluence-status="Green" style="background-color:#E3FCEF;color:#006644;padding:2px 6px;border-radius:3px;font-weight:bold">OK</span></td></tr><tr><td>y</td></tr></tbody></table>
 `;
 
 exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > task-list-nested 1`] = `
@@ -939,7 +1383,7 @@ exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > 
 `;
 
 exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > time-no-datetime 1`] = `
-<p>Date : </p>
+<p>Date :</p>
 `;
 
 exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > time-self-closing 1`] = `
@@ -969,6 +1413,14 @@ exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > 
 
 exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > user-mention-two-in-paragraph 1`] = `
 <p><a href="user:712020:aaaa">@Utilisateur inconnu</a> et <a href="user:712020:bbbb">@Utilisateur inconnu</a> valident.</p>
+`;
+
+exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > video-attachment 1`] = `
+<p>Démo :</p><video src="img/POC demo.mp4" controls width="800" data-layout="center">POC demo.mp4</video><p>Fin</p>
+`;
+
+exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > video-consecutive 1`] = `
+<video src="img/a.mp4" controls data-layout="center">a.mp4</video><video src="img/b.mp4" controls data-layout="center">b.mp4</video>
 `;
 
 exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > whiteboard-unknown-macro 1`] = `

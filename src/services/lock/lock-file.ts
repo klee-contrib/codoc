@@ -1,8 +1,10 @@
+import {createHash} from 'node:crypto'
 import path from 'node:path'
 
 import {PROJECT_ROOT, STATE_FILE} from '../../config/codoc-paths.js'
 import {fileExists, readFile, toPosixPath, writeFile} from '../files-service.js'
 import {log} from '../log/logger.js'
+import {MaintainedIn} from '../../types/codoc-types.js'
 
 export interface PageState {
   confluencePageId: string
@@ -11,9 +13,15 @@ export interface PageState {
   confluenceUrl?: string
   sourceFile: string
   publishedAt: string
-  maintainedIn: 'code' | 'confluence'
+  maintainedIn: MaintainedIn
   isFolder?: boolean
   children?: LockChild[]
+  /** Version Confluence de la page juste après le dernier publish/pull/sync - base du merge 3-way. */
+  confluenceVersion?: number
+  /** Empreinte du .md local (et de ses .drawio) au même instant - détecte une modification locale sans en garder de copie. */
+  sourceHash?: string
+  /** Empreinte de chaque .drawio local au même instant (nom → hash) - base du merge des diagrammes draw.io. */
+  drawioHashes?: Record<string, string>
 }
 
 export interface LockChild {
@@ -22,6 +30,9 @@ export interface LockChild {
   sourceFile: string
   isFolder?: boolean
   confluenceUrl?: string
+  confluenceVersion?: number
+  sourceHash?: string
+  drawioHashes?: Record<string, string>
 }
 
 export interface PublishState {
@@ -118,9 +129,12 @@ export function makePageState(p: {
   title: string
   url?: string
   sourceFile: string
-  maintainedIn: 'code' | 'confluence'
+  maintainedIn: MaintainedIn
   publishedAt: string
   isFolder?: boolean
+  confluenceVersion?: number
+  sourceHash?: string
+  drawioHashes?: Record<string, string>
 }): PageState {
   return {
     confluencePageId: p.pageId,
@@ -131,5 +145,14 @@ export function makePageState(p: {
     publishedAt: p.publishedAt,
     maintainedIn: p.maintainedIn,
     ...(p.isFolder ? {isFolder: true} : {}),
+    ...(p.confluenceVersion !== undefined ? {confluenceVersion: p.confluenceVersion} : {}),
+    ...(p.sourceHash ? {sourceHash: p.sourceHash} : {}),
+    ...(p.drawioHashes ? {drawioHashes: p.drawioHashes} : {}),
   }
+}
+
+// Empreinte d'un .md, insensible aux fins de ligne (CRLF/LF).
+// Ex. `hashContent("a\r\nb") === hashContent("a\nb")`
+export function hashContent(markdown: string): string {
+  return createHash('sha256').update(markdown.replace(/\r\n/g, '\n')).digest('hex').slice(0, 16)
 }

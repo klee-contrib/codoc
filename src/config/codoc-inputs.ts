@@ -85,9 +85,10 @@ export const INPUTS = {
   maintainedIn: {
     kind: 'select',
     label: 'maintainedIn',
-    message: 'Maintenue côté code ou confluence pour les prochains sync ?',
-    fix: '--maintained-in <code|confluence>',
+    message: 'Où la doc est-elle maintenue pour les prochains sync ?',
+    fix: '--maintained-in <both|code|confluence>',
     choices: [
+      {name: 'both - modifiable des deux côtés (merge 3-way au sync)', value: 'both'},
       {name: 'code - le .md local fait foi', value: 'code'},
       {name: 'confluence - la page Confluence fait foi', value: 'confluence'},
     ],
@@ -245,6 +246,29 @@ export const syncDecisions = {
     message:
       `⚠️  Une page "${title}" existe déjà (hors de l'arborescence suivie dans codoc.lock) : ${url}\n` +
       `   L'adopter et écraser son contenu par celui généré localement ?`,
+    fix: SYNC_CONFIRM_FIX,
+  }),
+  /** maintainedIn both : la page a disparu de Confluence mais le .md local existe encore. */
+  bothRemoteDeleted: (title: string, sourceFile: string): ConfirmInput => ({
+    kind: 'confirm',
+    label: `Page "${title}" supprimée de Confluence`,
+    message: `⚠️  "${title}" a été supprimée de Confluence. Supprimer aussi la doc locale "${sourceFile}" ? (non → la page sera recréée)`,
+    fix: SYNC_CONFIRM_FIX,
+  }),
+  /** maintainedIn both : le .md local a disparu mais la page Confluence existe encore. */
+  bothLocalDeleted: (title: string, sourceFile: string): ConfirmInput => ({
+    kind: 'confirm',
+    label: `Doc locale "${sourceFile}" supprimée`,
+    message: `⚠️  "${sourceFile}" a été supprimée localement. Supprimer aussi la page Confluence "${title}" ? (non → la doc locale sera régénérée)`,
+    fix: SYNC_CONFIRM_FIX,
+  }),
+  /** maintainedIn both : diagramme draw.io (.drawio local) modifié en local et sur Confluence. */
+  bothDrawioConflict: (sourceFile: string, drawioFile: string): ConfirmInput => ({
+    kind: 'confirm',
+    label: `Diagramme ${drawioFile} modifié des deux côtés`,
+    message:
+      `⚠️  ${sourceFile} : le diagramme "${drawioFile}" a été modifié en local ET sur Confluence. Garder la version locale ?\n` +
+      `   (oui → publiée à la place de celle de Confluence ; non → version Confluence reprise en local)`,
     fix: SYNC_CONFIRM_FIX,
   }),
 }

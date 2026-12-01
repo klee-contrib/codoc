@@ -1,0 +1,1552 @@
+exports[`aller-retour pull → publish sur le corpus > adf-panel-custom-preserved 1`] = `
+{
+  "verdict": "identical",
+  "score": 1,
+  "markdownStable": true,
+  "features": [],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": []
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > adf-panel-note 1`] = `
+{
+  "verdict": "identical",
+  "score": 1,
+  "markdownStable": true,
+  "features": [],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": []
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > attachment-link 1`] = `
+{
+  "verdict": "identical",
+  "score": 1,
+  "markdownStable": true,
+  "features": [],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": []
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > code-in-html-table-nbsp 1`] = `
+{
+  "verdict": "identical",
+  "score": 1,
+  "markdownStable": true,
+  "features": [],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": []
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > code-trailing-space 1`] = `
+{
+  "verdict": "format",
+  "score": 0,
+  "markdownStable": true,
+  "features": [
+    {
+      "feature": "macro:code@linenumbers",
+      "before": 0,
+      "after": 1
+    }
+  ],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": [
+    {
+      "kind": "modified",
+      "before": "…uage\\">bash</ac:parameter><ac:plain-text-body>echo a  \\necho b…",
+      "after": "…uage\\">bash</ac:parameter><ac:p{+arameter ac:name=\\"linenumbers\\">true</ac:parameter><ac:p+}lain-text-body>echo a  \\necho b…"
+    }
+  ]
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > color-span 1`] = `
+{
+  "verdict": "identical",
+  "score": 1,
+  "markdownStable": true,
+  "features": [],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": []
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > del-underline 1`] = `
+{
+  "verdict": "identical",
+  "score": 1,
+  "markdownStable": true,
+  "features": [],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": []
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > drawio-adf 1`] = `
+{
+  "verdict": "identical",
+  "score": 1,
+  "markdownStable": true,
+  "features": [],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": []
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > drawio-classic 1`] = `
+{
+  "verdict": "identical",
+  "score": 1,
+  "markdownStable": true,
+  "features": [],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": []
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > emoticons 1`] = `
+{
+  "verdict": "identical",
+  "score": 1,
+  "markdownStable": true,
+  "features": [],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": []
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > generated-info-block 1`] = `
+{
+  "verdict": "identical",
+  "score": 1,
+  "markdownStable": true,
+  "features": [],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": []
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > generated-info-block-entities 1`] = `
+{
+  "verdict": "identical",
+  "score": 1,
+  "markdownStable": true,
+  "features": [],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": []
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > heading 1`] = `
+{
+  "verdict": "identical",
+  "score": 1,
+  "markdownStable": true,
+  "features": [],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": []
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > hr-with-attrs 1`] = `
+{
+  "verdict": "format",
+  "score": 0.67,
+  "markdownStable": true,
+  "features": [
+    {
+      "feature": "hr[data-x]",
+      "before": 1,
+      "after": 0
+    }
+  ],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": [
+    {
+      "kind": "modified",
+      "before": "<hr[- data-x=\\"1\\"-]/>",
+      "after": "<hr/>"
+    }
+  ]
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > image-attachment 1`] = `
+{
+  "verdict": "identical",
+  "score": 1,
+  "markdownStable": true,
+  "features": [],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": []
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > image-attachment-no-relpath 1`] = `
+{
+  "verdict": "identical",
+  "score": 1,
+  "markdownStable": true,
+  "features": [],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": []
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > image-consecutive-spaces 1`] = `
+{
+  "verdict": "identical",
+  "score": 1,
+  "markdownStable": true,
+  "features": [],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": []
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > image-cross-page 1`] = `
+{
+  "verdict": "identical",
+  "score": 1,
+  "markdownStable": true,
+  "features": [],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": []
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > image-full-width-layout 1`] = `
+{
+  "verdict": "format",
+  "score": 1,
+  "markdownStable": true,
+  "features": [
+    {
+      "feature": "ac:layout-section[ac:breakout-mode]",
+      "before": 0,
+      "after": 1
+    }
+  ],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": []
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > image-url 1`] = `
+{
+  "verdict": "format",
+  "score": 0,
+  "markdownStable": true,
+  "features": [
+    {
+      "feature": "ac:image[ac:align]",
+      "before": 0,
+      "after": 1
+    },
+    {
+      "feature": "ac:image[ac:layout]",
+      "before": 0,
+      "after": 1
+    }
+  ],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": [
+    {
+      "kind": "modified",
+      "before": "<ac:image><ri:url ri:value=\\"https://exa…",
+      "after": "<ac:image{+ ac:align=\\"center\\" ac:layout=\\"center\\"+}><ri:url ri:value=\\"https://exa…"
+    }
+  ]
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > info-panel-before-generated-block 1`] = `
+{
+  "verdict": "identical",
+  "score": 1,
+  "markdownStable": true,
+  "features": [],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": []
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > inline-card 1`] = `
+{
+  "verdict": "identical",
+  "score": 1,
+  "markdownStable": true,
+  "features": [],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": []
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > inline-comments 1`] = `
+{
+  "verdict": "identical",
+  "score": 1,
+  "markdownStable": true,
+  "features": [],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": []
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > intraword-emphasis 1`] = `
+{
+  "verdict": "identical",
+  "score": 1,
+  "markdownStable": true,
+  "features": [],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": []
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > jira-datasource-attrs-reversed 1`] = `
+{
+  "verdict": "content",
+  "score": 0,
+  "markdownStable": true,
+  "features": [
+    {
+      "feature": "a[data-datasource]",
+      "before": 1,
+      "after": 0
+    }
+  ],
+  "text": {
+    "lost": [
+      "https",
+      "example",
+      "atlassian",
+      "net",
+      "issues",
+      "jql",
+      "text"
+    ],
+    "added": []
+  },
+  "changes": [
+    {
+      "kind": "removed",
+      "before": "<a data-card-appearance=\\"block\\" data-datasource=\\"{&quot;id&quot;:&quot;d8b7&quot;}\\" href=\\"https://example.atlassian.net/issues/?jql=text%20~%20%22DEP-918%22\\">https://example.atlassian.net/issues/?jql=text</a>"
+    },
+    {
+      "kind": "added",
+      "after": "<p><a data-card-appearance=\\"block\\" href=\\"https://example.atlassian.net/issues/?jql=text%20~%20%22DEP-918%22\\"/></p>"
+    }
+  ]
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > jira-datasource-no-href 1`] = `
+{
+  "verdict": "format",
+  "score": 0,
+  "markdownStable": true,
+  "features": [
+    {
+      "feature": "a",
+      "before": 1,
+      "after": 0
+    },
+    {
+      "feature": "a[data-card-appearance]",
+      "before": 1,
+      "after": 0
+    },
+    {
+      "feature": "a[data-datasource]",
+      "before": 1,
+      "after": 0
+    }
+  ],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": [
+    {
+      "kind": "removed",
+      "before": "<a data-card-appearance=\\"block\\" data-datasource=\\"{&quot;id&quot;:&quot;d8b7&quot;}\\">Contenu introuvable</a>"
+    },
+    {
+      "kind": "added",
+      "after": "<p>Contenu introuvable</p>"
+    }
+  ]
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > jira-datasource-table 1`] = `
+{
+  "verdict": "content",
+  "score": 0,
+  "markdownStable": true,
+  "features": [
+    {
+      "feature": "a[data-card-appearance]",
+      "before": 1,
+      "after": 0
+    },
+    {
+      "feature": "a[data-datasource]",
+      "before": 1,
+      "after": 0
+    }
+  ],
+  "text": {
+    "lost": [
+      "https",
+      "example",
+      "atlassian",
+      "net",
+      "issues",
+      "jql",
+      "text"
+    ],
+    "added": [
+      "tableau",
+      "jira"
+    ]
+  },
+  "changes": [
+    {
+      "kind": "modified",
+      "before": "…idth=\\"1800\\"><tbody><tr><td><a [-data-card-appearance=\\"block\\" data-datasource=\\"{&quot;id&quot;:&quot;d8b7&quot;}\\" href=\\"https://example.atlassian.net/issues/?jql=text%20~%20%22DEP-918%22\\">https://example.atlassian.net/issues/?jql=text-]</a></td></tr></tbody></table>",
+      "after": "…idth=\\"1800\\"><tbody><tr><td><a {+href=\\"https://example.atlassian.net/issues/?jql=text%20~%20%22DEP-918%22\\">Tableau Jira+}</a></td></tr></tbody></table>"
+    }
+  ]
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > jira-inline-card 1`] = `
+{
+  "verdict": "content",
+  "score": 0,
+  "markdownStable": true,
+  "features": [
+    {
+      "feature": "a[data-card-appearance]",
+      "before": 1,
+      "after": 0
+    }
+  ],
+  "text": {
+    "lost": [],
+    "added": [
+      "dep",
+      "918"
+    ]
+  },
+  "changes": [
+    {
+      "kind": "modified",
+      "before": "<p>Ticket <a [-data-card-appearance=\\"inline\\" href=\\"https://example.atlassian.net/browse/DEP-918\\"/-]> ici.</p>",
+      "after": "<p>Ticket <a {+href=\\"https://example.atlassian.net/browse/DEP-918\\">DEP-918</a+}> ici.</p>"
+    }
+  ]
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > jira-macro-old 1`] = `
+{
+  "verdict": "content",
+  "score": 0,
+  "markdownStable": true,
+  "features": [
+    {
+      "feature": "macro:jira",
+      "before": 1,
+      "after": 0
+    },
+    {
+      "feature": "macro:jira@key",
+      "before": 1,
+      "after": 0
+    },
+    {
+      "feature": "a",
+      "before": 0,
+      "after": 1
+    },
+    {
+      "feature": "a[href]",
+      "before": 0,
+      "after": 1
+    }
+  ],
+  "text": {
+    "lost": [],
+    "added": [
+      "dep",
+      "918"
+    ]
+  },
+  "changes": [
+    {
+      "kind": "modified",
+      "before": "<p>Ticket[-<ac:structured-macro ac:name=\\"jira\\"><ac:parameter ac:name=\\"key\\">DEP-918</ac:parameter></ac:structured-macro>-]ici.</p>",
+      "after": "<p>Ticket{+ <a href=\\"https://example.atlassian.net/browse/DEP-918\\">DEP-918</a> +}ici.</p>"
+    }
+  ]
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > layouts 1`] = `
+{
+  "verdict": "identical",
+  "score": 1,
+  "markdownStable": true,
+  "features": [],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": []
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > line-start-escape-mid-line 1`] = `
+{
+  "verdict": "format",
+  "score": 0.5,
+  "markdownStable": true,
+  "features": [],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": [
+    {
+      "kind": "modified",
+      "before": "…><span style=\\"color:#ff5630\\">*[- </span>-]=&gt; x</strong></p>",
+      "after": "…><span style=\\"color:#ff5630\\">*{+</span> +}=&gt; x</strong></p>"
+    }
+  ]
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > list-item-text-image 1`] = `
+{
+  "verdict": "identical",
+  "score": 1,
+  "markdownStable": true,
+  "features": [],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": []
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > macro-code-entities 1`] = `
+{
+  "verdict": "format",
+  "score": 0,
+  "markdownStable": true,
+  "features": [
+    {
+      "feature": "macro:code@linenumbers",
+      "before": 0,
+      "after": 1
+    }
+  ],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": [
+    {
+      "kind": "modified",
+      "before": "…uage\\">html</ac:parameter><ac:plain-text-body>&lt;div&gt; &am…",
+      "after": "…uage\\">html</ac:parameter><ac:p{+arameter ac:name=\\"linenumbers\\">true</ac:parameter><ac:p+}lain-text-body>&lt;div&gt; &am…"
+    }
+  ]
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > macro-code-lang 1`] = `
+{
+  "verdict": "format",
+  "score": 0,
+  "markdownStable": true,
+  "features": [
+    {
+      "feature": "macro:code@linenumbers",
+      "before": 0,
+      "after": 1
+    }
+  ],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": [
+    {
+      "kind": "modified",
+      "before": "…ge\\">python</ac:parameter><ac:plain-text-body>print(\\"hi\\")</ac…",
+      "after": "…ge\\">python</ac:parameter><ac:p{+arameter ac:name=\\"linenumbers\\">true</ac:parameter><ac:p+}lain-text-body>print(\\"hi\\")</ac…"
+    }
+  ]
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > macro-code-no-lang 1`] = `
+{
+  "verdict": "format",
+  "score": 0,
+  "markdownStable": true,
+  "features": [
+    {
+      "feature": "macro:code@language",
+      "before": 0,
+      "after": 1
+    },
+    {
+      "feature": "macro:code@linenumbers",
+      "before": 0,
+      "after": 1
+    }
+  ],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": [
+    {
+      "kind": "modified",
+      "before": "…red-macro ac:name=\\"code\\"><ac:plain-text-body>texte brut</ac:…",
+      "after": "…red-macro ac:name=\\"code\\"><ac:p{+arameter ac:name=\\"language\\">none</ac:parameter><ac:parameter ac:name=\\"linenumbers\\">true</ac:parameter><ac:p+}lain-text-body>texte brut</ac:…"
+    }
+  ]
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > macro-expand 1`] = `
+{
+  "verdict": "identical",
+  "score": 1,
+  "markdownStable": true,
+  "features": [],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": []
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > macro-info 1`] = `
+{
+  "verdict": "identical",
+  "score": 1,
+  "markdownStable": true,
+  "features": [],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": []
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > macro-info-title 1`] = `
+{
+  "verdict": "identical",
+  "score": 1,
+  "markdownStable": true,
+  "features": [],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": []
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > macro-note-warning-tip 1`] = `
+{
+  "verdict": "identical",
+  "score": 1,
+  "markdownStable": true,
+  "features": [],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": []
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > native-quote 1`] = `
+{
+  "verdict": "identical",
+  "score": 1,
+  "markdownStable": true,
+  "features": [],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": []
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > nested-list-in-cell 1`] = `
+{
+  "verdict": "identical",
+  "score": 1,
+  "markdownStable": true,
+  "features": [],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": []
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > ordered-list-in-cell 1`] = `
+{
+  "verdict": "identical",
+  "score": 1,
+  "markdownStable": true,
+  "features": [],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": []
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > page-link 1`] = `
+{
+  "verdict": "identical",
+  "score": 1,
+  "markdownStable": true,
+  "features": [],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": []
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > paragraph-inline 1`] = `
+{
+  "verdict": "identical",
+  "score": 1,
+  "markdownStable": true,
+  "features": [],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": []
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > status-entities 1`] = `
+{
+  "verdict": "identical",
+  "score": 1,
+  "markdownStable": true,
+  "features": [],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": []
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > status-macro-inline 1`] = `
+{
+  "verdict": "identical",
+  "score": 1,
+  "markdownStable": true,
+  "features": [],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": []
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > status-macro-standalone 1`] = `
+{
+  "verdict": "identical",
+  "score": 1,
+  "markdownStable": true,
+  "features": [],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": []
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > table-cell-br 1`] = `
+{
+  "verdict": "identical",
+  "score": 1,
+  "markdownStable": true,
+  "features": [],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": []
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > table-cell-multi-block 1`] = `
+{
+  "verdict": "format",
+  "score": 0,
+  "markdownStable": true,
+  "features": [
+    {
+      "feature": "blockquote",
+      "before": 1,
+      "after": 0
+    },
+    {
+      "feature": "blockquote[data-macro-type]",
+      "before": 1,
+      "after": 0
+    },
+    {
+      "feature": "ac:rich-text-body",
+      "before": 0,
+      "after": 1
+    },
+    {
+      "feature": "macro:info",
+      "before": 0,
+      "after": 1
+    }
+  ],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": [
+    {
+      "kind": "modified",
+      "before": "…a 1</p><p>para 2</p></td><td><[-blockquote data-macro-type=\\"info\\"><p>info</p></blockquote-]></td></tr></tbody></table>",
+      "after": "…a 1</p><p>para 2</p></td><td><{+ac:structured-macro ac:name=\\"info\\"><ac:rich-text-body><p>info</p></ac:rich-text-body></ac:structured-macro+}></td></tr></tbody></table>"
+    }
+  ]
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > table-cell-multi-paragraph 1`] = `
+{
+  "verdict": "identical",
+  "score": 1,
+  "markdownStable": true,
+  "features": [],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": []
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > table-cell-p-then-list 1`] = `
+{
+  "verdict": "identical",
+  "score": 1,
+  "markdownStable": true,
+  "features": [],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": []
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > table-cell-panels 1`] = `
+{
+  "verdict": "format",
+  "score": 0,
+  "markdownStable": true,
+  "features": [
+    {
+      "feature": "div",
+      "before": 1,
+      "after": 2
+    },
+    {
+      "feature": "div[class]",
+      "before": 1,
+      "after": 2
+    },
+    {
+      "feature": "style:border-color",
+      "before": 0,
+      "after": 1
+    },
+    {
+      "feature": "style:border-width",
+      "before": 0,
+      "after": 1
+    },
+    {
+      "feature": "style:background-color",
+      "before": 0,
+      "after": 2
+    }
+  ],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": [
+    {
+      "kind": "modified",
+      "before": "…adf-fallback><div class=\\"panel[-\\"><p>Note</p-]></div></ac:adf-fallback></ac:…",
+      "after": "…adf-fallback><div class=\\"panel{+ conf-macro output-block\\" style=\\"background-color:#eae6ff;border-color:#998dd9;border-width:1.0px\\"><div class=\\"panelContent\\" style=\\"background-color:#eae6ff\\"><p>Note</p></div+}></div></ac:adf-fallback></ac:…"
+    },
+    {
+      "kind": "modified",
+      "before": "<ul><li><p>Liste</p><table[-><tbody><tr><td><ac:structured-macro ac:name=\\"info\\"><ac:rich-text-body><p>Dans liste</p></ac:rich-text-body></ac:structured-macro></td></tr></tbody></table-]></li></ul>",
+      "after": "<ul><li><p>Liste</p><table{+/+}></li></ul>"
+    },
+    {
+      "kind": "added",
+      "after": "<tbody><tr><td><ac:structured-macro ac:name=\\"info\\"><ac:rich-text-body><p>Dans liste</p></ac:rich-text-body></ac:structured-macro></td></tr></tbody>"
+    }
+  ]
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > table-cell-paragraph-with-pre 1`] = `
+{
+  "verdict": "identical",
+  "score": 1,
+  "markdownStable": true,
+  "features": [],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": []
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > table-cell-single-p 1`] = `
+{
+  "verdict": "identical",
+  "score": 1,
+  "markdownStable": true,
+  "features": [],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": []
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > table-cell-styled-paragraph 1`] = `
+{
+  "verdict": "identical",
+  "score": 1,
+  "markdownStable": true,
+  "features": [],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": []
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > table-colgroup-layout 1`] = `
+{
+  "verdict": "identical",
+  "score": 1,
+  "markdownStable": true,
+  "features": [],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": []
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > table-colgroup-rowspan-status 1`] = `
+{
+  "verdict": "format",
+  "score": 0,
+  "markdownStable": false,
+  "markdownDrift": {
+    "line": 2,
+    "pulled": "<colgroup><col style=\\"width: 100.0px;\\"><col style=\\"width: 200.0px;\\"></colgroup>",
+    "repulled": "<tbody>"
+  },
+  "features": [
+    {
+      "feature": "col",
+      "before": 2,
+      "after": 0
+    },
+    {
+      "feature": "style:width",
+      "before": 2,
+      "after": 0
+    },
+    {
+      "feature": "colgroup",
+      "before": 1,
+      "after": 0
+    }
+  ],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": [
+    {
+      "kind": "modified",
+      "before": "<table><[-colgroup><col style=\\"width:100.0px\\"/><col style=\\"width:200.0px\\"/></colgroup><-]tbody><tr><td rowspan=\\"2\\">x</t…",
+      "after": "<table><tbody><tr><td rowspan=\\"2\\">x</t…"
+    }
+  ]
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > task-list-nested 1`] = `
+{
+  "verdict": "format",
+  "score": 0,
+  "markdownStable": true,
+  "features": [
+    {
+      "feature": "span",
+      "before": 0,
+      "after": 3
+    },
+    {
+      "feature": "span[class]",
+      "before": 0,
+      "after": 3
+    }
+  ],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": [
+    {
+      "kind": "modified",
+      "before": "…/ac:task-status><ac:task-body>[-Tache 1</ac:task-body></ac:task><ac:task><ac:task-id>2</ac:task-id><ac:task-status>complete</ac:task-status><ac:task-body>Tache 2</ac:task-body></ac:task><ac:task-list><ac:task><ac:task-id>3</ac:task-id><ac:task-status>incomplete</ac:task-status><ac:task-body>Sous tache 1-]</ac:task-body></ac:task></ac:…",
+      "after": "…/ac:task-status><ac:task-body>{+<span class=\\"placeholder-inline-tasks\\">Tache 1</span></ac:task-body></ac:task><ac:task><ac:task-id>2</ac:task-id><ac:task-status>complete</ac:task-status><ac:task-body><span class=\\"placeholder-inline-tasks\\">Tache 2</span></ac:task-body></ac:task><ac:task-list><ac:task><ac:task-id>3</ac:task-id><ac:t…+}</ac:task-body></ac:task></ac:…"
+    }
+  ]
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > task-list-simple 1`] = `
+{
+  "verdict": "format",
+  "score": 0,
+  "markdownStable": true,
+  "features": [
+    {
+      "feature": "span[class]",
+      "before": 1,
+      "after": 2
+    }
+  ],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": [
+    {
+      "kind": "modified",
+      "before": "…ask-status><ac:task-body><span>Tache 2</span></ac:task-body>…",
+      "after": "…ask-status><ac:task-body><span{+ class=\\"placeholder-inline-tasks\\"+}>Tache 2</span></ac:task-body>…"
+    }
+  ]
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > task-list-uuid-formats 1`] = `
+{
+  "verdict": "content",
+  "score": 0,
+  "markdownStable": true,
+  "features": [
+    {
+      "feature": "ac:task-uuid",
+      "before": 1,
+      "after": 0
+    },
+    {
+      "feature": "span",
+      "before": 0,
+      "after": 2
+    },
+    {
+      "feature": "span[class]",
+      "before": 0,
+      "after": 2
+    }
+  ],
+  "text": {
+    "lost": [
+      "uuid",
+      "child"
+    ],
+    "added": []
+  },
+  "changes": [
+    {
+      "kind": "modified",
+      "before": "…/ac:task-status><ac:task-body>[-A</ac:task-body></ac:task><ac:task><ac:task-uuid>uuid-child</ac:task-uuid><ac:task-id>2</ac:task-id><ac:task-status>complete</ac:task-status><ac:task-body>B-]</ac:task-body></ac:task></ac:…",
+      "after": "…/ac:task-status><ac:task-body>{+<span class=\\"placeholder-inline-tasks\\">A</span></ac:task-body></ac:task><ac:task><ac:task-id>2</ac:task-id><ac:task-status>complete</ac:task-status><ac:task-body><span class=\\"placeholder-inline-tasks\\">B</span>+}</ac:task-body></ac:task></ac:…"
+    }
+  ]
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > time-datetime 1`] = `
+{
+  "verdict": "content",
+  "score": 0,
+  "markdownStable": true,
+  "features": [],
+  "text": {
+    "lost": [
+      "15",
+      "juin"
+    ],
+    "added": []
+  },
+  "changes": [
+    {
+      "kind": "modified",
+      "before": "… : <time datetime=\\"2026-06-15\\"[->15 juin</time-]></p>",
+      "after": "… : <time datetime=\\"2026-06-15\\"{+/+}></p>"
+    }
+  ]
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > time-no-datetime 1`] = `
+{
+  "verdict": "content",
+  "score": 0,
+  "markdownStable": true,
+  "features": [
+    {
+      "feature": "time",
+      "before": 1,
+      "after": 0
+    }
+  ],
+  "text": {
+    "lost": [
+      "inconnu"
+    ],
+    "added": []
+  },
+  "changes": [
+    {
+      "kind": "modified",
+      "before": "<p>Date :[- <time>inconnu</time>-]</p>",
+      "after": "<p>Date :</p>"
+    }
+  ]
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > time-self-closing 1`] = `
+{
+  "verdict": "identical",
+  "score": 1,
+  "markdownStable": true,
+  "features": [],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": []
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > toc-macro 1`] = `
+{
+  "verdict": "identical",
+  "score": 1,
+  "markdownStable": true,
+  "toc": {
+    "before": 1,
+    "after": 0
+  },
+  "features": [],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": []
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > toc-self-closing 1`] = `
+{
+  "verdict": "identical",
+  "score": 1,
+  "markdownStable": true,
+  "toc": {
+    "before": 1,
+    "after": 0
+  },
+  "features": [],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": []
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > user-mention 1`] = `
+{
+  "verdict": "format",
+  "score": 0,
+  "markdownStable": true,
+  "features": [
+    {
+      "feature": "ri:user[ri:local-id]",
+      "before": 1,
+      "after": 0
+    },
+    {
+      "feature": "ac:link",
+      "before": 0,
+      "after": 1
+    }
+  ],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": [
+    {
+      "kind": "modified",
+      "before": "<p>Mention à <[-ri:user ri:account-id=\\"712020:70035bdf\\" ri:local-id=\\"7fcbba39\\"/-]></p>",
+      "after": "<p>Mention à <{+ac:link><ri:user ri:account-id=\\"712020:70035bdf\\"/></ac:link+}></p>"
+    }
+  ]
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > user-mention-ac-link 1`] = `
+{
+  "verdict": "format",
+  "score": 0,
+  "markdownStable": true,
+  "features": [
+    {
+      "feature": "ri:user[ri:local-id]",
+      "before": 1,
+      "after": 0
+    }
+  ],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": [
+    {
+      "kind": "modified",
+      "before": "…i:account-id=\\"712020:91979af7\\"[- ri:local-id=\\"0b796cce\\"-]/></ac:link></p>",
+      "after": "…i:account-id=\\"712020:91979af7\\"/></ac:link></p>"
+    }
+  ]
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > user-mention-in-table-cell 1`] = `
+{
+  "verdict": "format",
+  "score": 0,
+  "markdownStable": true,
+  "features": [
+    {
+      "feature": "ri:user[ri:local-id]",
+      "before": 2,
+      "after": 0
+    }
+  ],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": [
+    {
+      "kind": "modified",
+      "before": "…er ri:account-id=\\"712020:aaaa\\"[- ri:local-id=\\"1\\"/></ac:link></p><p>Démonstration par <ac:link><ri:user ri:account-id=\\"712020:bbbb\\" ri:local-id=\\"2-]\\"/></ac:link></p></td></tr></t…",
+      "after": "…er ri:account-id=\\"712020:aaaa\\"{+/></ac:link></p><p>Démonstration par <ac:link><ri:user ri:account-id=\\"712020:bbbb+}\\"/></ac:link></p></td></tr></t…"
+    }
+  ]
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > user-mention-two-in-paragraph 1`] = `
+{
+  "verdict": "format",
+  "score": 0,
+  "markdownStable": true,
+  "features": [
+    {
+      "feature": "ri:user[ri:local-id]",
+      "before": 1,
+      "after": 0
+    }
+  ],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": [
+    {
+      "kind": "modified",
+      "before": "…er ri:account-id=\\"712020:bbbb\\"[- ri:local-id=\\"x\\"-]/></ac:link> valident.</p>",
+      "after": "…er ri:account-id=\\"712020:bbbb\\"/></ac:link> valident.</p>"
+    }
+  ]
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > video-attachment 1`] = `
+{
+  "verdict": "identical",
+  "score": 1,
+  "markdownStable": true,
+  "features": [],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": []
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > video-consecutive 1`] = `
+{
+  "verdict": "identical",
+  "score": 1,
+  "markdownStable": true,
+  "features": [],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": []
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > whiteboard-unknown-macro 1`] = `
+{
+  "verdict": "identical",
+  "score": 1,
+  "markdownStable": true,
+  "features": [],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": []
+}
+`;
+
+exports[`rapport d’audit > rapport markdown 1`] = `
+# Audit de conversion codoc
+
+> Simulation pull (Confluence → .md) puis publish (.md → Confluence) de chaque page, sans rien modifier. Généré le 27/11/2026 10:00:00.
+>
+> Fidélité = part des blocs conservés à l’identique. \`format\` : même texte, mise en forme ou macros modifiées ; \`content\` : texte modifié. Dans les diffs, \`[-…-]\` est perdu et \`{+…+}\` ajouté par le publish.
+
+| | Pages |
+|---|---:|
+| Identiques (100 %) | 1 |
+| Mise en forme modifiée | 2 |
+| Texte modifié | 0 |
+| Markdown instable | 1 |
+| Sommaire ajouté (hors score) | 1 |
+| Sommaire perdu (hors score) | 0 |
+| Échecs | 1 |
+
+## Pertes les plus fréquentes
+
+| Fonctionnalité | Pages | Occurrences |
+|---|---:|---:|
+| \`ac:image[ac:align]\` | 2 | 2 |
+| \`ri:user\` | 1 | 1 |
+| \`ri:user[ri:account-id]\` | 1 | 1 |
+
+## Pages
+
+| Page | Env | Fidélité | Verdict | Pertes |
+|---|---|---:|---|---|
+| [img](#page-prod-img) | prod | 0 % | format | \`ac:image[ac:align]\` |
+| [mention](#page-prod-mention) | prod | 0 % | format | \`ac:image[ac:align]\`, \`ri:user\`, \`ri:user[ri:account-id]\` |
+| [ok](#page-prod-ok) | prod | 100 % | identical |  |
+
+## Échecs
+
+- [prod] ko : 404
+
+<a id="page-prod-img"></a>
+## img [prod] - 0 % (format)
+
+- Page : https://x.atlassian.net/wiki/spaces/D/pages/img
+- Fichier local simulé : \`doc/img.md\` (maintainedIn: both)
+- Blocs : 1 → 1 (0 identique(s), 1 modifié(s), 0 supprimé(s), 0 ajouté(s))
+- Texte : 0 mot(s), 0 perdu(s), 0 ajouté(s)
+- Markdown stable (re-pull après publish = pull) : oui
+- Bandeau « Généré le » ajouté au publish : oui
+
+### Fonctionnalités modifiées
+
+| Fonctionnalité | Avant | Après |
+|---|---:|---:|
+| \`ac:image[ac:align]\` | 1 | 0 |
+
+### Différences (1 bloc(s))
+
+1. Bloc modifié
+
+\`\`\`diff
+- <p><ac:image[- ac:align="center"-]><ri:attachment ri:filename="x.png"/></ac:image></p>
++ <p><ac:image><ri:attachment ri:filename="x.png"/></ac:image></p>
+\`\`\`
+
+<a id="page-prod-mention"></a>
+## mention [prod] - 0 % (format)
+
+- Page : https://x.atlassian.net/wiki/spaces/D/pages/mention
+- Fichier local simulé : \`doc/mention.md\` (maintainedIn: both)
+- Blocs : 1 → 1 (0 identique(s), 1 modifié(s), 0 supprimé(s), 0 ajouté(s))
+- Texte : 2 mot(s), 0 perdu(s), 0 ajouté(s)
+- Markdown stable (re-pull après publish = pull) : **non** (diffère dès la ligne 4)
+- Bandeau « Généré le » ajouté au publish : oui
+- Sommaire (toc, hors score) : ajouté par le publish (\`generateSummary\`)
+
+\`\`\`\`diff
+- \`\`\`
++ \`\`\`none
+\`\`\`\`
+
+### Fonctionnalités modifiées
+
+| Fonctionnalité | Avant | Après |
+|---|---:|---:|
+| \`ac:image[ac:align]\` | 1 | 0 |
+| \`ri:user\` | 1 | 0 |
+| \`ri:user[ri:account-id]\` | 1 | 0 |
+
+### Différences (1 bloc(s))
+
+1. Bloc modifié
+
+\`\`\`diff
+- <p>À [-<ri:user ri:account-id="1"/> et <ac:image ac:align="left"-]><ri:url ri:value="u"/></ac:image></p>
++ <p>À {+et <ac:image+}><ri:url ri:value="u"/></ac:image></p>
+\`\`\`
+
+`;
