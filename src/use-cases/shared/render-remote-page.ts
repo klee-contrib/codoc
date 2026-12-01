@@ -73,6 +73,7 @@ export async function renderRemotePageToLocal(
   const absImagesDir = imagesDir ? path.resolve(PROJECT_ROOT, imagesDir) : undefined
   const markdown = await renderMarkdown(page.storageXml, {
     fetchAttachment: (filename) => fetchAttachmentText(client.attachments, page.id, filename),
+    fetchUserName: (accountId) => client.users.getDisplayName(accountId),
     imagesDir: absImagesDir,
     imgRelPath: imgRelPathFor(localPath, imagesDir),
     baseUrl: client.configuration.baseUrl,

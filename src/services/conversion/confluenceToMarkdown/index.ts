@@ -1,3 +1,5 @@
+import { log } from "../../log/logger.js";
+import { userAccountIds } from "../shared/user-mentions.js";
 import { convertDrawioBlocksToImages, DrawioAttachmentFetcher } from "./diagrams/drawio-diagrams.js";
 import { preprocessStorage } from "./preprocess/preprocess.js";
 import { buildTurndown } from "./turndown.js";
@@ -17,18 +19,27 @@ function formatTableBlocks(md: string): string {
   );
 }
 
+/**
+ * @param userNames accountId → nom affiché des mentions utilisateur. Id absent : libellé « Utilisateur inconnu ».
+ */
 export function confluenceStorageToMarkdown(
   storageXml: string,
   imgRelPath?: string,
   baseUrl?: string,
+  userNames?: ReadonlyMap<string, string>,
 ): string {
-  const html = preprocessStorage(storageXml, imgRelPath, baseUrl); // Etape 1 : Storage Format → HTML (prétraitement des macros, etc.)
+  const html = preprocessStorage(storageXml, imgRelPath, baseUrl, userNames); // Etape 1 : Storage Format → HTML (prétraitement des macros, etc.)
   return formatTableBlocks(buildTurndown().turndown(html).trim()); // Etape 2 : HTML → Markdown (Turndown + règles Confluence)
 }
+
+/** Résout le nom affiché d'un utilisateur Confluence (I/O réseau injectée). `undefined` : inconnu. */
+export type UserNameFetcher = (accountId: string) => Promise<string | undefined>;
 
 export interface MarkdownPageOptions {
   /** Télécharge le contenu texte d'une pièce jointe .drawio (I/O réseau injectée). */
   fetchAttachment: DrawioAttachmentFetcher;
+  /** Résout les noms des mentions utilisateur. Sans valeur : toutes les mentions sont « Utilisateur inconnu ». */
+  fetchUserName?: UserNameFetcher;
   /** Dossier d'images (chemin absolu) où enregistrer les diagrammes draw.io rendus en PNG. Sans valeur : diagrammes non convertis (préservés tels quels). */
   imagesDir?: string;
   /** Chemin relatif vers le dossier d'images, vu depuis le .md. */
@@ -37,16 +48,34 @@ export interface MarkdownPageOptions {
   baseUrl?: string;
 }
 
+// Un appel par accountId distinct, en parallèle. Un échec n'interrompt pas le pull : avertissement + id omis.
+async function resolveUserNames(
+  storageXml: string,
+  fetchUserName: UserNameFetcher | undefined,
+): Promise<Map<string, string>> {
+  const names = new Map<string, string>();
+  if (!fetchUserName) return names;
+  const ids = userAccountIds(storageXml);
+  const results = await Promise.allSettled(ids.map((id) => fetchUserName(id)));
+  results.forEach((result, i) => {
+    const name = result.status === "fulfilled" ? result.value?.trim() : undefined;
+    if (name) names.set(ids[i], name);
+    else {
+      const reason = result.status === "rejected" ? ` (${String(result.reason?.message ?? result.reason)})` : "";
+      log.warning4(`Mention utilisateur ${ids[i]} : nom introuvable${reason}, rendue « Utilisateur inconnu ».`);
+    }
+  });
+  return names;
+}
+
 /** Sens pull : page Confluence (Storage Format + pièces jointes) → Markdown. */
 export async function renderMarkdown(
   storageXml: string,
   options: MarkdownPageOptions,
 ): Promise<string> {
-  const withImages = await convertDrawioBlocksToImages(
-    storageXml,
-    options.fetchAttachment,
-    options.imagesDir,
-    options.imgRelPath,
-  );
-  return confluenceStorageToMarkdown(withImages, options.imgRelPath, options.baseUrl);
+  const [withImages, userNames] = await Promise.all([
+    convertDrawioBlocksToImages(storageXml, options.fetchAttachment, options.imagesDir, options.imgRelPath),
+    resolveUserNames(storageXml, options.fetchUserName),
+  ]);
+  return confluenceStorageToMarkdown(withImages, options.imgRelPath, options.baseUrl, userNames);
 }

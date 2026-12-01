@@ -151,7 +151,31 @@ exports[`conversion golden-master > confluence → markdown > status-macro-stand
 exports[`conversion golden-master > confluence → markdown > table-cell-multi-block 1`] = `
 <table>
 <tbody>
-<tr><td>para 1<p></p><p>para 2</p></td><td><blockquote data-macro-type="info"><p>info</p></blockquote></td></tr>
+<tr><td><p>para 1</p><p>para 2</p></td><td><blockquote data-macro-type="info"><p>info</p></blockquote></td></tr>
+</tbody>
+</table>
+`;
+
+exports[`conversion golden-master > confluence → markdown > table-cell-multi-paragraph 1`] = `
+<table>
+<tbody>
+<tr><td><p>Para A</p><p>Para B</p></td><td>Seul</td></tr>
+</tbody>
+</table>
+`;
+
+exports[`conversion golden-master > confluence → markdown > table-cell-p-then-list 1`] = `
+<table>
+<tbody>
+<tr><td><p>Intro</p><ul><li><p>item</p></li></ul></td><td>Voisine</td></tr>
+</tbody>
+</table>
+`;
+
+exports[`conversion golden-master > confluence → markdown > table-cell-paragraph-with-pre 1`] = `
+<table>
+<tbody>
+<tr><td>avant<pre>x</pre>après</td></tr>
 </tbody>
 </table>
 `;
@@ -160,6 +184,14 @@ exports[`conversion golden-master > confluence → markdown > table-cell-single-
 | **Table 1** | **Table 2** |
 | --- | --- |
 | elm 1 | elm 2 |
+`;
+
+exports[`conversion golden-master > confluence → markdown > table-cell-styled-paragraph 1`] = `
+<table>
+<tbody>
+<tr><th><p style="text-align: center;"><strong>Nombre de test</strong></p></th><th>Simple</th></tr>
+</tbody>
+</table>
 `;
 
 exports[`conversion golden-master > confluence → markdown > task-list-nested 1`] = `
@@ -199,7 +231,23 @@ Après TOC.
 `;
 
 exports[`conversion golden-master > confluence → markdown > user-mention 1`] = `
-Mention à
+Mention à [@Utilisateur inconnu](user:712020:70035bdf)
+`;
+
+exports[`conversion golden-master > confluence → markdown > user-mention-ac-link 1`] = `
+Présentation par [@Utilisateur inconnu](user:712020:91979af7)
+`;
+
+exports[`conversion golden-master > confluence → markdown > user-mention-in-table-cell 1`] = `
+<table>
+<tbody>
+<tr><td><p>Présentation par <a href="user:712020:aaaa">@Utilisateur inconnu</a></p><p>Démonstration par <a href="user:712020:bbbb">@Utilisateur inconnu</a></p></td></tr>
+</tbody>
+</table>
+`;
+
+exports[`conversion golden-master > confluence → markdown > user-mention-two-in-paragraph 1`] = `
+[@Utilisateur inconnu](user:712020:aaaa) et [@Utilisateur inconnu](user:712020:bbbb) valident.
 `;
 
 exports[`conversion golden-master > confluence → markdown > whiteboard-unknown-macro 1`] = `
@@ -840,11 +888,27 @@ exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > 
 `;
 
 exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > table-cell-multi-block 1`] = `
-<table><tbody><tr><td>para 1</p><p>para 2</td><td><blockquote data-macro-type="info"><p>info</p></blockquote></td></tr></tbody></table>
+<table><tbody><tr><td><p>para 1</p><p>para 2</p></td><td><blockquote data-macro-type="info"><p>info</p></blockquote></td></tr></tbody></table>
+`;
+
+exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > table-cell-multi-paragraph 1`] = `
+<table><tbody><tr><td><p>Para A</p><p>Para B</p></td><td>Seul</td></tr></tbody></table>
+`;
+
+exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > table-cell-p-then-list 1`] = `
+<table><tbody><tr><td><p>Intro</p><ul><li><p>item</p></li></ul></td><td>Voisine</td></tr></tbody></table>
+`;
+
+exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > table-cell-paragraph-with-pre 1`] = `
+<table><tbody><tr><td>avant <pre>x</pre> après</td></tr></tbody></table>
 `;
 
 exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > table-cell-single-p 1`] = `
 <table><tbody><tr><th><strong>Table 1</strong></th><th><strong>Table 2</strong></th></tr><tr><td>elm 1</td><td>elm 2</td></tr></tbody></table>
+`;
+
+exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > table-cell-styled-paragraph 1`] = `
+<table><tbody><tr><th><p style="text-align: center;"><strong>Nombre de test</strong></p></th><th>Simple</th></tr></tbody></table>
 `;
 
 exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > task-list-nested 1`] = `
@@ -892,7 +956,19 @@ exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > 
 `;
 
 exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > user-mention 1`] = `
-<p>Mention à </p>
+<p>Mention à <a href="user:712020:70035bdf">@Utilisateur inconnu</a></p>
+`;
+
+exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > user-mention-ac-link 1`] = `
+<p>Présentation par <a href="user:712020:91979af7">@Utilisateur inconnu</a></p>
+`;
+
+exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > user-mention-in-table-cell 1`] = `
+<table><tbody><tr><td><p>Présentation par <a href="user:712020:aaaa">@Utilisateur inconnu</a></p><p>Démonstration par <a href="user:712020:bbbb">@Utilisateur inconnu</a></p></td></tr></tbody></table>
+`;
+
+exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > user-mention-two-in-paragraph 1`] = `
+<p><a href="user:712020:aaaa">@Utilisateur inconnu</a> et <a href="user:712020:bbbb">@Utilisateur inconnu</a> valident.</p>
 `;
 
 exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > whiteboard-unknown-macro 1`] = `
@@ -927,6 +1003,62 @@ exports[`conversion golden-master > round-trip (conf → md → conf) > status-m
 
 exports[`conversion golden-master > round-trip (conf → md → conf) > status-macro-standalone - md (pull) 1`] = `
 <span data-confluence-status="Blue" style="background-color:#DEEBFF;color:#0747A6;padding:2px 6px;border-radius:3px;font-weight:bold">NEW</span>
+`;
+
+exports[`conversion golden-master > round-trip (conf → md → conf) > table-cell-multi-paragraph - back (publish) 1`] = `
+<table>
+<tbody>
+<tr><td><p>Para A</p><p>Para B</p></td><td>Seul</td></tr>
+</tbody>
+</table>
+`;
+
+exports[`conversion golden-master > round-trip (conf → md → conf) > table-cell-multi-paragraph - md (pull) 1`] = `
+<table>
+<tbody>
+<tr><td><p>Para A</p><p>Para B</p></td><td>Seul</td></tr>
+</tbody>
+</table>
+`;
+
+exports[`conversion golden-master > round-trip (conf → md → conf) > table-cell-styled-paragraph - back (publish) 1`] = `
+<table>
+<tbody>
+<tr><th><p style="text-align: center;"><strong>Nombre de test</strong></p></th><th>Simple</th></tr>
+</tbody>
+</table>
+`;
+
+exports[`conversion golden-master > round-trip (conf → md → conf) > table-cell-styled-paragraph - md (pull) 1`] = `
+<table>
+<tbody>
+<tr><th><p style="text-align: center;"><strong>Nombre de test</strong></p></th><th>Simple</th></tr>
+</tbody>
+</table>
+`;
+
+exports[`conversion golden-master > round-trip (conf → md → conf) > user-mention - back (publish) 1`] = `
+<p>Mention à <ac:link><ri:user ri:account-id="712020:70035bdf" /></ac:link></p>
+`;
+
+exports[`conversion golden-master > round-trip (conf → md → conf) > user-mention - md (pull) 1`] = `
+Mention à [@Utilisateur inconnu](user:712020:70035bdf)
+`;
+
+exports[`conversion golden-master > round-trip (conf → md → conf) > user-mention-in-table-cell - back (publish) 1`] = `
+<table>
+<tbody>
+<tr><td><p>Présentation par <ac:link><ri:user ri:account-id="712020:aaaa" /></ac:link></p><p>Démonstration par <ac:link><ri:user ri:account-id="712020:bbbb" /></ac:link></p></td></tr>
+</tbody>
+</table>
+`;
+
+exports[`conversion golden-master > round-trip (conf → md → conf) > user-mention-in-table-cell - md (pull) 1`] = `
+<table>
+<tbody>
+<tr><td><p>Présentation par <a href="user:712020:aaaa">@Utilisateur inconnu</a></p><p>Démonstration par <a href="user:712020:bbbb">@Utilisateur inconnu</a></p></td></tr>
+</tbody>
+</table>
 `;
 
 exports[`conversion golden-master > round-trip (conf → md → conf) > whiteboard-unknown-macro - back (publish) 1`] = `
