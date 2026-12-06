@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import {before, describe, it, snapshot} from 'node:test'
 
 import {
@@ -97,5 +98,22 @@ describe('conversion golden-master', () => {
         )
       })
     }
+  })
+})
+
+describe('ticket Jira et site cible', () => {
+  const md = '[DEP-366](https://a.atlassian.net/browse/DEP-366)\n\n<table><tbody><tr><td><a href="https://a.atlassian.net/browse/DEP-1">DEP-1</a></td></tr></tbody></table>\n'
+  const render = (siteUrl: string) => convertMarkdownToConfluence(md, {sourceFile: SOURCE_FILE, jira: JIRA_CFG, siteUrl})
+
+  it('même site → macro jira', () => {
+    const xml = render('https://a.atlassian.net')
+    assert.equal(xml.match(/ac:name="jira"/g)?.length, 2)
+  })
+
+  it('autre site → carte sur l\'URL gardée telle quelle', () => {
+    const xml = render('https://b.atlassian.net')
+    assert.ok(!xml.includes('ac:name="jira"'))
+    assert.ok(xml.includes('href="https://a.atlassian.net/browse/DEP-366" data-card-appearance="inline"'))
+    assert.ok(xml.includes('href="https://a.atlassian.net/browse/DEP-1" data-card-appearance="inline"'))
   })
 })

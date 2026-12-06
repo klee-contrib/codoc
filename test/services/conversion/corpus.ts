@@ -47,6 +47,16 @@ export const MD_CASES: MdCase[] = [
   { name: "image-attachment", markdown: "![mon image](img/photo.png)" },
   { name: "image-external", markdown: "![](https://example.com/x.png)" },
   { name: "image-in-paragraph", markdown: "Avant ![x](img/a.png) après." },
+  // Mise en page et largeur écrites au pull en `<img>` HTML.
+  { name: "image-raw-layout", markdown: '<img src="img/a.png" alt="schéma" width="400" data-layout="align-start">' },
+  { name: "autolink-card", markdown: "Voir <https://example.com/doc> ici, pas https://example.com/nue." },
+  // Ancienne forme de vidéo écrite au pull, sur une ligne (HTML dans un paragraphe).
+  { name: "video-raw-inline", markdown: '<video src="img/demo.mp4" controls></video>' },
+  {
+    // Image d'une autre page (title écrit au pull) → `<ri:attachment>` contenant le `<ri:page>` source.
+    name: "image-cross-page",
+    markdown: '![a.png](<img/Sans titre.png> "confluence-page:IHM-008 - Sélection (dates) %3F")\n\n![b.png](img/b.png "confluence-page://EP/Autre")',
+  },
   { name: "ul-simple", markdown: "- Item 1\n- Item 2\n- Item 3" },
   { name: "ol-simple", markdown: "1. Premier\n2. Deuxième\n3. Troisième" },
   { name: "ol-start", markdown: "3. Trois\n4. Quatre" },
@@ -71,8 +81,20 @@ export const MD_CASES: MdCase[] = [
   { name: "blockquote-note", markdown: "> [note]\n> Corps de la note." },
   { name: "blockquote-warning", markdown: "> [warning]\n> Attention danger." },
   { name: "blockquote-tip", markdown: "> [tip]\n> Astuce utile." },
-  { name: "blockquote-expand", markdown: "> [expand Mon titre]\n> Contenu caché." },
-  // Sans marqueur explicite [type] → toujours rendu en `info` (pas d'heuristique mots-clés).
+  // Marqueurs = noms de l'UI Confluence : [success] → tip, [warning] → note, [error] → warning, [note] → panneau ADF violet.
+  { name: "blockquote-success", markdown: "> [success]\n> Opération réussie." },
+  { name: "blockquote-error", markdown: "> [error]\n> Échec." },
+  {
+    name: "table-cell-panels-markdown",
+    markdown:
+      '<table>\n<tbody>\n<tr><td>\n\n> [error]\n>\n> Erreur **cellule**\n\n</td><td><p>Avant</p>\n\n> [note]\n>\n> Note cellule\n\n<p>Après</p></td></tr>\n</tbody>\n</table>',
+  },
+  {
+    name: "raw-html-table-panel-markers",
+    markdown:
+      '<table><tbody><tr><td><blockquote data-macro-type="success"><p>OK</p></blockquote></td><td><blockquote data-macro-type="note"><p>Note</p></blockquote></td></tr></tbody></table>',
+  },
+  { name: "blockquote-expand", markdown: "> [expand Mon titre]\n> Contenu caché." },  // Sans marqueur explicite [type] → toujours rendu en `info` (pas d'heuristique mots-clés).
   { name: "blockquote-no-marker-defaults-to-info-1", markdown: "> warning: ceci est important." },
   { name: "blockquote-no-marker-defaults-to-info-2", markdown: "> note: une remarque." },
   { name: "blockquote-multiline", markdown: "> [info]\n> Ligne 1\n>\n> Ligne 2 avec **gras**." },
@@ -85,6 +107,7 @@ export const MD_CASES: MdCase[] = [
   { name: "jira-ticket-link-noconfig", markdown: "Voir [DEP-918](https://example.atlassian.net/browse/DEP-918) ici." },
   { name: "jira-datasource-link", markdown: "[🔗 Tableau Jira](https://example.atlassian.net/issues/?jql=x)" },
   { name: "jira-datasource-link-no-emoji", markdown: "[Tableau Jira](https://example.atlassian.net/issues/?jql=x)" },
+  { name: "page-link", markdown: "Voir [la *spec*](<confluence-page://EP/SOLU [DEP-7] Spec?card=inline#Contexte>), [](<confluence-page:Sans corps>) et [x](confluence-page:Titre%20%3F)." },
   { name: "user-mention-link", markdown: "Merci de contacter [@Jean Dupont](user:jdupont) pour toute question." },
   { name: "raw-html-underline", markdown: "Texte <u>souligné</u> ici." },
   { name: "raw-html-color-span", markdown: 'Texte <span style="color: rgb(255,86,48);">rouge</span> ici.' },
@@ -109,7 +132,7 @@ export const MD_CASES: MdCase[] = [
   {
     name: "raw-html-table-img",
     markdown:
-      '<table><tbody><tr><td><img src="img/x.png" alt="x.png"></td><td><img src="https://e.com/y.png" alt=""></td></tr></tbody></table>',
+      '<table><tbody><tr><td><img src="img/x.png" alt="x.png"></td><td><img src="https://e.com/y.png" alt=""></td><td><img src="img/z.png" alt="z.png" title="confluence-page://EP/Autre &amp; Cie"></td></tr></tbody></table>',
   },
   {
     name: "raw-html-table-tasklist",
@@ -147,6 +170,14 @@ export const XML_CASES: XmlCase[] = [
   {
     name: "generated-info-block",
     xml: '<ac:structured-macro ac:name="info"><ac:rich-text-body><p><strong>Généré le :</strong> 2026-06-15</p></ac:rich-text-body></ac:structured-macro><p>Contenu réel.</p>',
+  },
+  {
+    name: "generated-info-block-entities",
+    xml: '<ac:structured-macro ac:name="info" ac:schema-version="1"><ac:rich-text-body>\n    <p><strong>G&eacute;n&eacute;r&eacute; le :</strong> 2026-11-27T11:29:42.054Z</p>\n  </ac:rich-text-body></ac:structured-macro>\n\n<h1>Titre</h1>',
+  },
+  {
+    name: "info-panel-before-generated-block",
+    xml: '<ac:structured-macro ac:name="info"><ac:rich-text-body><p>Panneau à garder.</p></ac:rich-text-body></ac:structured-macro><ac:structured-macro ac:name="info"><ac:rich-text-body><p><strong>Généré le :</strong> 2026-06-15</p></ac:rich-text-body></ac:structured-macro><p>Contenu réel.</p>',
   },
   {
     name: "toc-macro",
@@ -240,10 +271,23 @@ export const XML_CASES: XmlCase[] = [
     xml: '<ac:structured-macro ac:name="note"><ac:rich-text-body><p>Note</p></ac:rich-text-body></ac:structured-macro><ac:structured-macro ac:name="warning"><ac:rich-text-body><p>Warn</p></ac:rich-text-body></ac:structured-macro><ac:structured-macro ac:name="tip"><ac:rich-text-body><p>Tip</p></ac:rich-text-body></ac:structured-macro>',
   },
   {
-    name: "macro-expand",
-    xml: '<ac:structured-macro ac:name="expand"><ac:parameter ac:name="title">Développer</ac:parameter><ac:rich-text-body><p>Texte caché</p></ac:rich-text-body></ac:structured-macro>',
+    name: "adf-panel-note",
+    xml: '<ac:adf-extension><ac:adf-node type="panel"><ac:adf-attribute key="panel-type">note</ac:adf-attribute><ac:adf-attribute key="local-id">2c43</ac:adf-attribute><ac:adf-content><p local-id="6310">Note <strong>violette</strong></p></ac:adf-content></ac:adf-node><ac:adf-fallback><div class="panel conf-macro output-block" style="background-color: rgb(234,230,255);border-color: rgb(153,141,217);border-width: 1.0px;"><div class="panelContent" style="background-color: rgb(234,230,255);">\n<p local-id="6310">Note <strong>violette</strong></p>\n</div></div></ac:adf-fallback></ac:adf-extension>',
   },
   {
+    // Panneau ADF personnalisé (couleur, icône) : non converti, préservé tel quel.
+    name: "adf-panel-custom-preserved",
+    xml: '<ac:adf-extension><ac:adf-node type="panel"><ac:adf-attribute key="panel-type">custom</ac:adf-attribute><ac:adf-attribute key="panel-color">#ff0000</ac:adf-attribute><ac:adf-content><p>Perso</p></ac:adf-content></ac:adf-node><ac:adf-fallback><div class="panel"><p>Perso</p></div></ac:adf-fallback></ac:adf-extension>',
+  },
+  {
+    // Panneau posé dans une cellule → `> [type]` ; suivi de texte inline ou tableau dans une liste → reste en HTML.
+    name: "table-cell-panels",
+    xml: '<table><tbody><tr><td><ac:structured-macro ac:name="note"><ac:rich-text-body><p>Avertissement</p></ac:rich-text-body></ac:structured-macro></td><td><p>Avant</p><ac:adf-extension><ac:adf-node type="panel"><ac:adf-attribute key="panel-type">note</ac:adf-attribute><ac:adf-content><p>Note</p></ac:adf-content></ac:adf-node><ac:adf-fallback><div class="panel"><p>Note</p></div></ac:adf-fallback></ac:adf-extension><p>Après</p></td></tr><tr><td><ac:structured-macro ac:name="tip"><ac:rich-text-body><p>OK</p></ac:rich-text-body></ac:structured-macro><ac:structured-macro ac:name="warning"><ac:rich-text-body><p>KO</p></ac:rich-text-body></ac:structured-macro></td><td><ac:structured-macro ac:name="info"><ac:rich-text-body><p>Info</p></ac:rich-text-body></ac:structured-macro>suite <strong>inline</strong></td></tr></tbody></table><ul><li><p>Liste</p><table><tbody><tr><td><ac:structured-macro ac:name="info"><ac:rich-text-body><p>Dans liste</p></ac:rich-text-body></ac:structured-macro></td></tr></tbody></table></li></ul>',
+  },
+  {
+    name: "macro-expand",
+    xml: '<ac:structured-macro ac:name="expand"><ac:parameter ac:name="title">Développer</ac:parameter><ac:rich-text-body><p>Texte caché</p></ac:rich-text-body></ac:structured-macro>',
+  },  {
     name: "macro-code-lang",
     xml: '<ac:structured-macro ac:name="code"><ac:parameter ac:name="language">python</ac:parameter><ac:plain-text-body><![CDATA[print("hi")]]></ac:plain-text-body></ac:structured-macro>',
   },
@@ -256,21 +300,82 @@ export const XML_CASES: XmlCase[] = [
     xml: '<ac:structured-macro ac:name="code"><ac:parameter ac:name="language">html</ac:parameter><ac:plain-text-body><![CDATA[<div> & </div>]]></ac:plain-text-body></ac:structured-macro>',
   },
   {
+    // Image centrée à largeur personnalisée (forme Confluence Cloud) : largeur et texte alternatif conservés.
     name: "image-attachment",
-    xml: '<ac:image ac:align="center"><ri:attachment ri:filename="photo.png" /></ac:image>',
+    xml: '<ac:image ac:align="center" ac:layout="center" ac:original-height="782" ac:original-width="360" ac:custom-width="true" ac:local-id="8afb1afc" ac:alt="mon image" ac:width="300"><ri:attachment ri:filename="photo.png" ri:version-at-save="1" /></ac:image>',
     imgRelPath: "img",
   },
   {
-    name: "image-attachment-no-relpath",
-    xml: '<ac:image><ri:attachment ri:filename="photo.png" /></ac:image>',
+    // Image jointe à une autre page, suivie d'une image locale (ne doit pas l'englober) ; dans un tableau.
+    name: "image-cross-page",
+    xml: '<ac:image ac:align="center" ac:layout="center" ac:alt="a.png"><ri:attachment ri:filename="a.png" ri:version-at-save="1"><ri:page ri:content-title="IHM-008 - S&eacute;lection d&rsquo;un forfait (dates) ?" ri:version-at-save="8" /></ri:attachment></ac:image><p>Entre</p><ac:image ac:align="left" ac:layout="align-start" ac:custom-width="true" ac:alt="photo.png" ac:width="500"><ri:attachment ri:filename="photo.png" /></ac:image><table><tbody><tr><td><ac:image ac:align="center" ac:layout="center" ac:alt="b.png"><ri:attachment ri:filename="b.png"><ri:page ri:space-key="EP" ri:content-title="Autre" /></ri:attachment></ac:image></td></tr></tbody></table>',
+    imgRelPath: "img",
   },
   {
+    // Image dans le texte.
+    name: "image-attachment-no-relpath",
+    xml: '<p>Exemples : <ac:image ac:original-height="90" ac:original-width="525" ac:inline="true" ac:alt="photo.png"><ri:attachment ri:filename="photo.png" ri:version-at-save="1" /></ac:image> ici.</p>',
+  },
+  {
+    // Ancienne forme sans attribut de mise en page : republiée centrée.
     name: "image-url",
     xml: '<ac:image><ri:url ri:value="https://example.com/x.png" /></ac:image>',
   },
   {
+    // Image pleine largeur dans une colonne de mise en page.
+    name: "image-full-width-layout",
+    xml: '<ac:layout><ac:layout-section ac:type="two_equal"><ac:layout-cell><ac:image ac:align="center" ac:layout="full-width" ac:custom-width="true" ac:alt="photo.png" ac:width="960"><ri:attachment ri:filename="photo.png" /></ac:image><p>Texte</p></ac:layout-cell><ac:layout-cell><p>Autre</p></ac:layout-cell></ac:layout-section></ac:layout>',
+    imgRelPath: "img",
+  },
+  {
+    // Images blocs consécutives (séparées par un blanc) et nom de fichier avec espaces.
+    name: "image-consecutive-spaces",
+    xml:
+      '<p>Avant</p>\n<ac:image ac:align="center" ac:layout="center" ac:custom-width="true" ac:alt="a.png" ac:width="360"><ri:attachment ri:filename="a.png" /></ac:image>\n' +
+      '<ac:image ac:align="center" ac:layout="center" ac:alt="Diagramme sans nom (1).png"><ri:attachment ri:filename="Diagramme sans nom (1).png" /></ac:image>\n<p>Après</p>',
+    imgRelPath: "img",
+  },
+  {
+    // Vidéo jointe (affichée via `<ac:image>`) : mise en page et largeur gardées.
+    name: "video-attachment",
+    xml: '<p>Démo :</p><ac:image ac:align="center" ac:alt="POC demo.mp4" ac:custom-width="true" ac:layout="center" ac:width="800"><ri:attachment ri:filename="POC demo.mp4" /></ac:image><p>Fin</p>',
+    imgRelPath: "img",
+  },
+  {
+    // Vidéos blocs consécutives : pas de ligne vide en plus au re-pull.
+    name: "video-consecutive",
+    xml:
+      '<ac:image ac:align="center" ac:layout="center" ac:alt="a.mp4"><ri:attachment ri:filename="a.mp4" /></ac:image>' +
+      '<ac:image ac:align="center" ac:layout="center" ac:alt="b.mp4"><ri:attachment ri:filename="b.mp4" /></ac:image>',
+    imgRelPath: "img",
+  },
+  {
+    // Item de liste texte + image bloc : le texte garde son <p>, l'image reste sur sa ligne au re-pull.
+    name: "list-item-text-image",
+    xml:
+      '<ul><li><p>L\'écran :</p><ac:image ac:align="left" ac:layout="align-start" ac:custom-width="true" ac:alt="a.png" ac:width="400"><ri:attachment ri:filename="a.png" /></ac:image></li><li><p>Suite</p></li></ul>',
+    imgRelPath: "img",
+  },
+  {
+    // Carte de lien dans le texte (hors Jira), dans un paragraphe et dans un tableau ; URL avec `&`.
+    name: "inline-card",
+    xml: '<p>Voir <a href="https://example.com/doc?a=1&amp;b=2" data-card-appearance="inline">https://example.com/doc?a=1&amp;b=2</a> ici.</p><table><tbody><tr><td><p><a href="https://example.com/b" data-card-appearance="inline">https://example.com/b</a></p></td></tr></tbody></table>',
+  },
+  {
     name: "table-cell-single-p",
     xml: "<table><tbody><tr><th><p><strong>Table 1</strong></p></th><th><p><strong>Table 2</strong></p></th></tr><tr><td><p>elm 1</p></td><td><p>elm 2</p></td></tr></tbody></table>",
+  },
+  {
+    name: "table-cell-br",
+    xml: "<table><tbody><tr><th><p>A</p></th><th><p>B</p></th></tr><tr><td><p>ligne 1<br /><br />ligne 2</p></td><td><p>x</p></td></tr></tbody></table>",
+  },
+  {
+    name: "table-colgroup-layout",
+    xml: '<table data-table-width="1800" data-layout="align-start" ac:local-id="t1"><colgroup><col style="width: 226.0px;" /><col style="width: 532.0px;" /></colgroup><tbody><tr><th><p>A</p></th><th><p>B</p></th></tr><tr><td rowspan="2" data-highlight-colour="#f4f5f7"><p>x</p></td><td style="text-align: right;"><p>1</p></td></tr><tr><td><p>2</p></td></tr></tbody></table>',
+  },
+  {
+    name: "table-colgroup-rowspan-status",
+    xml: '<table><colgroup><col style="width: 100.0px;" /><col style="width: 200.0px;" /></colgroup><tbody><tr><td rowspan="2"><p>x</p></td><td><p><ac:structured-macro ac:name="status"><ac:parameter ac:name="title">OK</ac:parameter><ac:parameter ac:name="colour">Green</ac:parameter></ac:structured-macro></p></td></tr><tr><td><p>y</p></td></tr></tbody></table>',
   },
   {
     name: "table-cell-multi-block",
@@ -325,5 +430,55 @@ export const XML_CASES: XmlCase[] = [
   {
     name: "ordered-list-in-cell",
     xml: '<table><tbody><tr><td><ol start="1"><li><p>Numéro 1</p></li><li><p>Numéro 2</p><ol start="1"><li><p>Sous numero a</p></li></ol></li></ol></td></tr></tbody></table>',
+  },
+  {
+    name: "status-entities",
+    xml: '<p><ac:structured-macro ac:name="status" ac:schema-version="1"><ac:parameter ac:name="title">Tr&egrave;s bien &amp; fini</ac:parameter><ac:parameter ac:name="colour">Green</ac:parameter></ac:structured-macro></p>',
+  },
+  {
+    name: "code-in-html-table-nbsp",
+    xml: '<table><tbody><tr><td><p>a</p><ac:structured-macro ac:name="code"><ac:plain-text-body><![CDATA[x = 1 < 2]]></ac:plain-text-body></ac:structured-macro></td></tr></tbody></table>',
+  },
+  {
+    name: "native-quote",
+    xml: "<blockquote><p>Citation native</p></blockquote><p>Après.</p>",
+  },
+  {
+    name: "code-trailing-space",
+    xml: '<ac:structured-macro ac:name="code"><ac:parameter ac:name="language">bash</ac:parameter><ac:plain-text-body><![CDATA[echo a  \necho b]]></ac:plain-text-body></ac:structured-macro>',
+  },
+  {
+    name: "intraword-emphasis",
+    xml: '<p>des <em>x</em>s, comptes<em>.</em> et Nom<strong><span style="color: rgb(255,86,48);">*</span></strong> fin</p>',
+  },
+  {
+    // `=` en tête d'un nœud texte mais en milieu de ligne : pas d'antislash (sinon instable au republish).
+    name: "line-start-escape-mid-line",
+    xml: '<p><del>Rue</del><strong><span style="color: rgb(255,86,48);">* </span>=&gt; x</strong></p><p>- pas une liste</p>',
+  },
+  {
+    name: "attachment-link",
+    xml: '<p>Voir <ac:link><ri:attachment ri:filename="Spec v2.pdf" /><ac:plain-text-link-body><![CDATA[la spec]]></ac:plain-text-link-body></ac:link>.</p>',
+    imgRelPath: "img",
+  },
+  {
+    // Lien de page : titre, espace, ancre (encodée, gardée brute), apparence, libellé riche ; sans corps ; dans un tableau HTML.
+    name: "page-link",
+    xml: '<p>Voir <ac:link ac:local-id="l1" ac:card-appearance="inline" ac:anchor="Modif-de-l\'%C3%A9cran-%3F"><ri:page ri:space-key="EP" ri:content-title="SOLU [DEP-507] Acc&egrave;s" ri:version-at-save="3" /><ac:link-body>SOLU - <em>Acc&egrave;s</em></ac:link-body></ac:link> et <ac:link><ri:page ri:content-title="Sans corps" /></ac:link>.</p><table><tbody><tr><td><p><ac:link><ri:page ri:content-title="A/B (v2) ? 100% &amp; &lt;x&gt;" /><ac:link-body>A &amp; B</ac:link-body></ac:link></p></td></tr></tbody></table>',
+  },
+  {
+    // Emoji Atlassian ↔ `:code:` (aussi dans un tableau HTML), Unicode ↔ caractère, legacy ; `:info:` dans du code reste du texte.
+    name: "emoticons",
+    xml: '<p>OK <ac:emoticon ac:name="tick" ac:emoji-shortname=":check_mark:" ac:emoji-id="atlassian-check_mark" ac:emoji-fallback=":check_mark:" /> et <ac:emoticon ac:name="error" ac:emoji-shortname=":warning:" ac:emoji-id="26a0" ac:emoji-fallback="⚠️" /> puis <ac:emoticon ac:name="smile" /></p><p><code>a :info: b</code></p><table><tbody><tr><td><p>(<ac:emoticon ac:name="information" ac:emoji-shortname=":info:" ac:emoji-id="atlassian-info" ac:emoji-fallback=":info:" /> note)</p><ul><li><p>x</p></li></ul></td></tr></tbody></table>',
+  },
+  {
+    // Sections pleine largeur déballées, colonnes en commentaires `<!-- layout … -->`, cellule vide conservée.
+    name: "layouts",
+    xml: '<ac:layout><ac:layout-section ac:type="fixed-width" ac:breakout-mode="default"><ac:layout-cell><p>Intro</p></ac:layout-cell></ac:layout-section><ac:layout-section ac:type="two_equal" ac:breakout-mode="wide" ac:breakout-width="845"><ac:layout-cell><h2>Gauche</h2><ul><li><p>a</p></li></ul></ac:layout-cell><ac:layout-cell><p>Droite</p></ac:layout-cell></ac:layout-section><ac:layout-section ac:type="three_with_sidebars" ac:breakout-mode="default"><ac:layout-cell><p>A</p></ac:layout-cell><ac:layout-cell><p /></ac:layout-cell><ac:layout-cell><p>C</p></ac:layout-cell></ac:layout-section><ac:layout-section ac:type="fixed-width" ac:breakout-mode="default"><ac:layout-cell><p>Fin</p></ac:layout-cell></ac:layout-section></ac:layout>',
+  },
+  {
+    // Commentaires inline : marqueurs réinjectés au publish depuis la page actuelle (texte simple, gras, cellule).
+    name: "inline-comments",
+    xml: '<p>Un <ac:inline-comment-marker ac:ref="c1">texte commenté</ac:inline-comment-marker> et <strong><ac:inline-comment-marker ac:ref="c2">du gras</ac:inline-comment-marker></strong>.</p><table><tbody><tr><td><p><ac:inline-comment-marker ac:ref="c3">cellule</ac:inline-comment-marker></p></td></tr></tbody></table>',
   },
 ];

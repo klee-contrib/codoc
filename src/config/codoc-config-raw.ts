@@ -50,7 +50,6 @@ export interface RawDocEntry {
   imagesDir?: string;
   keywords?: string | string[];
   keywordOverrides?: RawKeywordOverride[];
-  generateSummary?: boolean;
   confluence?: {
     title?: string;
     parentPageId?: string | number;
@@ -65,6 +64,8 @@ export interface RawCodocConfig {
   gitlab?: RawGitLab;
   docs?: RawDocEntry[];
   autoUpdate?: boolean;
+  /** Outil de résolution des conflits du sync (`vscode`, `idea`, `none` ou commande avec $BASE $LOCAL $REMOTE $MERGED). */
+  mergeTool?: string;
 }
 
 let cache: RawCodocConfig | undefined;

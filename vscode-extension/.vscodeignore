@@ -1,0 +1,8 @@
+**
+!dist/extension.js
+!dist/webview.js
+!snippets/**
+!media/**
+!package.json
+!README.md
+!LICENSE

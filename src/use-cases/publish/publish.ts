@@ -3,7 +3,7 @@
 import path from 'path'
 
 import {pageUrl} from '../../clients/confluence/utils/confluence-url.js'
-import {getCodocConfigOrEmpty, onlySingleEnv} from '../../config/codoc-config.js'
+import {getCodocConfigOrEmpty, onlySingleEnv, parseMaintainedIn} from '../../config/codoc-config.js'
 import {INPUTS, inConfigInputs} from '../../config/codoc-inputs.js'
 import {PROJECT_ROOT} from '../../config/codoc-paths.js'
 import {generateRandomCodocId} from '../../services/codoc-id.js'
@@ -15,7 +15,8 @@ import {fileExists, isDirectory, readFile, toPosixPath} from '../../services/fil
 import {getDefaultBranch} from '../../services/git/default-branch.js'
 import {resolveInputs} from '../../services/resolve-inputs.js'
 import {AppConfig, ConfluenceConfig, DocEntryConfig, MaintainedIn} from '../../types/codoc-types.js'
-import {expandDocEntry, extractH1} from '../shared/list-documents.js'
+import {extractH1} from '../../services/conversion/shared/page-title.js'
+import {expandDocEntry} from '../shared/list-documents.js'
 import {EnvRegistry} from '../shared/confluence-client-registry.js'
 import {appendToDocsConfig, buildYamlEntry, removeDocsConfigEntries} from '../shared/codoc-yaml.js'
 import {matchEnvByDomain, pickEnvInteractive, selectEnvs} from '../shared/env-select.js'
@@ -58,6 +59,7 @@ interface PublishInput {
   title?: string
   titlePrefix?: string
   maintainedIn: MaintainedIn
+  imagesDir?: string
   entry: SyncEntry
   syntheticDoc: DocEntryConfig
 }
@@ -172,20 +174,25 @@ async function collectPublishInput(
     // Applicable aussi bien à une page unique qu'à un dossier (préfixe chaque page générée) - cf.
     // buildDocTarget/buildFolderHierarchy dans list-documents.ts.
     prefix: {flag: flags.prefix, existing: kept?.confluence.titlePrefix, optional: true},
-    // code → le .md local fait foi ; confluence → la page fait foi (source de vérité pour les
-    // prochains `codoc sync` - n'affecte pas la publication en cours, toujours code → Confluence).
-    maintainedIn: {flag: flags.maintainedIn, existing: kept?.maintainedIn, suggested: 'code'},
+    // both (défaut) → merge 3-way ; code → le .md local fait foi ; confluence → la page fait foi
+    // (source de vérité pour les prochains `codoc sync` - n'affecte pas la publication en cours,
+    // toujours code → Confluence).
+    maintainedIn: {flag: flags.maintainedIn, existing: kept?.maintainedIn, suggested: 'both'},
   })
   const title = answers.title
   const titlePrefix = answers.prefix || undefined
-  const maintainedIn: MaintainedIn = answers.maintainedIn.toLowerCase() === 'confluence' ? 'confluence' : 'code'
+  const maintainedIn = parseMaintainedIn(answers.maintainedIn)
+
+  // Dossier d'images de l'entrée existante (ou d'une entrée qui couvre ce chemin) : sans lui, les pièces jointes
+  // rangées au pull (media cards, PDF…) partiraient en liens GitLab.
+  const imagesDir = existingDoc?.imagesDir ?? coveringDoc(config, relPath)?.imagesDir
 
   const syntheticDoc: DocEntryConfig = {
     codocId,
     path: yamlPath,
     maintainedIn,
     env: env.key,
-    generateSummary: kept?.generateSummary ?? true,
+    imagesDir,
     confluence: {title, titlePrefix, parentPageId},
   }
 
@@ -219,9 +226,15 @@ async function collectPublishInput(
     title,
     titlePrefix,
     maintainedIn,
+    imagesDir,
     entry,
     syntheticDoc,
   }
+}
+
+/** Entrée codoc.yaml dont le dossier contient `relPath`. Ex. `doc/x/**` couvre `doc/x/a` et `doc/x/a/p.md`. */
+function coveringDoc(config: AppConfig, relPath: string): DocEntryConfig | undefined {
+  return config.docs.find((d) => d.path.endsWith('*') && relPath.startsWith(`${cleanDocPath(d.path)}/`))
 }
 
 /** Écrit/met à jour l'entrée yaml correspondant à la publication. */
@@ -234,6 +247,7 @@ async function persistYamlEntry(input: PublishInput, isReplacement: boolean): Pr
     maintainedIn: input.maintainedIn,
     env: input.env.key,
     codocId: input.codocId,
+    imagesDir: input.imagesDir,
   })
 
   if (isReplacement && input.existingDoc) {
@@ -298,7 +312,6 @@ export async function publish(inputPath: string, flags: PublishFlags = {}): Prom
   const now = new Date().toISOString()
   const ctx: SyncCtx = {
     config,
-    generatedAt: now,
     registry: new EnvRegistry(),
     envByKey: new Map(config.atlassian.environments.map((e) => [e.key, e])),
     now,
@@ -318,7 +331,7 @@ export async function publish(inputPath: string, flags: PublishFlags = {}): Prom
   // 6. Persistance yaml (résolue via --in-config) + lock, uniquement si on garde une trace de cette doc.
   const addToConfig = await maybePersistYamlEntry(input, flags.inConfig, adHoc)
   if (addToConfig) {
-    state.pages[input.codocId] = published
+    state.pages[input.codocId] = {...published, maintainedIn: input.maintainedIn}
     state.lastPublished = state.lastPublished || now
     savePublishState(state)
     log.success1('[UPDATED] codoc.lock mis à jour')

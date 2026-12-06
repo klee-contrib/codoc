@@ -1,0 +1,78 @@
+// Plugin IntelliJ « Codoc Klee » : éditeur visuel des fichiers Markdown codoc (JCEF).
+// La page (dist/webview.js, CSS) est produite par l'extension VS Code : `npm run build:jetbrains` dans
+// ../vscode-extension, appelé automatiquement par la tâche `webview` ci-dessous.
+plugins {
+    java
+    id("org.jetbrains.intellij.platform") version "2.10.4"
+}
+
+group = "com.kleegroup.codoc"
+version = "0.1.0"
+
+repositories {
+    mavenCentral()
+    intellijPlatform { defaultRepositories() }
+}
+
+dependencies {
+    intellijPlatform {
+        // IDE installé si `localIde` est défini (hors dépôt), sinon téléchargé (CI).
+        val localIde = providers.gradleProperty("localIde").orNull
+        if (localIde != null) local(localIde) else intellijIdea(providers.gradleProperty("platformVersion"))
+        bundledPlugin("com.intellij.modules.jcef") // JCEF est un plugin à part depuis 2026.x
+    }
+}
+
+java {
+    toolchain { languageVersion = JavaLanguageVersion.of(25) }
+}
+
+tasks.withType<JavaCompile>().configureEach {
+    options.release = 21
+    options.encoding = "UTF-8"
+}
+
+intellijPlatform {
+    buildSearchableOptions = false
+    pluginConfiguration {
+        ideaVersion {
+            sinceBuild = "262"
+            untilBuild = provider { null }
+        }
+    }
+}
+
+// Page de l'éditeur : bundle JS + CSS de l'extension VS Code, copiés dans les ressources du plugin.
+val extensionDir = layout.projectDirectory.dir("../vscode-extension")
+val webviewOut = layout.buildDirectory.dir("generated/webview")
+
+fun npm(vararg args: String) =
+    if (System.getProperty("os.name").startsWith("Windows")) listOf("cmd", "/c", "npm", *args) else listOf("npm", *args)
+
+// Dépendances de l'extension (esbuild, markdown-it…), installées depuis le lockfile ; relancé quand il change.
+val npmCi by tasks.registering(Exec::class) {
+    workingDir = extensionDir.asFile
+    commandLine(npm("ci", "--no-audit", "--no-fund"))
+    inputs.file(extensionDir.file("package-lock.json"))
+    outputs.file(extensionDir.file("node_modules/.package-lock.json"))
+}
+
+val npmBuild by tasks.registering(Exec::class) {
+    dependsOn(npmCi)
+    workingDir = extensionDir.asFile
+    commandLine(npm("run", "build:jetbrains"))
+    inputs.dir(extensionDir.dir("src"))
+    inputs.file(extensionDir.file("package.json"))
+    // La page importe aussi du code du CLI (conversion, config) : tout `src/` du CLI.
+    inputs.dir(layout.projectDirectory.dir("../src"))
+    outputs.file(extensionDir.file("dist/jetbrains/webview.js"))
+}
+
+val webview by tasks.registering(Copy::class) {
+    dependsOn(npmBuild)
+    from(extensionDir.file("dist/jetbrains/webview.js"))
+    from(extensionDir.dir("media")) { include("codoc-preview.css", "codoc-editor.css") }
+    into(webviewOut.map { it.dir("codoc-webview") })
+}
+
+sourceSets.main { resources.srcDir(webview.map { webviewOut.get() }) }

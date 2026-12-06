@@ -1,3 +1,4 @@
+import './temp-project-root.js'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -6,6 +7,7 @@ import {describe, it} from 'node:test'
 import {STATE_FILE} from '../../../src/config/codoc-paths.js'
 import {
   findLockedRef,
+  findSourceByPageId,
   findLockedUrls,
   loadPublishState,
   makePageState,
@@ -179,7 +181,6 @@ describe('toSourceFile', () => {
 
 describe('loadPublishState / savePublishState (round-trip réel sur STATE_FILE)', () => {
   it("un état sauvegardé est relu à l'identique (cache) et persiste bien tel quel sur disque", () => {
-    const before = fs.existsSync(STATE_FILE) ? fs.readFileSync(STATE_FILE, 'utf8') : undefined
     try {
       const state: PublishState = {
         lastPublished: '2026-01-01T00:00:00.000Z',
@@ -201,8 +202,25 @@ describe('loadPublishState / savePublishState (round-trip réel sur STATE_FILE)'
       const onDisk = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8')) as PublishState
       assert.deepEqual(onDisk, state)
     } finally {
-      if (before === undefined) fs.rmSync(STATE_FILE, {force: true})
-      else fs.writeFileSync(STATE_FILE, before)
+      fs.rmSync(STATE_FILE, {force: true})
     }
+  })
+})
+
+describe('findSourceByPageId', () => {
+  const lock = {
+    lastPublished: '',
+    pages: {
+      a: {confluencePageId: '10', environment: 'da', title: 'A', sourceFile: 'doc/a.md', publishedAt: '', maintainedIn: 'code' as const},
+      f: {
+        confluencePageId: '20', environment: 'da', title: 'F', sourceFile: 'doc/f', publishedAt: '', maintainedIn: 'code' as const,
+        children: [{title: 'B', confluencePageId: '21', sourceFile: 'doc/f/b.md'}],
+      },
+    },
+  }
+  it("page ou enfant de dossier de l'environnement ; autre environnement → undefined", () => {
+    assert.equal(findSourceByPageId(lock, 'da', '10'), 'doc/a.md')
+    assert.equal(findSourceByPageId(lock, 'da', '21'), 'doc/f/b.md')
+    assert.equal(findSourceByPageId(lock, 'idfm', '21'), undefined)
   })
 })

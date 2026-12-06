@@ -1,6 +1,8 @@
 export interface MacroOptions {
   /** Ajoute `ac:schema-version="1"` sur la balise ouvrante. */
   schemaVersion?: boolean;
+  /** Attributs supplémentaires de la balise ouvrante, ex. `[["data-layout", "wide"]]` (valeurs déjà échappées). */
+  attrs?: Array<[string, string]>;
   /** Paramètres `<ac:parameter ac:name="K">V</ac:parameter>` (V déjà échappé). */
   params?: Array<[string, string]>;
   /** Corps `<ac:plain-text-body><![CDATA[…]]>` (échappement CDATA à la charge de l'appelant). */
@@ -11,7 +13,7 @@ export interface MacroOptions {
 
 export function structuredMacro(name: string, opts: MacroOptions = {}): string {
   const lines = [
-    `<ac:structured-macro ac:name="${name}"${opts.schemaVersion ? ' ac:schema-version="1"' : ""}>`,
+    `<ac:structured-macro ac:name="${name}"${opts.schemaVersion ? ' ac:schema-version="1"' : ""}${(opts.attrs ?? []).map(([k, v]) => ` ${k}="${v}"`).join("")}>`,
   ];
   for (const [key, value] of opts.params ?? []) {
     lines.push(`  <ac:parameter ac:name="${key}">${value}</ac:parameter>`);

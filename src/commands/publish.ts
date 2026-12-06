@@ -40,7 +40,7 @@ export default class Publish extends Command {
     }),
     title: Flags.string({
       description:
-        'Titre de la page Confluence (fichier unique uniquement). Par défaut : celui de la config existante, sinon le H1 du fichier.',
+        'Titre de la page Confluence (fichier unique uniquement), utilisé si le .md n\'a pas de « # Titre » en tête : sinon ce H1 fait le titre.',
     }),
     prefix: Flags.string({
       description:
@@ -48,10 +48,10 @@ export default class Publish extends Command {
         'celui de la config existante, sinon aucun (prompt, vide accepté).',
     }),
     'maintained-in': Flags.string({
-      options: ['code', 'confluence'],
+      options: ['both', 'code', 'confluence'],
       description:
-        'Source de vérité enregistrée pour les prochains `codoc sync` : code → le .md local fait foi ; ' +
-        'confluence → la page fait foi. Par défaut : code. N’affecte pas cette publication elle-même ' +
+        'Source de vérité enregistrée pour les prochains `codoc sync` : both → modifiable des deux côtés ' +
+        '(merge au sync) ; code → le .md local fait foi ; confluence → la page fait foi. Par défaut : both. N’affecte pas cette publication elle-même ' +
         '(toujours un envoi local → Confluence).',
     }),
   }

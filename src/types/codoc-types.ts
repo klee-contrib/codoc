@@ -1,4 +1,7 @@
-export type MaintainedIn = 'code' | 'confluence'
+/** Source de vérité d'une doc pour `sync` : `code` (le .md écrase Confluence), `confluence` (la page
+ * écrase le .md) ou `both` (défaut, `maintainedIn` absent du yaml) : merge 3-way des deux côtés. */
+export const MAINTAINED_IN = ['both', 'code', 'confluence'] as const
+export type MaintainedIn = (typeof MAINTAINED_IN)[number]
 
 export interface KeywordOverride {
   path: string
@@ -13,7 +16,6 @@ export interface DocEntryConfig {
   imagesDir?: string
   keywords?: string[]
   keywordOverrides?: KeywordOverride[]
-  generateSummary: boolean
   confluence: {
     title?: string
     parentPageId?: string
@@ -52,4 +54,6 @@ export interface AppConfig {
   atlassian: {environments: ConfluenceConfig[]}
   gitlab: GitLabConfig
   docs: DocEntryConfig[]
+  /** Outil de merge des conflits du sync (`mergeTool` yaml, surchargé par `CODOC_MERGE_TOOL`). */
+  mergeTool?: string
 }

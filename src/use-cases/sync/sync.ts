@@ -58,10 +58,10 @@ export async function sync(opts: SyncOptions = {}): Promise<void> {
   // Garde-fou : codocId présents et uniques (yaml + lock) - pas de mauvaise association.
   validateCodocIds(entries)
 
-  // Cibles maintenues côté code (expansion des globs incluse), groupées par codocId.
+  // Cibles maintenues côté code ou des deux côtés (expansion des globs incluse), groupées par codocId.
   const codeTargetsByCodocId = new Map<string, DocTarget[]>()
   for (const t of await listDocumentTargets()) {
-    if (t.maintainedIn !== 'code' || !t.codocId) continue
+    if (t.maintainedIn === 'confluence' || !t.codocId) continue
     const list = codeTargetsByCodocId.get(t.codocId)
     if (list) list.push(t)
     else codeTargetsByCodocId.set(t.codocId, [t])
@@ -71,7 +71,6 @@ export async function sync(opts: SyncOptions = {}): Promise<void> {
 
   const ctx: SyncCtx = {
     config,
-    generatedAt: now,
     registry: new EnvRegistry(),
     envByKey,
     now,
@@ -80,9 +79,12 @@ export async function sync(opts: SyncOptions = {}): Promise<void> {
     codeTargetsByCodocId,
     defaultBranch: await getDefaultBranch(),
     lock: previousState,
+    interactive: Boolean(process.stdin.isTTY),
   }
 
   const newPages: Record<string, PageState> = {...keptOutOfScope}
+  // codocId déjà traités : en cas d'erreur, les autres gardent leur état précédent du lock.
+  const handled = new Set<string>()
 
   try {
     // Passe 1 - orphelins du lock.
@@ -92,6 +94,7 @@ export async function sync(opts: SyncOptions = {}): Promise<void> {
     }
     for (const {codocId, lock} of assoc.lockOrphans) {
       const kept = await handleLockOrphan(ctx, lock)
+      handled.add(codocId)
       if (kept) newPages[codocId] = kept
     }
 
@@ -102,7 +105,9 @@ export async function sync(opts: SyncOptions = {}): Promise<void> {
       log.blank()
     }
     for (const {entry, lock} of assoc.matched) {
-      newPages[entry.codocId!] = await syncMatched(ctx, entry, lock)
+      const state = await syncMatched(ctx, entry, lock)
+      handled.add(entry.codocId!)
+      if (state) newPages[entry.codocId!] = state
     }
 
     // Passe 2 - nouvelles entrées yaml.
@@ -113,8 +118,15 @@ export async function sync(opts: SyncOptions = {}): Promise<void> {
     }
     for (const entry of assoc.yamlNew) {
       const state = await syncNew(ctx, entry)
+      handled.add(entry.codocId!)
       if (state) newPages[entry.codocId!] = state
     }
+  } catch (error) {
+    // Les pages déjà publiées/tirées restent connues du lock (base du prochain merge 3-way).
+    const untouched = Object.entries(scopedLock).filter(([codocId]) => !handled.has(codocId))
+    savePublishState({...previousState, pages: {...Object.fromEntries(untouched), ...newPages}})
+    log.warning1(`Synchronisation interrompue : codoc.lock enregistré pour les ${handled.size} doc(s) déjà traitée(s).`)
+    throw error
   } finally {
     await closeDrawioRenderer()
   }

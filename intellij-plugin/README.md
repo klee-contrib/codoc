@@ -1,0 +1,34 @@
+# Codoc Klee pour IntelliJ
+
+Éditeur visuel des fichiers Markdown [codoc](https://github.com/klee-contrib/codoc) : un onglet « Codoc » à côté
+de l'éditeur texte de chaque `.md` affiche la page comme dans Confluence (panneaux, colonnes, sommaire, statuts,
+tableaux, images…) et permet de la modifier en place. C'est le même éditeur que celui de l'extension VS Code / Kiro
+(voir [son README](../vscode-extension/README.md#éditeur-visuel) pour les interactions) ; le fichier `.md` reste la
+source, chaque modification passe par l'annulation d'IntelliJ.
+
+Les conflits de `codoc sync` s'ouvrent dans l'éditeur de merge d'IntelliJ (`idea merge`) quand codoc est lancé
+depuis son terminal.
+
+## Installation
+
+*Settings → Plugins → ⚙ → Install Plugin from Disk…* avec le `.zip` (artefact `intellij-plugin` de la CI, ou
+`build/distributions/` après un build local). IntelliJ 2026.2 (build 262) ou plus récent, avec JCEF.
+
+## Développement
+
+Prérequis : JDK 25, Node ≥ 24, `npm install` à la racine du dépôt (la page importe du code du CLI).
+
+```bash
+./gradlew buildPlugin            # produit build/distributions/codoc-intellij-<version>.zip
+./gradlew runIde                 # IDE de test avec le plugin
+./gradlew verifyPluginStructure
+```
+
+La page de l'éditeur (JS et CSS) est produite par l'extension VS Code : la tâche `webview` lance
+`npm ci` puis `npm run build:jetbrains` dans `../vscode-extension` et copie le résultat dans les ressources du
+plugin. Le code Java (`src/main/java/com/kleegroup/codoc/`) se contente d'afficher la page (JCEF), de lui pousser
+le texte du document et d'appliquer les remplacements de lignes qu'elle renvoie.
+
+Gradle télécharge IntelliJ IDEA (`platformVersion` dans `gradle.properties`). Pour compiler contre un IDE installé,
+définir `localIde` hors du dépôt : `~/.gradle/gradle.properties` (`localIde=C:/Program Files/JetBrains/IntelliJ IDEA 2026.2.3`)
+ou `-PlocalIde=…`.

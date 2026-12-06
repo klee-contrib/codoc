@@ -18,21 +18,20 @@ export function macroRegex(name: string): RegExp {
   return macroRegexFor(name);
 }
 
-/** Position juste après le `</div>` fermant le `<div` ouvert à `start` (gère l'imbrication). */
-export function findDivEnd(s: string, start: number): number {
+/** Position juste après la balise fermant l'élément `tag` ouvert à `start` (gère l'imbrication et les balises auto-fermantes).
+ *  Ex. `findElementEnd("<m><m></m></m>x", 0, "m")` → 14 */
+export function findElementEnd(s: string, start: number, tag: string): number {
+  const re = new RegExp(`<(/?)${tag}(?=[\\s/>])[^>]*?(/?)>`, "g");
+  re.lastIndex = start;
   let depth = 0;
-  let i = start;
-  while (i < s.length) {
-    if (s.startsWith("<div", i) && /[\s>]/.test(s[i + 4] ?? "")) {
-      depth++;
-      i += 4;
-    } else if (s.startsWith("</div>", i)) {
-      depth--;
-      if (depth === 0) return i + 6;
-      i += 6;
-    } else {
-      i++;
-    }
+  for (let m = re.exec(s); m; m = re.exec(s)) {
+    if (!m[2]) depth += m[1] ? -1 : 1;
+    if (depth === 0) return re.lastIndex;
   }
   return s.length;
+}
+
+/** Position juste après le `</div>` fermant le `<div` ouvert à `start` (gère l'imbrication). */
+export function findDivEnd(s: string, start: number): number {
+  return findElementEnd(s, start, "div");
 }

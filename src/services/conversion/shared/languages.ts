@@ -23,15 +23,15 @@ const CONFLUENCE_LANGUAGES = new Set([
   "ruby",
   "scala",
   "sql",
+  "typescript",
   "vbnet",
   "xml",
   "yaml",
 ]);
 
 const LANGUAGE_MAP: Record<string, string> = {
-  ts: "javascript",
-  tsx: "javascript",
-  typescript: "javascript",
+  ts: "typescript",
+  tsx: "typescript",
   jsx: "javascript",
   js: "javascript",
   mjs: "javascript",
@@ -55,6 +55,12 @@ const LANGUAGE_MAP: Record<string, string> = {
   console: "bash",
   terminal: "bash",
 };
+
+/** Langages natifs de la macro code Confluence. */
+export const CONFLUENCE_CODE_LANGUAGES: readonly string[] = [...CONFLUENCE_LANGUAGES];
+
+/** Alias Markdown → langage Confluence, ex. `{ts: "javascript", …}`. */
+export const CODE_LANGUAGE_ALIASES: Readonly<Record<string, string>> = LANGUAGE_MAP;
 
 /** Normalise un langage Markdown vers un langage supporté par la macro code (sinon "none"). */
 export function confluenceLanguage(lang: string | undefined | null): string {

@@ -22,6 +22,11 @@ async function withConfigFile<T>(initialContent: string | undefined, run: () => 
 
 describe('codoc-yaml', () => {
   describe('buildYamlEntry', () => {
+    it('omits maintainedIn for both (default)', () => {
+      const e = buildYamlEntry({localPath: 'doc/x.md', title: 'X', parentPageId: '1', maintainedIn: 'both'})
+      assert.ok(!e.includes('maintainedIn'))
+    })
+
     it('builds a minimal entry without optional env/imagesDir', () => {
       const e = buildYamlEntry({localPath: 'doc/x.md', title: 'X', parentPageId: '123', maintainedIn: 'confluence'})
       assert.match(e, /- path: doc\/x\.md/)

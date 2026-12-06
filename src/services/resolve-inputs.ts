@@ -25,6 +25,8 @@ interface InputBase {
 export interface TextInput extends InputBase {
   kind: 'text' | 'secret'
   parse?: (raw: string) => unknown
+  /** Garde les espaces de début/fin saisis (ex. préfixe de titre « [DEPO] »). */
+  keepSpaces?: boolean
 }
 
 export interface ConfirmInput extends InputBase {
@@ -180,8 +182,9 @@ function isGiven(value: RawValue | undefined, request: InputRequest): value is R
 function parse(spec: InputSpec, request: InputRequest, raw: RawValue): unknown {
   if (spec.kind === 'confirm') return raw === true
   if (spec.kind === 'checklist') return Array.isArray(raw) ? raw : [String(raw)]
-  const text = String(raw).trim()
-  if (!text) return text
+  const trimmed = String(raw).trim()
+  if (!trimmed) return trimmed
+  const text = spec.kind === 'text' && spec.keepSpaces ? String(raw) : trimmed
   const check = request.validate?.(text) ?? true
   if (check !== true) throw new Error(check || 'Valeur invalide.')
   return spec.kind === 'select' || !spec.parse ? text : spec.parse(text)

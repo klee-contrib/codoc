@@ -4,6 +4,7 @@ import { ConfluencePagesClient } from './clients/pages-client.js'
 import { ConfluenceUsersClient } from './clients/users-client.js'
 import { ConfluenceConfig } from '../../types/codoc-types.js'
 import ky, { KyInstance } from 'ky'
+import { HTTP_OPTIONS } from './utils/http-options.js'
 import { wikiBase } from './utils/confluence-url.js'
 
 export type ConfluenceClient = ReturnType<typeof createConfluenceClient>
@@ -40,15 +41,13 @@ function basicAuth(username: string, apiToken: string): string {
   return `Basic ${Buffer.from(`${username}:${apiToken}`).toString('base64')}`
 }
 
-const CONFLUENCE_TIMEOUT_MS = 30_000
-
 export function createConfluenceHttp(conf: ConfluenceConfig): ConfluenceHttp {
   return {
     baseUrl: conf.baseUrl,
 
     v1: ky.create({
       prefixUrl: `${wikiBase(conf.baseUrl)}/rest/api`,
-      timeout: CONFLUENCE_TIMEOUT_MS,
+      ...HTTP_OPTIONS,
       headers: {
         Authorization: basicAuth(conf.username, conf.apiToken),
         Accept: 'application/json',
@@ -57,7 +56,7 @@ export function createConfluenceHttp(conf: ConfluenceConfig): ConfluenceHttp {
 
     v2: ky.create({
       prefixUrl: `${wikiBase(conf.baseUrl)}/api/v2`,
-      timeout: CONFLUENCE_TIMEOUT_MS,
+      ...HTTP_OPTIONS,
       headers: {
         Authorization: basicAuth(conf.username, conf.apiToken),
         Accept: 'application/json',

@@ -218,6 +218,21 @@ describe('resolveInputs', () => {
     assert.deepStrictEqual(remembered, [])
   })
 
+  it('garde les espaces de début/fin des entrées keepSpaces (flag comme saisie), pas des autres', async () => {
+    const catalog = {...CATALOG, prefix: {kind: 'text', label: 'Préfixe', fix: '--prefix', keepSpaces: true}} satisfies Record<
+      string,
+      InputSpec
+    >
+    assert.deepStrictEqual(await resolveInputs(catalog, {prefix: {flag: '[DEPO] '}}, fakeContext().context), {
+      prefix: '[DEPO] ',
+    })
+    const {context} = fakeContext({interactive: true, answers: {Préfixe: '[DEPO] ', Titre: ' T '}})
+    assert.deepStrictEqual(await resolveInputs(catalog, {prefix: {optional: true}, title: {}}, context), {
+      prefix: '[DEPO] ',
+      title: 'T',
+    })
+  })
+
   it("applique l'analyse et la validation aux flags comme aux saisies", async () => {
     const validate = (value: string) => value.endsWith('.md') || 'Le chemin doit se terminer par .md'
 
