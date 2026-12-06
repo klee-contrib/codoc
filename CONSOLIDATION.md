@@ -3,14 +3,14 @@
 Cette page correspond à la liste des idées d'évolutions relatives à Codoc
 
 ## Sujets complexes
-- Mise en place d'une extension d'aide à la génération de markdown codoc-friendly
-- Permettre d'avoir une page maintenue à la fois sur confluence et en markdown, ce qui nécessiterait d'avoir une gestion des conflits en cas de modifications sur les deux supports.
+- ~~Mise en place d'une extension d'aide à la génération de markdown codoc-friendly~~ : fait (extension VS Code / Kiro, éditeur visuel, plugin IntelliJ)
+- ~~Permettre d'avoir une page maintenue à la fois sur confluence et en markdown, ce qui nécessiterait d'avoir une gestion des conflits en cas de modifications sur les deux supports.~~ : fait (`maintainedIn: both`, merge 3-way, conflits médias, éditeur de merge de l'IDE)
 
 ## Sujets modérément complexes
 - Il manque encore la génération de pas mal d'outils confluences de façon optimale :
   - Les diagrammes à partir de tableaux de valeurs
   - Les tableaux jira
-  - Les utilisateurs taggés
+  - ~~Les utilisateurs taggés~~ : fait (mentions `[@Nom](user:…)`)
 
 ## Sujets simples
 - Mettre en place une page confluence de test de conversion

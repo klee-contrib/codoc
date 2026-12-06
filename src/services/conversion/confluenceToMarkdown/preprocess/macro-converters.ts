@@ -3,6 +3,7 @@ import { JIRA_KEY_PATTERN } from "../../shared/jira.js";
 import { findElementEnd, macroParam, macroRegex } from "../../shared/read-storage-format.js";
 import { ADF_PANEL_MARKERS, markerForMacro } from "../../shared/macro-types.js";
 import { preserveAsSentinel } from "../../shared/preserved-macros.js";
+import { blockWidthAttr, macroBlockWidth } from "../../shared/block-width.js";
 
 const JIRA_BROWSE_KEY_RE = new RegExp(`/browse/(${JIRA_KEY_PATTERN})`, "i");
 
@@ -84,11 +85,16 @@ export function convertJiraElements(html: string, jiraBase: string): string {
 
 // Macro à corps riche → <blockquote data-macro-type> portant le marqueur (nom affiché dans l'UI).
 // Ex. `richMacroToBlockquote("note", "<ac:rich-text-body><p>Attention</p></ac:rich-text-body>")` → `<blockquote data-macro-type="warning"><p>Attention</p></blockquote>`
-export function richMacroToBlockquote(type: string, inner: string): string {
-  const title = macroParam(inner.split("<ac:rich-text-body>")[0], "title") ?? ""; // pas celui d'une macro imbriquée
+// Largeur (`breakoutMode` / `breakoutWidth`, ou `data-layout` de la balise pour le bloc dépliable) → `data-block-width`.
+export function richMacroToBlockquote(type: string, inner: string, openTag = ""): string {
+  const head = inner.split("<ac:rich-text-body>")[0]; // paramètres propres, pas ceux d'une macro imbriquée
+  const title = macroParam(head, "title") ?? "";
   const body = inner.match(/<ac:rich-text-body>([\s\S]*)<\/ac:rich-text-body>/)?.[1] ?? ""; // gourmand : macros imbriquées
   const titleAttr = title ? ` data-macro-title="${title.replace(/"/g, "&quot;")}"` : "";
-  return `<blockquote data-macro-type="${markerForMacro(type)}"${titleAttr}>${body}</blockquote>`;
+  const layout = openTag.match(/\sdata-layout="([a-z-]+)"/)?.[1];
+  const width = blockWidthAttr(macroBlockWidth(macroParam(head, "breakoutMode") ?? (layout === "default" ? undefined : layout), macroParam(head, "breakoutWidth")));
+  const widthAttr = width ? ` data-block-width="${width}"` : "";
+  return `<blockquote data-macro-type="${markerForMacro(type)}"${titleAttr}${widthAttr}>${body}</blockquote>`;
 }
 
 // Panneau ADF (note violette) → <blockquote data-macro-type="note">. Seuls les attributs panel-type / local-id sont

@@ -78,4 +78,13 @@ describe('restoreInlineCommentMarkers', () => {
     const r = restoreInlineCommentMarkers('<p>un deux trois</p>', `<p>${mk('a', 'un')} deux ${mk('b', 'trois')}</p>`)
     assert.equal(r.xml, `<p>${mk('a', 'un')} deux ${mk('b', 'trois')}</p>`)
   })
+
+  it("à nombre d'occurrences égal, garde le rang même si le contexte voisin a changé", () => {
+    // Contexte du 2ᵉ « OGPC » réécrit côté publish (cellules) : le contexte seul choisirait le 1er.
+    const r = restoreInlineCommentMarkers(
+      '<table><tr><th>OGPC</th><th>Code</th></tr><tr><td>Vers OGPC</td></tr></table>',
+      `<table><tr><th>OGPC Code</th></tr><tr><td>Vers ${mk('r1', 'OGPC')}</td></tr></table>`,
+    )
+    assert.match(r.xml, new RegExp(`<td>Vers ${mk('r1', 'OGPC')}</td>`))
+  })
 })

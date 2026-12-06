@@ -3,6 +3,7 @@ import TurndownService from "turndown";
 import { gfm } from "turndown-plugin-gfm";
 
 import { NATIVE_QUOTE_MARKER } from "../shared/macro-types.js";
+import { formatBlockWidth, parseBlockWidthAttr } from "../shared/block-width.js";
 import { PRESERVED_MACRO_ATTR } from "../shared/preserved-macros.js";
 import { PAGE_LINK_SCHEME } from "../shared/page-link-ref.js";
 import { escapeAttr } from "../shared/xml-escaping.js";
@@ -119,6 +120,8 @@ const LINE_START = "\uE000";
 const BACKSLASH = "\uE001";
 const INLINE_ESCAPES: [RegExp, string][] = [
   [/\\/g, "\\\\"], [/\*/g, "\\*"], [/`/g, "\\`"], [/\[/g, "\\["], [/\]/g, "\\]"], [/_/g, "\\_"],
+  // `<` devant un nom de balise : sinon relu comme HTML au publish. Ex. `<typefichier> = 0B` → `\<typefichier> = 0B`
+  [/<(?=[A-Za-z/!?])/g, "\\<"],
 ];
 const LINE_START_ESCAPES: [RegExp, string][] = [
   [/^-/, `${BACKSLASH}-`], [/^\+ /, `${BACKSLASH}+ `], [/^(=+)/, `${BACKSLASH}$1`], [/^(#{1,6}) /, `${BACKSLASH}$1 `],
@@ -174,8 +177,11 @@ export function buildTurndown(): TurndownService {
     hr: "---",
     fence: "```",
     // Colonne vide : son marqueur reste (sinon les colonnes suivantes se décalent).
+    // Tâche sans texte : gardée (`- [ ]`).
     blankReplacement: (_content: string, node: any) =>
-      node.nodeName === "DIV" && node.getAttribute?.("data-layout-cell") ? "\n\n<!-- column -->\n\n" : node.isBlock ? "\n\n" : "",
+      node.nodeName === "DIV" && node.getAttribute?.("data-layout-cell") ? "\n\n<!-- column -->\n\n"
+        : node.nodeName === "DIV" && node.getAttribute?.("data-ac-task") ? `\n- ${node.getAttribute("data-status") === "complete" ? "[x]" : "[ ]"}`
+        : node.isBlock ? "\n\n" : "",
   });
 
   td.use(gfm);
@@ -184,6 +190,30 @@ export function buildTurndown(): TurndownService {
   // Gras / italique : `**` / `_` (puis `*`) seulement si le publish les relira comme emphase, sinon HTML.
   td.addRule("emphasis-flanking", { filter: ["em", "i"], replacement: emphasis(["_", "*"], "em") });
   td.addRule("strong-flanking", { filter: ["strong", "b"], replacement: emphasis(["**"], "strong") });
+
+  // Listes côte à côte (cf. markAdjacentLists) : puce alternée `-`/`*` (ou `1.`/`1)`), seul moyen markdown de les
+  // garder distinctes. Sinon, rendu identique à la règle par défaut de turndown.
+  td.addRule("list-item-break", {
+    filter: (node: any) => node.nodeName === "LI" && node.parentNode?.getAttribute?.("data-list-break") != null,
+    replacement: (content: string, node: any) => {
+      const list = node.parentNode;
+      let rank = 0;
+      for (let prev = list; prev?.getAttribute?.("data-list-break") != null; ) {
+        rank++;
+        prev = prev.previousElementSibling;
+        if (prev?.nodeName !== list.nodeName) break;
+      }
+      const alt = rank % 2 === 1;
+      const body = content.replace(/^\n+/, "").replace(/\n+$/, "\n").replace(/\n/gm, "\n    ");
+      let prefix = `${alt ? "*" : "-"}   `;
+      if (list.nodeName === "OL") {
+        const start = list.getAttribute("start");
+        const index = Array.prototype.indexOf.call(list.children, node);
+        prefix = `${start ? Number(start) + index : index + 1}${alt ? ")" : "."}  `;
+      }
+      return prefix + body + (node.nextSibling && !body.endsWith("\n") ? "\n" : "");
+    },
+  });
 
   // <u> et <span style="color:…"> : pas d'équivalent GFM → conservés en HTML.
   td.addRule("underline", {
@@ -246,10 +276,29 @@ export function buildTurndown(): TurndownService {
     replacement: (content: string, node: any) => {
       const type: string = node.getAttribute("data-macro-type") ?? "";
       const title: string = node.getAttribute("data-macro-title") ?? "";
-      const marker = title ? `[${type} ${title}]` : `[${type}]`;
+      const width = formatBlockWidth(parseBlockWidthAttr(node.getAttribute("data-block-width")));
+      const marker = (title ? `[${type} ${title}]` : `[${type}]`) + (width ? ` ${width}` : "");
       const body = content.replace(/^\n+|\s+$/g, "").replace(/^/gm, "> ");
       return `\n\n> ${marker}\n>\n${body}\n\n`;
     },
+  });
+
+  // Bloc de code / séparateur élargis : suffixe `{wide 760}` (cf. block-width.ts).
+  td.addRule("code-block-width", {
+    filter: (node: any) => node.nodeName === "PRE" && !!node.getAttribute("data-block-width") && node.firstChild?.nodeName === "CODE",
+    replacement: (_content: string, node: any) => {
+      const code = node.firstChild;
+      const lang = (code.getAttribute("class") ?? "").match(/language-(\S+)/)?.[1] ?? "";
+      const text: string = code.textContent ?? "";
+      const longest = Math.max(2, ...[...text.matchAll(/^`{3,}/gm)].map((m) => m[0].length));
+      const fence = "`".repeat(longest + 1);
+      const info = [lang, formatBlockWidth(parseBlockWidthAttr(node.getAttribute("data-block-width")))].filter(Boolean).join(" ");
+      return `\n\n${fence}${info}\n${text.replace(/\n$/, "")}\n${fence}\n\n`;
+    },
+  });
+  td.addRule("hr-width", {
+    filter: (node: any) => node.nodeName === "HR" && !!node.getAttribute("data-block-width"),
+    replacement: (_content: string, node: any) => `\n\n--- ${formatBlockWidth(parseBlockWidthAttr(node.getAttribute("data-block-width")))}\n\n`,
   });
 
   // Citation native Confluence → `> [quote]` (un `>` nu se publierait en macro info).
@@ -317,7 +366,7 @@ export function buildTurndown(): TurndownService {
         width || (layout && layout !== "center")
           ? `<img src="${escapeAttr(src)}" alt="${escapeAttr(alt)}"${title ? ` title="${escapeAttr(title)}"` : ""}` +
             `${width ? ` width="${escapeAttr(width)}"` : ""}${layout ? ` data-layout="${escapeAttr(layout)}"` : ""}>`
-          : `![${alt}](${/[\s()]/.test(src) ? `<${src}>` : src}${title ? ` "${title}"` : ""})`;
+          : `![${alt}](${/[\s()]/.test(src) ? `<${src}>` : src}${title ? ` "${title.replace(/["\\]/g, "\\$&")}"` : ""})`;
       return layout && !IMAGE_INLINE_CONTEXT.has(node.parentNode?.nodeName) ? `\n\n${md}\n\n` : md;
     },
   });
@@ -339,6 +388,21 @@ export function buildTurndown(): TurndownService {
     filter: (node: any) => node.nodeName === "DIV" && !!node.getAttribute("data-layout-section"),
     replacement: (content: string, node: any) =>
       `\n\n<!-- layout ${node.getAttribute("data-layout-section")} -->\n\n${content.trim()}\n\n<!-- /layout -->\n\n`,
+  });
+  // Extrait → marqueurs `<!-- excerpt[:nom] -->` … `<!-- /excerpt -->` autour de son markdown (cf. excerpts.ts au publish).
+  // Ex. `<div data-codoc-excerpt="Schémas"><p>a</p></div>` → `<!-- excerpt:Schémas -->\n\na\n\n<!-- /excerpt -->`
+  td.addRule("codoc-excerpt", {
+    filter: (node: any) => node.nodeName === "DIV" && node.getAttribute("data-codoc-excerpt") !== null,
+    replacement: (content: string, node: any) => {
+      const name: string = node.getAttribute("data-codoc-excerpt");
+      return `\n\n<!-- excerpt${name ? `:${name}` : ""} -->\n\n${content.trim()}\n\n<!-- /excerpt -->\n\n`;
+    },
+  });
+  // Sommaire → bloc marqueur ; la liste des titres est remplie ensuite par `refreshToc`.
+  // Ex. `<div data-codoc-toc="&lt;!-- toc --&gt;">toc</div>` → `<!-- toc -->\n<!-- /toc -->`
+  td.addRule("codoc-toc", {
+    filter: (node: any) => node.nodeName === "DIV" && !!node.getAttribute("data-codoc-toc"),
+    replacement: (_content: string, node: any) => `\n\n${node.getAttribute("data-codoc-toc")}\n<!-- /toc -->\n\n`,
   });
   td.addRule("layout-cell", {
     filter: (node: any) => node.nodeName === "DIV" && !!node.getAttribute("data-layout-cell"),

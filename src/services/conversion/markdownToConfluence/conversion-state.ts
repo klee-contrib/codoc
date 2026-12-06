@@ -5,6 +5,8 @@ import type {MdLinkResolver} from "../shared/confluence-page-link.js";
 export interface ConversionOptions {
   sourceFile?: string;
   jira?: { serverId?: string; server?: string };
+  /** Site Atlassian cible (`https://x.atlassian.net`) : seuls ses tickets deviennent des macros jira. */
+  siteUrl?: string;
   /** Config GitLab de l'environnement du doc (réécriture des liens relatifs en URLs source). */
   gitlab?: { baseUrl?: string; branch?: string };
   /** Résout un lien relatif vers un autre .md publié → URL Confluence, si connue (cf. sync-actions.ts). */

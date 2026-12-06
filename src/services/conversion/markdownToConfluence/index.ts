@@ -13,6 +13,8 @@ import {DrawioAttachment, manageMermaidsInMarkdownFile} from './diagrams/mermaid
 import {LocalDrawioReader, restoreLocalDrawioDiagrams} from './diagrams/local-drawio.js'
 import {manageExcerptsInMarkdown} from './excerpts.js'
 import {buildConfluencePage} from './render/page.js'
+import {manageTocsInMarkdown} from './toc.js'
+import {stripPageWidth} from '../shared/page-width.js'
 
 export type {ConversionOptions} from './conversion-state.js'
 export type {DrawioAttachment} from './diagrams/mermaid-diagrams.js'
@@ -59,7 +61,7 @@ function renderFragment(markdown: string): string {
 export function convertMarkdownToConfluence(markdown: string, options?: ConversionOptions): string {
   beginConversion(options ?? {})
   try {
-    const withExcerpts = manageExcerptsInMarkdown(markdown, renderFragment)
+    const withExcerpts = manageExcerptsInMarkdown(manageTocsInMarkdown(markdown), renderFragment)
     const tokens = marked.lexer(withExcerpts, {gfm: true})
     const body = renderWithLayouts(tokens, renderTokens) ?? renderTokens(tokens)
     return restoreEmoticons(restoreSpecialElements(restoreStatusMacros(cleanup(body))))
@@ -75,12 +77,10 @@ export interface ConfluencePageOptions {
   /** Chemin relatif du .md source (réécriture des liens relatifs en URLs GitLab). */
   sourceFile: string
   jira?: JiraLinkConfig
+  /** Site Atlassian cible (cf. ConversionOptions.siteUrl). */
+  siteUrl?: string
   /** baseUrl + branche résolue par l'appelant (cf. `getDefaultBranch()`). */
   gitlab?: {baseUrl?: string; branch?: string}
-  /** Horodatage ISO affiché dans le bandeau « Généré le … ». */
-  generatedAt: string
-  /** Génère le sommaire (macro toc) en haut de page (défaut : true). */
-  generateSummary?: boolean
   /** Résout un lien .md → URL Confluence publiée (cf. ConversionOptions.resolveMdLink). Fourni par
    * sync ; absent ailleurs (pull/prévisualisation) → repli GitLab inchangé. */
   resolveMdLink?: ConversionOptions['resolveMdLink']
@@ -96,7 +96,7 @@ export function renderConfluencePage(
   options: ConfluencePageOptions,
 ): {xml: string; attachments: DrawioAttachment[]} {
   const {markdown: withDrawio, attachments} = manageMermaidsInMarkdownFile(
-    markdown,
+    stripPageWidth(markdown),
     options.diagramBaseName,
     options.drawio,
     options.sourceFile,
@@ -107,6 +107,7 @@ export function renderConfluencePage(
   const body = convertMarkdownToConfluence(processed, {
     sourceFile: options.sourceFile,
     jira: options.jira,
+    siteUrl: options.siteUrl,
     gitlab: options.gitlab,
     resolveMdLink: options.resolveMdLink,
     imgRelPath: options.imgRelPath,
@@ -115,7 +116,7 @@ export function renderConfluencePage(
     ? restoreLocalDrawioDiagrams(body, options.readLocalDrawio, options.drawio)
     : {xml: body, attachments: []}
   return {
-    xml: buildConfluencePage(local.xml, options.generatedAt, options.generateSummary),
+    xml: buildConfluencePage(local.xml),
     attachments: [...attachments, ...local.attachments],
   }
 }

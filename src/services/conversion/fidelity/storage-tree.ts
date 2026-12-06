@@ -122,6 +122,26 @@ const VOLATILE_ATTRS = new Set([
   'data-local-id',
   'ri:version-at-save',
   'ac:schema-version',
+  'ac:task-list-id',
+])
+
+/** Éléments techniques (identifiants de tâche, renumérotés au publish) : ignorés. */
+const VOLATILE_ELEMENTS = new Set(['ac:task-uuid', 'ac:task-id'])
+const isNeutralSpan = (attrs: Record<string, string>): boolean => {
+  const keys = Object.keys(attrs)
+  return keys.length === 0 || (keys.length === 1 && attrs.class === 'placeholder-inline-tasks')
+}
+
+/** Valeurs par défaut d'attributs : écrites ou non selon l'éditeur, même affichage. Ex. `<ol start="1">` ≡ `<ol>` */
+const DEFAULT_ATTRS: Record<string, Record<string, string>> = {
+  ol: {start: '1'},
+  table: {'data-table-display-mode': 'default'},
+  p: {class: 'media-group'},
+}
+
+/** Éléments du texte dont les blancs de bord s'affichent pareil dedans ou dehors. Ex. `<strong>a </strong>b` ≡ `<strong>a</strong> b` */
+const INLINE_FORMATS = new Set([
+  'strong', 'b', 'em', 'i', 'u', 's', 'del', 'sub', 'sup', 'span', 'font', 'ac:inline-comment-marker',
 ])
 
 /**
@@ -177,12 +197,13 @@ export function normalizeStyle(style: string): string {
     .join(';')
 }
 
-function normalizeAttrs(attrs: Record<string, string>): Record<string, string> {
+function normalizeAttrs(name: string, attrs: Record<string, string>): Record<string, string> {
   const out: Record<string, string> = {}
   for (const [k, raw] of Object.entries(attrs)) {
     if (VOLATILE_ATTRS.has(k) || DERIVED_ATTRS.has(k)) continue
     const v = k === 'style' ? normalizeStyle(raw) : raw.trim()
     if (k === 'style' && !v) continue
+    if (DEFAULT_ATTRS[name]?.[k] === v) continue
     out[k] = v
   }
   return out
@@ -223,9 +244,53 @@ function trimWhitespace(parent: string, nodes: XNode[]): XNode[] {
     .filter((n) => n.type !== 'text' || n.text !== '')
 }
 
-/** `<p>` vide (ou ne contenant que des `<br>`) : espacement visuel sans contenu. */
+/** `<p>` vide (ou ne contenant que des `<br>`), alignement compris : espacement visuel sans contenu. */
 const isEmptyParagraph = (n: XNode): boolean =>
-  isEl(n, 'p') && Object.keys(n.attrs).length === 0 && n.children.every((c) => isEl(c, 'br') || isBlank(c))
+  isEl(n, 'p') && n.children.every((c) => isEl(c, 'br') || isBlank(c))
+
+/** Élément de mise en forme sans texte : rien d'affiché. Ex. `<strong> </strong>` */
+const isEmptyInline = (n: XNode): boolean => isEl(n) && INLINE_FORMATS.has(n.name) && n.children.every(isBlank)
+
+/**
+ * Blancs de bord d'un élément de mise en forme sortis de l'élément (mêmes espaces affichés).
+ * Ex. `<strong>a </strong>b` → `<strong>a</strong> b`
+ */
+function hoistInlineEdgeSpaces(nodes: XNode[]): XNode[] {
+  const out: XNode[] = []
+  for (const n of nodes) {
+    if (!isEl(n) || !INLINE_FORMATS.has(n.name)) {
+      out.push(n)
+      continue
+    }
+    const children = [...n.children]
+    const first = children[0]
+    const last = children[children.length - 1]
+    const lead = first?.type === 'text' && !first.cdata && /^\s/.test(first.text)
+    const trail = last?.type === 'text' && !last.cdata && /\s$/.test(last.text)
+    if (lead) children[0] = {type: 'text', text: (first as XText).text.trimStart()}
+    if (trail) {
+      const i = children.length - 1
+      children[i] = {type: 'text', text: (children[i] as XText).text.trimEnd()}
+    }
+    if (lead) out.push({type: 'text', text: ' '})
+    out.push({...n, children: children.filter((c) => c.type !== 'text' || c.text !== '')})
+    if (trail) out.push({type: 'text', text: ' '})
+  }
+  return mergeTexts(out).map((c) => (c.type === 'text' && !c.cdata ? {type: 'text', text: c.text.replace(/ {2,}/g, ' ')} : c))
+}
+
+/** `<br>` en fin de bloc : ne crée pas de ligne. */
+function dropTrailingBreaks(parent: string, nodes: XNode[]): XNode[] {
+  if (!BLOCKS.has(parent)) return nodes
+  const out = [...nodes]
+  while (out.length && (isEl(out[out.length - 1], 'br') || isBlank(out[out.length - 1]))) out.pop()
+  return out
+}
+
+/** Macro code sans langage ≡ `language=none`. */
+const isDefaultMacroParam = (macro: XElement, p: XElement): boolean =>
+  macro.attrs['ac:name'] === 'code' && p.attrs['ac:name'] === 'language' &&
+  p.children.every((c) => c.type === 'text') && p.children.map((c) => (c as XText).text).join('').trim() === 'none'
 
 /** `<ac:adf-attribute key="local-id">` : identifiant technique d'un nœud ADF, comme l'attribut `local-id`. */
 const isVolatileAdfAttribute = (n: XNode): boolean => isEl(n, 'ac:adf-attribute') && VOLATILE_ATTRS.has(n.attrs.key ?? '')
@@ -266,8 +331,17 @@ function unwrapPlainLayouts(parent: string, children: XNode[]): XNode[] {
 }
 
 function normalizeElement(el: XElement): XElement {
-  let children = mergeTexts(el.children.map(normalizeChild))
+  let children = mergeTexts(
+    el.children.filter((c) => !(isEl(c) && VOLATILE_ELEMENTS.has(c.name))).map(normalizeChild),
+  )
+  // `<span>` sans attribut, ou `<span class="placeholder-inline-tasks">` (écrit par le publish autour du corps d'une tâche) ≡ son contenu.
+  children = children.flatMap((c) =>
+    isEl(c, 'span') && isNeutralSpan(c.attrs) ? c.children : [c],
+  )
+  children = mergeTexts(children)
+  children = hoistInlineEdgeSpaces(children.filter((c) => !isEmptyInline(c)))
   children = trimWhitespace(el.name, children).filter((c) => !isEmptyParagraph(c) && !isVolatileAdfAttribute(c))
+  children = dropTrailingBreaks(el.name, children)
   children = unwrapPlainLayouts(el.name, children)
 
   // Cellule / item avec un seul paragraphe nu (éventuellement suivi de sous-listes) : rendu identique au texte seul.
@@ -282,12 +356,12 @@ function normalizeElement(el: XElement): XElement {
 
   // Paramètres de macro : l'ordre n'a pas de sens → triés par nom, en tête.
   if (el.name === 'ac:structured-macro') {
-    const params = children.filter((c): c is XElement => isEl(c, 'ac:parameter'))
+    const params = children.filter((c): c is XElement => isEl(c, 'ac:parameter') && !isDefaultMacroParam(el, c))
     params.sort((a, b) => (a.attrs['ac:name'] ?? '').localeCompare(b.attrs['ac:name'] ?? ''))
     children = [...params, ...children.filter((c) => !isEl(c, 'ac:parameter'))]
   }
 
-  return {type: 'el', name: el.name, attrs: normalizeAttrs(el.attrs), children}
+  return {type: 'el', name: el.name, attrs: normalizeAttrs(el.name, el.attrs), children}
 }
 
 /** Forme canonique d'une forêt : attributs techniques retirés, blancs non significatifs supprimés, etc. */

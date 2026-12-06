@@ -33,19 +33,5 @@ export function findElementEnd(s: string, start: number, tag: string): number {
 
 /** Position juste après le `</div>` fermant le `<div` ouvert à `start` (gère l'imbrication). */
 export function findDivEnd(s: string, start: number): number {
-  let depth = 0;
-  let i = start;
-  while (i < s.length) {
-    if (s.startsWith("<div", i) && /[\s>]/.test(s[i + 4] ?? "")) {
-      depth++;
-      i += 4;
-    } else if (s.startsWith("</div>", i)) {
-      depth--;
-      if (depth === 0) return i + 6;
-      i += 6;
-    } else {
-      i++;
-    }
-  }
-  return s.length;
+  return findElementEnd(s, start, "div");
 }

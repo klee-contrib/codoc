@@ -45,3 +45,12 @@ export function decodeHtmlEntities(text: string): string {
 export function escapeCdata(text: string): string {
   return text.replace(/]]>/g, "]]]]><![CDATA[>");
 }
+
+/**
+ * Motif (source de RegExp) des zones XML dont le texte n'est jamais du contenu de page : CDATA (code), paramètres
+ * de macro, attributs et repli ADF, plus les balises `extraTags` (ex. `["code"]`). Groupe nommé `opaque`.
+ */
+export function opaqueXmlPattern(extraTags: readonly string[] = []): string {
+  const tags = [...extraTags, "ac:parameter", "ac:adf-attribute", "ac:adf-fallback"].join("|");
+  return String.raw`<!\[CDATA\[[\s\S]*?\]\]>|<(?<opaque>${tags})\b[^>]*>[\s\S]*?<\/\k<opaque>>`;
+}

@@ -3,18 +3,12 @@ import path from 'path'
 
 import {getCodocConfig, resolveDocEnvironment} from '../../config/codoc-config.js'
 import {PROJECT_ROOT} from '../../config/codoc-paths.js'
+import {extractH1} from '../../services/conversion/shared/page-title.js'
 import {findLockedRef, loadPublishState, PublishState} from '../../services/lock/lock-file.js'
 import {log} from '../../services/log/logger.js'
 import {slugify} from '../../services/slugify.js'
 import {collectFiles, fileExists, readFile, toPosixPath} from '../../services/files-service.js'
 import {ConfluenceConfig, DocEntryConfig, MaintainedIn} from '../../types/codoc-types.js'
-
-// Markdown → texte du premier titre H1, s'il existe.
-// Ex. `extractH1("# Titre du doc\n\ntexte")` → `"Titre du doc"`
-export function extractH1(markdown: string): string | undefined {
-  const match = markdown.match(/^#\s+(.+)$/m)
-  return match?.[1]?.trim()
-}
 
 // Nom de fichier → titre de repli avec majuscule initiale.
 // Ex. `capitalizeFirst("glossaire-cu")` → `"Glossaire-cu"`
@@ -61,6 +55,8 @@ export interface DocTarget {
   markdown: string
   id: string
   title: string
+  /** Titre avant ajout du préfixe (titre d'origine, cible des liens `confluence-page:` du .md) ; absent sans préfixe ajouté. */
+  unprefixedTitle?: string
   parentPageId?: string
   imagesDir?: string
   maintainedIn: MaintainedIn
@@ -68,7 +64,6 @@ export interface DocTarget {
   isFolder?: boolean
   parentFolderKey?: string
   keywords?: string[]
-  generateSummary: boolean
 }
 
 // `sourceFile` + `overridePath` → vrai si le fichier est exactement ou sous ce chemin.
@@ -100,14 +95,14 @@ function deriveTarget(
   const conf = doc.confluence
   const sourceFile = toPosixPath(path.relative(PROJECT_ROOT, filePath))
 
-  // Pour `confluence`, le vrai titre vient du lock (dernier pull) - le H1 local peut être absent ou trompeur.
-  // Pour `both`, le H1 local prime (éditable des deux côtés) ; le lock ne sert que de repli.
+  // Le H1 de tête (écrit par le pull) fait le titre ; replis : titre configuré, titre du dernier pull (.md tiré
+  // avant que le pull n'écrive le H1 : évite de renommer la page), puis nom du fichier.
   const lockedTitle = doc.maintainedIn === 'code' ? undefined : findLockedRef(lock, env.key, sourceFile)?.title
-  const h1 = extractH1(markdown)
-  const fromContent = doc.maintainedIn === 'both' ? (h1 ?? lockedTitle) : (lockedTitle ?? h1)
-
-  const baseTitle = (isSingleFile ? conf.title : undefined) ?? fromContent ?? capitalizeFirst(filenameWithoutExt)
-  const title = `${conf.titlePrefix ?? ''}${baseTitle}`
+  const baseTitle =
+    extractH1(markdown) ?? (isSingleFile ? conf.title : undefined) ?? lockedTitle ?? capitalizeFirst(filenameWithoutExt)
+  // Le pull écrit le titre complet : préfixe déjà présent → pas de doublon.
+  const prefix = conf.titlePrefix ?? ''
+  const title = baseTitle.startsWith(prefix) ? baseTitle : `${prefix}${baseTitle}`
 
   const id = slugify(filenameWithoutExt)
 
@@ -117,13 +112,13 @@ function deriveTarget(
     markdown,
     id,
     title,
+    ...(title !== baseTitle ? {unprefixedTitle: baseTitle} : {}),
     // Repli sur le parent par défaut de l'environnement cible.
     parentPageId: conf.parentPageId ?? env.defaultParentPageId,
     imagesDir: doc.imagesDir,
     maintainedIn: doc.maintainedIn,
     env,
     keywords: resolveKeywords(doc, sourceFile),
-    generateSummary: doc.generateSummary,
   }
 }
 
@@ -162,7 +157,8 @@ function buildFolderHierarchy(
     const parentFolderKey = parentRelDir ? relDirToKey.get(parentRelDir) : undefined
 
     const baseFolderTitle = capitalizeFirst(folderName)
-    const folderTitle = `${doc.confluence.titlePrefix ?? ''}${baseFolderTitle}`
+    const folderPrefix = doc.confluence.titlePrefix ?? ''
+    const folderTitle = baseFolderTitle.startsWith(folderPrefix) ? baseFolderTitle : `${folderPrefix}${baseFolderTitle}`
 
     folderTargets.push({
       codocId: doc.codocId,
@@ -177,7 +173,6 @@ function buildFolderHierarchy(
       isFolder: true,
       parentFolderKey,
       keywords: resolveKeywords(doc, dirRelFromProject),
-      generateSummary: doc.generateSummary,
     })
   }
 

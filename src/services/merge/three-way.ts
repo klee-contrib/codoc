@@ -61,7 +61,25 @@ export async function threeWayMerge(local: string, base: string, remote: string)
 }
 
 // Vrai si le texte contient encore des marqueurs de conflit. `=======` seul n'est pas testé (souligné setext markdown).
+// Les marqueurs posés par codoc (`<<<<<<< local` / `>>>>>>> confluence`) comptent partout, même dans un bloc de code
+// (conflit sur du code) ; les autres (git, outil externe) seulement hors bloc de code clôturé : un exemple de conflit
+// documenté dans un bloc ``` ne bloque pas la synchro.
 // Ex. `hasConflictMarkers("<<<<<<< local\na\n=======\nb\n>>>>>>> confluence\n")` → `true`
+//     `hasConflictMarkers("```\n<<<<<<< HEAD\n```\n")` → `false`
 export function hasConflictMarkers(text: string): boolean {
-  return /^(<{7}|>{7})( |$)/m.test(toLf(text))
+  let fence: {char: string; length: number} | undefined
+  for (const line of toLf(text).split('\n')) {
+    if (CODOC_MARKER.test(line)) return true
+    const f = /^ {0,3}(`{3,}|~{3,})/.exec(line)
+    if (f) {
+      const char = f[1][0]
+      if (!fence) fence = {char, length: f[1].length}
+      else if (char === fence.char && f[1].length >= fence.length && line.trim() === f[1]) fence = undefined
+      continue
+    }
+    if (!fence && /^(<{7}|>{7})( |$)/.test(line)) return true
+  }
+  return false
 }
+
+const CODOC_MARKER = new RegExp(`^(<{7} ${MERGE_LABELS.local}|>{7} ${MERGE_LABELS.remote})$`)

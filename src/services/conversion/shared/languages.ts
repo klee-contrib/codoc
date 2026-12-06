@@ -23,15 +23,15 @@ const CONFLUENCE_LANGUAGES = new Set([
   "ruby",
   "scala",
   "sql",
+  "typescript",
   "vbnet",
   "xml",
   "yaml",
 ]);
 
 const LANGUAGE_MAP: Record<string, string> = {
-  ts: "javascript",
-  tsx: "javascript",
-  typescript: "javascript",
+  ts: "typescript",
+  tsx: "typescript",
   jsx: "javascript",
   js: "javascript",
   mjs: "javascript",

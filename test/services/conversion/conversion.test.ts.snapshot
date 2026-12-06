@@ -488,10 +488,16 @@ Date : 📅 2026-06-15
 `;
 
 exports[`conversion golden-master > confluence → markdown > toc-macro 1`] = `
+<!-- toc -->
+<!-- /toc -->
+
 Après TOC.
 `;
 
 exports[`conversion golden-master > confluence → markdown > toc-self-closing 1`] = `
+<!-- toc -->
+<!-- /toc -->
+
 Après TOC.
 `;
 
@@ -679,7 +685,7 @@ exports[`conversion golden-master > markdown → confluence > code-shell (source
 
 exports[`conversion golden-master > markdown → confluence > code-ts (sourceFile) 1`] = `
 <ac:structured-macro ac:name="code">
-  <ac:parameter ac:name="language">javascript</ac:parameter>
+  <ac:parameter ac:name="language">typescript</ac:parameter>
   <ac:parameter ac:name="linenumbers">true</ac:parameter>
   <ac:plain-text-body><![CDATA[const x: number = 1;]]></ac:plain-text-body>
 </ac:structured-macro>
@@ -1366,8 +1372,8 @@ exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > 
 
 exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > task-list-simple 1`] = `
 <div data-ac-task-list="1">
-<div data-ac-task="1" data-status="incomplete">Tache 1</div>
-<div data-ac-task="1" data-status="complete">Tache 2</div>
+<div data-ac-task="1" data-status="incomplete"><span class="placeholder-inline-tasks">Tache 1</span></div>
+<div data-ac-task="1" data-status="complete"><span>Tache 2</span></div>
 </div>
 `;
 
@@ -1391,11 +1397,11 @@ exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > 
 `;
 
 exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > toc-macro 1`] = `
-<p>Après TOC.</p>
+<div data-codoc-toc="&lt;!-- toc --&gt;">toc</div><p>Après TOC.</p>
 `;
 
 exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > toc-self-closing 1`] = `
-
+<div data-codoc-toc="&lt;!-- toc --&gt;">toc</div>
 <p>Après TOC.</p>
 `;
 

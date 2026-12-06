@@ -15,6 +15,8 @@ interface DrawioBlock {
   fileName: string
   /** Position de `full` dans le xml d'origine - pour la substitution en une seule passe. */
   start: number
+  /** Page qui porte la pièce jointe (`pageId` de la macro) : une autre page quand la page a été copiée. */
+  sourcePageId?: string
 }
 
 /** Repère les blocs draw.io (macro classique + extension ADF), avec nom de pièce jointe. */
@@ -24,7 +26,7 @@ function findDrawioBlocks(xml: string): DrawioBlock[] {
   for (const m of xml.matchAll(macroRegex('drawio'))) {
     const block = m[0]
     const name = macroParam(block, 'attachment') ?? macroParam(block, 'diagramName')
-    if (name) out.push({full: block, fileName: name, start: m.index ?? 0})
+    if (name) out.push({full: block, fileName: name, start: m.index ?? 0, sourcePageId: macroParam(block, 'pageId')})
   }
 
   for (const m of xml.matchAll(/<ac:adf-extension>[\s\S]*?<\/ac:adf-extension>/g)) {
@@ -86,8 +88,11 @@ export function simulateDrawioBlocksAsImages(xml: string, imgRelPath: string | u
   return parts.join('')
 }
 
-/** Télécharge le contenu texte d'une pièce jointe .drawio par son nom. */
-export type DrawioAttachmentFetcher = (filename: string) => Promise<string | undefined>
+/**
+ * Télécharge le contenu texte d'une pièce jointe .drawio par son nom : sur la page tirée, sinon sur `sourcePageId`
+ * (page d'origine d'un diagramme copié avec la page, dont la pièce jointe n'a pas suivi).
+ */
+export type DrawioAttachmentFetcher = (filename: string, sourcePageId?: string) => Promise<string | undefined>
 
 /**
  * Blocs draw.io → image PNG rendue par le vrai moteur draw.io (fidèle, icônes/pochoirs inclus),
@@ -113,9 +118,9 @@ export async function convertDrawioBlocksToImages(
 
   const parts: string[] = []
   let last = 0
-  for (const {full, fileName, start} of blocks) {
+  for (const {full, fileName, start, sourcePageId} of blocks) {
     try {
-      const drawioXml = await fetchAttachment(fileName)
+      const drawioXml = await fetchAttachment(fileName, sourcePageId)
       if (!drawioXml) {
         log.warning3(`"${fileName}" : pièce jointe introuvable - bloc draw.io conservé tel quel`)
         continue

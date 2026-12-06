@@ -111,6 +111,17 @@
     ],
     "description": "<ac:layout-section> à 3 cellules - Section à 3 colonnes, au premier niveau du document. Même syntaxe que les colonnes (2)."
   },
+  "Codoc : Sommaire": {
+    "prefix": [
+      "codoc-toc"
+    ],
+    "body": [
+      "<!-- toc maxLevel=${1|3,2,4,5,6|} -->",
+      "",
+      "<!-- /toc -->$0"
+    ],
+    "description": "macro toc - Sommaire des titres de la page. La liste entre les marqueurs est régénérée à l'enregistrement par l'extension et au pull ; le publish l'ignore et pose la macro. Paramètres facultatifs de la macro : maxLevel=3, minLevel=2, style=none, type=flat…"
+  },
   "Codoc : Extrait": {
     "prefix": [
       "codoc-excerpt"
@@ -176,7 +187,7 @@
     "body": [
       "[${1:libellé}](<confluence-page://${2:ESPACE}/${3:Titre de la page}>)"
     ],
-    "description": "<ac:link><ri:page> - Lien vers une page par son titre. Espace facultatif (confluence-page:Titre = même espace), ancre facultative (#Section). Les <…> autorisent espaces et crochets dans le titre. Un lien relatif vers un autre .md publié fonctionne aussi."
+    "description": "<ac:link><ri:page> - Lien vers une page par son titre. Espace facultatif (confluence-page:Titre = même espace), ancre facultative (#Section). Les <…> autorisent espaces et crochets dans le titre. Un lien relatif vers un autre .md publié fonctionne aussi, comme une URL de page du même site (https://…/wiki/spaces/…/pages/…), convertie au publish si la page est accessible."
   },
   "Codoc : Image": {
     "prefix": [
@@ -211,11 +222,11 @@
       "codoc-code"
     ],
     "body": [
-      "```${1|bash,javascript,json,yaml,sql,java,python,xml,powershell,none,actionscript3,csharp,coldfusion,cpp,css,delphi,diff,erlang,groovy,html,javafx,lua,perl,php,ruby,scala,vbnet|}",
+      "```${1|bash,javascript,typescript,json,yaml,sql,java,python,xml,powershell,none,actionscript3,csharp,coldfusion,cpp,css,delphi,diff,erlang,groovy,html,javafx,lua,perl,php,ruby,scala,vbnet|}",
       "${0:code}",
       "```"
     ],
-    "description": "macro code - Macro code avec numéros de ligne. Langages Confluence : actionscript3, bash, csharp, coldfusion, cpp, css, delphi, diff, erlang, groovy, html, java, javafx, javascript, json, lua, none, perl, php, powershell, python, ruby, scala, sql, vbnet, xml, yaml. Alias acceptés (ex. ts → javascript) ; langage inconnu → none."
+    "description": "macro code - Macro code avec numéros de ligne. Langages Confluence : actionscript3, bash, csharp, coldfusion, cpp, css, delphi, diff, erlang, groovy, html, java, javafx, javascript, json, lua, none, perl, php, powershell, python, ruby, scala, sql, typescript, vbnet, xml, yaml. Alias acceptés (ex. ts → typescript) ; langage inconnu → none."
   },
   "Codoc : Diagramme Mermaid": {
     "prefix": [

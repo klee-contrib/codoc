@@ -98,6 +98,21 @@ describe('convertDrawioBlocksToImages', () => {
     assert.strictEqual(fs.readFileSync(path.join(imagesDir, 'Flux.drawio'), 'utf8'), '<mxfile>flux</mxfile>')
     fs.rmSync(imagesDir, {recursive: true, force: true})
   })
+
+  it('transmet le pageId de la macro (page copiée : pièce jointe restée sur la page d’origine)', async () => {
+    const imagesDir = tmpImagesDir()
+    const xml =
+      '<ac:structured-macro ac:name="drawio"><ac:parameter ac:name="diagramName">D.drawio</ac:parameter><ac:parameter ac:name="pageId">123</ac:parameter></ac:structured-macro>'
+    const calls: Array<[string, string | undefined]> = []
+
+    await convertDrawioBlocksToImages(xml, async (name, pageId) => {
+      calls.push([name, pageId])
+      return undefined
+    }, imagesDir, undefined)
+
+    assert.deepEqual(calls, [['D.drawio', '123']])
+    fs.rmSync(imagesDir, {recursive: true, force: true})
+  })
 })
 
 describe('drawioPngFilenames', () => {

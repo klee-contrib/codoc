@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {describe, it} from 'node:test'
 
 import {renderConfluencePage} from '../../../../../src/services/conversion/markdownToConfluence/index.js'
+import {buildDrawioMacro, linkDrawioMacros} from '../../../../../src/services/conversion/markdownToConfluence/diagrams/mermaid-diagrams.js'
 import {DrawioConfig} from '../../../../../src/types/codoc-types.js'
 
 const drawio: DrawioConfig = {macroName: 'drawio'}
@@ -12,8 +13,6 @@ function publish(markdown: string) {
     diagramBaseName: 'p',
     drawio,
     sourceFile: 'doc/p.md',
-    generatedAt: 'test',
-    generateSummary: false,
     imgRelPath: 'img',
     readLocalDrawio: (png) => LOCAL[png],
   })
@@ -41,5 +40,23 @@ describe('restoreLocalDrawioDiagrams (via renderConfluencePage)', () => {
     assert.match(xml, /<td><ac:structured-macro ac:name="drawio"/)
     assert.match(xml, /<p>Voir <ac:structured-macro ac:name="drawio"[\s\S]*?<\/ac:structured-macro> ici<\/p>/)
     assert.equal(attachments.length, 1)
+  })
+})
+
+describe('linkDrawioMacros', () => {
+  const ref = {pageId: '42', baseUrl: 'https://x.net/wiki', revisions: new Map([['A & B.drawio', 3]])}
+
+  it('ajoute pageId, baseUrl et revision aux macros dont la pièce jointe a été téléversée', () => {
+    const xml = buildDrawioMacro('A & B.drawio', drawio) + buildDrawioMacro('Autre.drawio', drawio)
+    const out = linkDrawioMacros(xml, 'drawio', ref)
+    assert.equal(out.match(/ac:name="pageId">42</g)?.length, 1)
+    assert.ok(out.includes('<ac:parameter ac:name="baseUrl">https://x.net/wiki</ac:parameter>'))
+    assert.ok(out.includes('<ac:parameter ac:name="revision">3</ac:parameter>'))
+    assert.ok(out.endsWith(buildDrawioMacro('Autre.drawio', drawio)))
+  })
+
+  it('laisse intacte une macro déjà rattachée', () => {
+    const xml = linkDrawioMacros(buildDrawioMacro('A & B.drawio', drawio), 'drawio', ref)
+    assert.equal(linkDrawioMacros(xml, 'drawio', ref), xml)
   })
 })

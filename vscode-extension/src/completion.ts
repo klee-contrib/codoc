@@ -6,9 +6,9 @@ import {
   PANEL_INFO,
   SPECIAL_CODE_BLOCKS,
   STATUS_COLOURS,
-} from "../../src/services/conversion/shared/component-catalog.js";
+} from "../../src/editor-support/component-catalog.js";
 import { ATLASSIAN_EMOJI_NAMES } from "../../src/services/conversion/shared/emoticons.js";
-import { CODE_LANGUAGE_ALIASES, CONFLUENCE_CODE_LANGUAGES } from "../../src/services/conversion/markdownToConfluence/languages.js";
+import { CODE_LANGUAGE_ALIASES, CONFLUENCE_CODE_LANGUAGES } from "../../src/services/conversion/shared/languages.js";
 import { LAYOUT_CELL_COUNTS, LAYOUT_MODES } from "../../src/services/conversion/shared/layouts.js";
 import { componentDoc } from "./docs.js";
 import { isInsideCodeBlock } from "./markdown-lines.js";

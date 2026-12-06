@@ -3,11 +3,12 @@ import { findDivEnd } from "../../shared/read-storage-format.js";
 
 // id séquentiel (pas d'UUID, le publish régénère). Partagé par renderList et taskDivToXml.
 export function emitTask(id: number, status: string, body: string): string {
+  // Tâche vide : Confluence n'émet pas de <ac:task-body>.
   return [
     `<ac:task>`,
     `  <ac:task-id>${id}</ac:task-id>`,
     `  <ac:task-status>${status}</ac:task-status>`,
-    `  <ac:task-body><span class="placeholder-inline-tasks">${body}</span></ac:task-body>`,
+    ...(body ? [`  <ac:task-body><span class="placeholder-inline-tasks">${body}</span></ac:task-body>`] : []),
     `</ac:task>`,
   ].join("\n");
 }

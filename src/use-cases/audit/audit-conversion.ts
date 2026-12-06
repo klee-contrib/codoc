@@ -61,7 +61,6 @@ interface AuditTarget {
   title?: string
   sourceFile: string
   imagesDir?: string
-  generateSummary: boolean
   maintainedIn?: MaintainedIn
   /** Page déjà récupérée (racine d'une URL). */
   page?: ConfluencePage
@@ -76,7 +75,7 @@ function lockTargets(config: AppConfig, lock: PublishState, envs: ConfluenceConf
     const env = envs.find((e) => e.key === p.environment)
     if (!env) continue
     const doc = config.docs.find((d) => d.codocId === codocId)
-    const base = {env, maintainedIn: doc?.maintainedIn ?? p.maintainedIn, generateSummary: doc?.generateSummary ?? true}
+    const base = {env, maintainedIn: doc?.maintainedIn ?? p.maintainedIn}
     // Sans id (doc jamais publiée) : rien à auditer.
     if (!p.isFolder && p.confluencePageId) {
       out.push({...base, pageId: p.confluencePageId, title: p.title, sourceFile: p.sourceFile, imagesDir: doc?.imagesDir})
@@ -118,7 +117,6 @@ async function urlTargets(
       title,
       sourceFile,
       imagesDir: imagesDir ? imagesDirForPage(imagesDir, 'doc', sourceFile) : undefined,
-      generateSummary: true,
       page,
     }
 
@@ -181,7 +179,6 @@ export async function auditConversion(opts: AuditConversionOptions): Promise<Aud
         drawio: t.env.drawio,
         jira: t.env.jira.serverId || t.env.jira.server ? t.env.jira : undefined,
         gitlab: {baseUrl: config.gitlab.baseUrl, branch},
-        generateSummary: t.generateSummary,
         resolveMdLink: (sourceFile) => findLockedRef(lock, t.env.key, sourceFile)?.confluenceUrl,
       })
       result = {

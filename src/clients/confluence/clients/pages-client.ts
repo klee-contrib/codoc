@@ -10,7 +10,16 @@ export interface ConfluencePage {
   hasImages: boolean
   /** Numéro de version Confluence de la page récupérée. */
   version?: number
+  /** Largeur de la page (`full-width`, `fixed-width`…), absente si jamais définie. */
+  appearance?: string
+  /** Clé de l'espace de la page (espace implicite de ses liens `<ri:page>` sans `ri:space-key`). */
+  spaceKey?: string
 }
+
+/** Propriétés de contenu qui portent la largeur de la page (publiée et brouillon de l'éditeur). */
+const APPEARANCE_KEYS = ['content-appearance-published', 'content-appearance-draft'] as const
+
+const PAGE_EXPAND = `body.storage,ancestors,version,space,metadata.properties.${APPEARANCE_KEYS[0]}`
 
 interface ConfluenceVersionResponse {
   id: string
@@ -53,7 +62,7 @@ export class ConfluencePagesClient {
     const data = await this.http.v1
       .get(`content/${pageId}`, {
         searchParams: {
-          expand: 'body.storage,ancestors,version',
+          expand: PAGE_EXPAND,
         },
       })
       .json<any>()
@@ -142,6 +151,16 @@ export class ConfluencePagesClient {
     return results
   }
 
+  /** Titre et espace de la page `pageId`, ou undefined si elle est introuvable ou inaccessible. */
+  async fetchPageRef(pageId: string): Promise<{title: string; spaceKey: string} | undefined> {
+    try {
+      const data = await this.http.v1.get(`content/${pageId}`, {searchParams: {expand: 'space'}}).json<any>()
+      return data?.title && data.space?.key ? {title: data.title, spaceKey: data.space.key} : undefined
+    } catch {
+      return undefined
+    }
+  }
+
   /** Page de titre `title` dans l'espace `spaceKey` (par défaut celui de la configuration). */
   async findByTitle(title: string, spaceKey: string = this.configuration.spaceKey) {
     for (const variant of titleVariants(title)) {
@@ -171,6 +190,25 @@ export class ConfluencePagesClient {
         },
       })
       .json<ConfluenceVersionResponse>()
+  }
+
+  /** Fixe la largeur de la page (propriétés publiée et brouillon), sans réécrire celles déjà à jour. */
+  async setAppearance(pageId: string, appearance: string): Promise<void> {
+    for (const key of APPEARANCE_KEYS) {
+      const current = await this.http.v1
+        .get(`content/${pageId}/property/${key}`)
+        .json<{value: unknown; version: {number: number}}>()
+        .catch((error: any) => {
+          if (error.response?.status === 404) return undefined
+          throw error
+        })
+      if (current?.value === appearance) continue
+      await (current
+        ? this.http.v1.put(`content/${pageId}/property/${key}`, {
+            json: {key, value: appearance, version: {number: current.version.number + 1, minorEdit: true}},
+          })
+        : this.http.v1.post(`content/${pageId}/property`, {json: {key, value: appearance}}))
+    }
   }
 
   async delete(pageId: string): Promise<void> {
@@ -262,6 +300,7 @@ export class ConfluencePagesClient {
 function toConfluencePage(data: any): ConfluencePage {
   const storageXml = data.body?.storage?.value ?? ''
   const parent = data.ancestors?.[data.ancestors.length - 1]
+  const appearance = data.metadata?.properties?.[APPEARANCE_KEYS[0]]?.value
 
   return {
     id: String(data.id),
@@ -270,5 +309,7 @@ function toConfluencePage(data: any): ConfluencePage {
     parentId: parent?.id ? parent.id : undefined,
     hasImages: /ri:attachment/i.test(storageXml) || /ri:url/i.test(storageXml),
     version: typeof data.version?.number === 'number' ? data.version.number : undefined,
+    appearance: typeof appearance === 'string' ? appearance : undefined,
+    ...(data.space?.key ? {spaceKey: String(data.space.key)} : {}),
   }
 }

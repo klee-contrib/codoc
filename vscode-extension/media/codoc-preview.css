@@ -1,0 +1,154 @@
+/* Aperçu Markdown : composants codoc rendus comme dans Confluence (cf. src/preview/codoc-markdown-it.ts). */
+:root {
+  --codoc-info: #0c66e4;
+  --codoc-info-bg: rgba(12, 102, 228, 0.1);
+  --codoc-success: #1f845a;
+  --codoc-success-bg: rgba(31, 132, 90, 0.12);
+  --codoc-warning: #b38600;
+  --codoc-warning-bg: rgba(226, 178, 3, 0.16);
+  --codoc-error: #c9372c;
+  --codoc-error-bg: rgba(201, 55, 44, 0.1);
+  --codoc-note: #6e5dc6;
+  --codoc-note-bg: rgba(110, 93, 198, 0.12);
+  --codoc-border: rgba(128, 128, 128, 0.35);
+  --codoc-muted: rgba(128, 128, 128, 0.9);
+}
+
+/* Panneaux */
+.codoc-panel {
+  --c: var(--codoc-info);
+  --bg: var(--codoc-info-bg);
+  display: flex;
+  gap: 10px;
+  margin: 12px 0;
+  padding: 10px 14px;
+  border-radius: 4px;
+  background: var(--bg);
+  border: none;
+}
+.codoc-panel::before {
+  content: "i";
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  border-radius: 50%;
+  background: var(--c);
+  color: #fff;
+  font: bold 12px/18px sans-serif;
+  text-align: center;
+}
+.codoc-panel-success { --c: var(--codoc-success); --bg: var(--codoc-success-bg); }
+.codoc-panel-success::before { content: "✓"; }
+.codoc-panel-warning { --c: var(--codoc-warning); --bg: var(--codoc-warning-bg); }
+.codoc-panel-warning::before { content: "!"; border-radius: 3px; }
+.codoc-panel-error { --c: var(--codoc-error); --bg: var(--codoc-error-bg); }
+.codoc-panel-error::before { content: "✕"; }
+.codoc-panel-note { --c: var(--codoc-note); --bg: var(--codoc-note-bg); }
+.codoc-panel-note::before { content: "✎"; border-radius: 3px; }
+.codoc-panel.codoc-implicit { outline: 1px dashed var(--c); outline-offset: -1px; }
+.codoc-panel-body { flex: 1; min-width: 0; }
+.codoc-panel-body > :first-child { margin-top: 0; }
+.codoc-panel-body > :last-child { margin-bottom: 0; }
+.codoc-panel-title { font-weight: 600; }
+
+/* Bloc dépliable */
+.codoc-expand { margin: 12px 0; }
+.codoc-expand > summary { cursor: pointer; color: var(--codoc-info); }
+.codoc-expand-body { padding: 4px 0 0 18px; }
+
+/* Colonnes */
+.codoc-layout {
+  --n: 2;
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  gap: 16px;
+  margin: 12px 0;
+}
+.codoc-layout[data-codoc-columns="1"] { --n: 1; }
+.codoc-layout[data-codoc-columns="3"] { --n: 3; }
+.codoc-layout[data-codoc-columns="4"] { --n: 4; }
+.codoc-layout[data-codoc-columns="5"] { --n: 5; }
+.codoc-layout-two_left_sidebar { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+.codoc-layout-two_right_sidebar { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+.codoc-layout-three_with_sidebars { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr); }
+.codoc-column { padding: 4px 10px; border: 1px dashed var(--codoc-border); border-radius: 4px; }
+.codoc-column > :first-child { margin-top: 0; }
+.codoc-column > :last-child { margin-bottom: 0; }
+.codoc-layout.codoc-unknown { outline: 2px solid var(--codoc-error); }
+
+/* Sommaire, extrait, graphiques */
+.codoc-label {
+  font-size: 0.75em;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--codoc-muted);
+  margin-bottom: 4px;
+}
+.codoc-toc, .codoc-excerpt, .codoc-card {
+  margin: 12px 0;
+  padding: 8px 12px;
+  border: 1px solid var(--codoc-border);
+  border-radius: 4px;
+}
+.codoc-excerpt { border-left: 3px solid var(--codoc-note); }
+.codoc-toc ul, .codoc-toc ol { margin: 0; }
+.codoc-card dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 0; }
+.codoc-card dt { font-family: var(--vscode-editor-font-family, monospace); color: var(--codoc-muted); }
+.codoc-card dd { margin: 0; overflow-wrap: anywhere; }
+.codoc-error { color: var(--codoc-error); }
+
+/* Macro non gérée */
+.codoc-unhandled {
+  margin: 12px 0;
+  padding: 8px 12px;
+  border: 1px dashed var(--codoc-border);
+  border-radius: 4px;
+  color: var(--codoc-muted);
+}
+.codoc-unhandled::before { content: "Macro Confluence « " attr(data-codoc-macro) " » (conservée telle quelle)"; }
+
+/* Statut */
+span[data-confluence-status] {
+  display: inline-block;
+  padding: 0 4px;
+  border-radius: 3px;
+  font-size: 0.8em;
+  font-weight: 700;
+  line-height: 1.6;
+  text-transform: uppercase;
+  background: rgba(128, 128, 128, 0.2);
+}
+span[data-confluence-status="Green"] { background: #dcfff1; color: #216e4e; }
+span[data-confluence-status="Yellow"] { background: #fff7d6; color: #7f5f01; }
+span[data-confluence-status="Red"] { background: #ffeceb; color: #ae2e24; }
+span[data-confluence-status="Blue"] { background: #e9f2ff; color: #0055cc; }
+span[data-confluence-status="Purple"] { background: #f3f0ff; color: #5e4db2; }
+
+/* Éléments en ligne */
+.codoc-date {
+  padding: 0 4px;
+  border-radius: 3px;
+  background: rgba(128, 128, 128, 0.2);
+  white-space: nowrap;
+}
+.codoc-mention {
+  padding: 0 4px;
+  border-radius: 10px;
+  background: rgba(128, 128, 128, 0.2);
+}
+.codoc-page-link { color: var(--vscode-textLink-foreground, var(--codoc-info)); border-bottom: 1px dotted currentColor; cursor: help; }
+.codoc-page-link::before { content: "📄 "; }
+.codoc-jira-issue::before { content: "🎫 "; }
+.codoc-smart-link::before { content: "🔗 "; }
+.codoc-attachment::before { content: "📎 "; }
+.codoc-emoji-red_star { color: #e2483d; }
+.codoc-emoji-green_star { color: #22a06b; }
+.codoc-emoji-blue_star { color: #1d7afc; }
+.codoc-emoji-yellow_star { color: #e2b203; }
+.codoc-emoji-light_bulb_off { filter: grayscale(1); }
+
+/* Listes de tâches */
+.codoc-task-item { list-style: none; }
+.codoc-task { margin: 0 0.4em 0 -1.4em; vertical-align: middle; }

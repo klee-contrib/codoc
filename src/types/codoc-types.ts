@@ -1,6 +1,7 @@
 /** Source de vérité d'une doc pour `sync` : `code` (le .md écrase Confluence), `confluence` (la page
  * écrase le .md) ou `both` (défaut, `maintainedIn` absent du yaml) : merge 3-way des deux côtés. */
-export type MaintainedIn = 'code' | 'confluence' | 'both'
+export const MAINTAINED_IN = ['both', 'code', 'confluence'] as const
+export type MaintainedIn = (typeof MAINTAINED_IN)[number]
 
 export interface KeywordOverride {
   path: string
@@ -15,7 +16,6 @@ export interface DocEntryConfig {
   imagesDir?: string
   keywords?: string[]
   keywordOverrides?: KeywordOverride[]
-  generateSummary: boolean
   confluence: {
     title?: string
     parentPageId?: string

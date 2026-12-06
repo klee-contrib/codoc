@@ -1,13 +1,15 @@
 import { decodeHtmlEntities, escapeAttr, escapeXml } from "../../shared/xml-escaping.js";
-import { formatPageHref } from "../../shared/page-link-ref.js";
+import { formatPageHref, PAGE_LINK_RE, xmlAttr } from "../../shared/page-link-ref.js";
 import { RICH_BODY_MACRO_TYPES_PATTERN } from "../../shared/macro-types.js";
 import { macroParam } from "../../shared/read-storage-format.js";
+import { blockWidthAttr, macroBlockWidth } from "../../shared/block-width.js";
 import { preserveAsSentinel } from "../../shared/preserved-macros.js";
 import {
   ATTACHMENT_LINK_PATTERN,
   CROSS_PAGE_IMAGE_PATTERN,
   EMBEDDED_ATTACHMENT_PATTERNS,
   htmlImageAttrs,
+  captionFromImage,
   imageDisplayFromTag,
   pageRefFromAttrs,
   renderAttachmentLink,
@@ -22,9 +24,10 @@ import {
   convertStatusMacros,
 } from "./macro-converters.js";
 import { findDivEnd, findElementEnd } from "../../shared/read-storage-format.js";
-import { confluenceLanguage } from "../../markdownToConfluence/languages.js";
+import { confluenceLanguage } from "../../shared/languages.js";
 import { emoticonText } from "../../shared/emoticons.js";
 import { formatLayoutSpec, isPlainSection } from "../../shared/layouts.js";
+import { tocMarker } from "../../shared/toc.js";
 
 // Cases à cocher → <div> porteurs.
 // Ex. `<ac:task-list><ac:task>...</ac:task></ac:task-list>` → `<div data-ac-task-list="1">...</div>`
@@ -44,8 +47,11 @@ export function convertTaskLists(html: string): string {
           const inner = m[1];
           const status = inner.match(/<ac:task-status>(\w+)<\/ac:task-status>/)?.[1] ?? "incomplete";
           const rawBody = inner.match(/<ac:task-body>([\s\S]*?)<\/ac:task-body>/)?.[1] ?? "";
-          // Garder les <div> (sous-listes déjà converties), retirer le reste.
-          const body = rawBody.replace(/<(?!\/?div\b)[^>]+>/g, "").trim();
+          // Retirer seulement les paragraphes : liens et mise en forme passent à turndown.
+          const body = rawBody
+            .replace(/<\/p>\s*<p\b[^>]*>/g, "<br/>")
+            .replace(/<\/?p\b[^>]*>/g, "")
+            .trim();
           entries.push({ pos: m.index, kind: "task", status, body });
         }
 
@@ -95,14 +101,27 @@ const GENERATED_BANNER = new RegExp(
   "gi",
 );
 
-// Bannière "Généré le…" et toc → supprimées.
+// Bannière "Généré le…" des anciennes versions de codoc → supprimée.
 // Ex. `<ac:structured-macro ac:name="info">…G&eacute;n&eacute;r&eacute; le…</ac:structured-macro>` → ``
 function stripGeneratedBanner(html: string): string {
-  html = html.replace(GENERATED_BANNER, "");
-  return html.replace(
-    /<ac:structured-macro[^>]*ac:name="toc"[^>]*\/>|<ac:structured-macro[^>]*ac:name="toc"[^>]*>[\s\S]*?<\/ac:structured-macro>/g,
-    "",
-  );
+  return html.replace(GENERATED_BANNER, "");
+}
+
+// Paramètres valant la valeur par défaut de la macro : omis du marqueur Markdown.
+const TOC_DEFAULTS: Record<string, string> = { printable: "true", minLevel: "1", type: "list", outline: "false", style: "disc", maxLevel: "7" };
+const TOC_MACRO_RE =
+  /<ac:structured-macro\b[^>]*ac:name="toc"[^>]*\/>|<ac:structured-macro\b[^>]*ac:name="toc"[^>]*>(?:(?!<\/ac:structured-macro>)[\s\S])*<\/ac:structured-macro>/g;
+
+// Sommaire → div porteur des paramètres utiles (marqueur `<!-- toc … -->` au turndown).
+// Ex. `<ac:structured-macro ac:name="toc"><ac:parameter ac:name="maxLevel">3</ac:parameter></ac:structured-macro>`
+// → `<div data-codoc-toc="maxLevel=3">toc</div>`
+function convertTocMacros(html: string): string {
+  return html.replace(TOC_MACRO_RE, (macro) => {
+    const params = [...macro.matchAll(/<ac:parameter\b[^>]*ac:name="([^"]+)"[^>]*>([\s\S]*?)<\/ac:parameter>/g)]
+      .map(([, k, v]) => [k, decodeHtmlEntities(v).trim()] as [string, string])
+      .filter(([k, v]) => v !== "" && TOC_DEFAULTS[k] !== v);
+    return `<div data-codoc-toc="${escapeAttr(tocMarker(params))}">toc</div>`;
+  });
 }
 
 // Dates → 📅 YYYY-MM-DD.
@@ -118,13 +137,13 @@ function convertTimeElements(html: string): string {
 // Ex. `<ac:structured-macro ac:name="info">...</ac:structured-macro>` → `<blockquote data-macro-type="info">...</blockquote>`
 const RICH_BODY_MACRO_START_RE = new RegExp(`<ac:structured-macro[^>]*ac:name="(?:${RICH_BODY_MACRO_TYPES_PATTERN})"[^>]*>`, "g");
 const RICH_BODY_MACRO_RE = new RegExp(
-  `^<ac:structured-macro[^>]*ac:name="(${RICH_BODY_MACRO_TYPES_PATTERN})"[^>]*>([\\s\\S]*)<\\/ac:structured-macro>$`,
+  `^(<ac:structured-macro[^>]*ac:name="(${RICH_BODY_MACRO_TYPES_PATTERN})"[^>]*>)([\\s\\S]*)<\\/ac:structured-macro>$`,
 );
 function convertRichBodyMacros(html: string): string {
   const starts = [...html.matchAll(RICH_BODY_MACRO_START_RE)].map((m) => m.index);
   for (const start of starts.reverse()) {
     const end = findElementEnd(html, start, "ac:structured-macro");
-    const macro = html.slice(start, end).replace(RICH_BODY_MACRO_RE, (_, type: string, inner: string) => richMacroToBlockquote(type, inner));
+    const macro = html.slice(start, end).replace(RICH_BODY_MACRO_RE, (_, open: string, type: string, inner: string) => richMacroToBlockquote(type, inner, open));
     html = html.slice(0, start) + macro + html.slice(end);
   }
   return html;
@@ -142,7 +161,9 @@ function convertCodeMacros(html: string): string {
       const code = inner.match(/<!\[CDATA\[([\s\S]*?)\]\]>/)?.[1] ?? "";
       // Recolle un CDATA scindé par escapeCdata côté publish (`]]><![CDATA[>` → `]]>`).
       const unescaped = code.replace(/\]\]>\s*<!\[CDATA\[>/g, "]]>");
-      return `<pre><code${lang ? ` class="language-${lang}"` : ""}>${escapeXml(unescaped)}</code></pre>`;
+      const width = blockWidthAttr(macroBlockWidth(macroParam(inner, "breakoutMode"), macroParam(inner, "breakoutWidth")));
+      const widthAttr = width ? ` data-block-width="${width}"` : "";
+      return `<pre${widthAttr}><code${lang ? ` class="language-${lang}"` : ""}>${escapeXml(unescaped)}</code></pre>`;
     },
   );
 }
@@ -151,7 +172,10 @@ function convertCodeMacros(html: string): string {
 // Ex. `<ac:image><ri:attachment ri:filename="photo.png"/></ac:image>` → `<img src="img/photo.png" alt="photo.png">`
 // Image d'une autre page traitée en premier (sinon le motif d'image locale l'englobe jusqu'à l'image suivante).
 // Taille, mise en page et texte alternatif de l'image, tirés de sa balise `<ac:image …>` (vide pour la macro view-file).
-const displayOf = (full: string) => imageDisplayFromTag(full.match(/^<ac:image\b[^>]*>/)?.[0] ?? "");
+const displayOf = (full: string) => ({
+  ...imageDisplayFromTag(full.match(/^<ac:image\b[^>]*>/)?.[0] ?? ""),
+  caption: captionFromImage(full),
+});
 
 function convertImages(html: string, imgRelPath?: string): string {
   html = html.replace(CROSS_PAGE_IMAGE_PATTERN, (full, rawFilename: string, pageAttrs: string) => {
@@ -162,23 +186,17 @@ function convertImages(html: string, imgRelPath?: string): string {
     renderAttachmentLink(rawFilename, plainText !== undefined ? escapeXml(plainText) : richHtml, imgRelPath));
   for (const pattern of EMBEDDED_ATTACHMENT_PATTERNS) {
     html = html.replace(pattern, (full: string, rawFilename: string) =>
-      renderAttachmentTag(rawFilename, imgRelPath, displayOf(full)));
+      renderAttachmentTag(rawFilename, imgRelPath, displayOf(full), full.startsWith("<ac:image")));
   }
   return html.replace(
     /<ac:image[^>]*>(?:(?!<\/ac:image>)[\s\S])*?<ri:url[^>]*ri:value="([^"]+)"[^>]*\/>[\s\S]*?<\/ac:image>/g,
     (full: string, url: string) => {
-      const {alt, ...display} = displayOf(full);
-      return `<img src="${url}" alt="${escapeAttr(alt ?? "")}"${htmlImageAttrs(display)}>`;
+      const {alt, caption, ...display} = displayOf(full);
+      const title = caption ? ` title="${escapeAttr(caption)}"` : "";
+      return `<img src="${url}" alt="${escapeAttr(alt ?? "")}"${title}${htmlImageAttrs(display)}>`;
     },
   );
 }
-
-const PAGE_LINK_RE =
-  /<ac:link\b([^>]*)>\s*<ri:page\b([^>]*?)\/?>(?:\s*<\/ri:page>)?\s*(?:<ac:link-body>([\s\S]*?)<\/ac:link-body>|<ac:plain-text-link-body><!\[CDATA\[([\s\S]*?)\]\]><\/ac:plain-text-link-body>)?\s*<\/ac:link>/g;
-const xmlAttr = (attrs: string, name: string): string | undefined => {
-  const v = attrs.match(new RegExp(`\\s${name}="([^"]*)"`))?.[1];
-  return v === undefined ? undefined : decodeHtmlEntities(v);
-};
 
 // Lien vers une page Confluence → `<a href="confluence-page:…">` (titre, espace, ancre, apparence), libellé conservé.
 // Ex. `<ac:link ac:anchor="x"><ri:page ri:space-key="EP" ri:content-title="T" /><ac:link-body>T</ac:link-body></ac:link>`
@@ -214,9 +232,10 @@ function trimBlockEdges(html: string): string {
 // Ex. `<td><p>1</p><p></p></td>` → `<td><p>1</p></td>`
 const stripEmptyParagraphs = (html: string): string => html.replace(/<p(?:\s[^>]*)?(?:\/>|>\s*<\/p>)/gi, "");
 
-// Listes de même type côte à côte → une seule : en markdown, elles fusionnent au publish.
-// Ex. `<ul><li>a</li></ul><ul><li>b</li></ul>` → `<ul><li>a</li><li>b</li></ul>`
-const mergeAdjacentLists = (html: string): string => html.replace(/<\/(ul|ol)>\s*<\1(?:\s[^>]*)?>/gi, "");
+// Listes de même type côte à côte : la seconde est marquée pour recevoir l'autre puce markdown (`*` / `1)`),
+// sinon elles fusionneraient au publish.
+// Ex. `<ul><li>a</li></ul><ul><li>b</li></ul>` → `<ul><li>a</li></ul><ul data-list-break><li>b</li></ul>`
+const markAdjacentLists = (html: string): string => html.replace(/(<\/(ul|ol)>\s*)<\2(?=[\s>])/gi, "$1<$2 data-list-break");
 
 const LIST_BLOCK = /<\/?(?:p|ul|ol|li|table|tr|td|th|div|blockquote|pre|h[1-6])\b/.source;
 
@@ -270,6 +289,37 @@ function normalizeTables(html: string): string {
 // Macros que le pull convertit (les autres sont préservées).
 const KNOWN_MACRO_RE = new RegExp(`^<ac:structured-macro[^>]*ac:name="(?:status|jira|code|view-file|drawio|toc|${RICH_BODY_MACRO_TYPES_PATTERN})"`);
 
+const EXCERPT_OPEN_RE = /^<ac:structured-macro[^>]*ac:name="excerpt"[^>]*>/;
+
+// Extrait convertible en marqueurs `<!-- excerpt:nom -->` : seul paramètre `name` (republié tel quel), nom tenant
+// dans un commentaire, hors tableau (gardé en HTML). Sinon (hidden…) l'extrait reste préservé tel quel.
+// Ex. `<ac:structured-macro ac:name="excerpt"><ac:parameter ac:name="name">Diagramme</ac:parameter><ac:rich-text-body>…` → true
+function isConvertibleExcerpt(html: string, start: number, tagEnd: number): boolean {
+  const before = html.slice(0, start);
+  if ((before.match(/<table\b/g)?.length ?? 0) > (before.match(/<\/table>/g)?.length ?? 0)) return false;
+  const params = html.slice(tagEnd).match(/^((?:\s*<ac:parameter\b[^>]*>[^<]*<\/ac:parameter>)*)\s*<ac:rich-text-body>/)?.[1];
+  if (params === undefined) return false;
+  if ([...params.matchAll(/ac:name="([^"]*)"/g)].some((m) => m[1] !== "name")) return false;
+  return !/-->|[\r\n]/.test(decodeHtmlEntities(macroParam(params, "name") ?? ""));
+}
+
+// Extrait (convertible, les autres sont déjà préservés) → div porteur du nom (marqueurs `<!-- excerpt -->` au turndown),
+// contenu converti normalement (draw.io, images… compris).
+// Ex. `<ac:structured-macro ac:name="excerpt"><ac:parameter ac:name="name">Sch&eacute;mas</ac:parameter><ac:rich-text-body><p>a</p></ac:rich-text-body></ac:structured-macro>`
+// → `<div data-codoc-excerpt="Schémas"><p>a</p></div>`
+function convertExcerptMacros(html: string): string {
+  const starts = [...html.matchAll(/<ac:structured-macro[^>]*ac:name="excerpt"[^>]*>/g)].map((m) => m.index);
+  for (const start of starts.reverse()) {
+    const end = findElementEnd(html, start, "ac:structured-macro");
+    const macro = html.slice(start, end);
+    const bodyStart = macro.indexOf("<ac:rich-text-body>");
+    const name = decodeHtmlEntities(macroParam(macro.slice(0, bodyStart), "name") ?? "");
+    const body = macro.slice(bodyStart + "<ac:rich-text-body>".length).replace(/<\/ac:rich-text-body>\s*<\/ac:structured-macro>$/, "");
+    html = `${html.slice(0, start)}<div data-codoc-excerpt="${escapeAttr(name)}">${body}</div>${html.slice(end)}`;
+  }
+  return html;
+}
+
 /** Plages [début, fin[ des macros inconnues les plus externes. Le contenu des macros connues est parcouru.
  *  Ex. `unknownMacroSpans('<ac:structured-macro ac:name="x"></ac:structured-macro>')` → `[[0, 54]]` */
 export function unknownMacroSpans(html: string): Array<[number, number]> {
@@ -277,7 +327,8 @@ export function unknownMacroSpans(html: string): Array<[number, number]> {
   let pos = 0;
   for (let start = html.indexOf("<ac:structured-macro", pos); start !== -1; start = html.indexOf("<ac:structured-macro", pos)) {
     const tagEnd = html.indexOf(">", start) + 1 || html.length;
-    if (KNOWN_MACRO_RE.test(html.slice(start, tagEnd))) {
+    const open = html.slice(start, tagEnd);
+    if (KNOWN_MACRO_RE.test(open) || (EXCERPT_OPEN_RE.test(open) && isConvertibleExcerpt(html, start, tagEnd))) {
       pos = tagEnd; // macro connue : on descend dans son contenu
       continue;
     }
@@ -361,8 +412,12 @@ function stripFinalArtifacts(html: string): string {
   // Carte de lien dans le texte gardée (republiée en carte) ; les autres apparences retirées.
   html = html.replace(/\s+data-card-appearance="(?!inline")[^"]*"/g, "");
   // Largeur et alignement gardés sur les tableaux, mise en page sur les images (cf. convertImages).
-  html = html.replace(/<(?!table\b|img\b|video\b)[a-z][^>]*>/gi, (tag) => tag.replace(/\s+(?:data-table-width|data-layout)="[^"]*"/g, ""));
-  html = html.replace(/<hr[^>]+>/g, "<hr/>");
+  // Séparateur : largeur gardée (`<hr data-layout="wide" data-width="760">` → `<hr data-block-width="wide 760"/>`).
+  html = html.replace(/<hr\b[^>]*>/g, (tag) => {
+    const width = blockWidthAttr(macroBlockWidth(tag.match(/\sdata-layout="([a-z-]+)"/)?.[1], tag.match(/\sdata-width="(\d+)"/)?.[1]));
+    return width ? `<hr data-block-width="${width}"/>` : "<hr/>";
+  });
+  html = html.replace(/<(?!table\b|img\b|video\b|hr\b)[a-z][^>]*>/gi, (tag) => tag.replace(/\s+(?:data-table-width|data-layout)="[^"]*"/g, ""));
   // Blanc entre deux images / vidéos blocs retiré : sinon ligne vide de trop entre elles au pull.
   html = html.replace(
     /(<img\b[^>]*\sdata-layout="[^"]*"[^>]*>|<\/video>)\s+(?=<(?:img|video)\b[^>]*\sdata-layout=")/g,
@@ -382,7 +437,9 @@ export function preprocessStorage(
 
   const PREPROCESS_STEPS: Array<(html: string) => string> = [
     stripGeneratedBanner,
+    convertTocMacros,
     preserveUnknownMacros, // avant toute conversion : XML d'origine intact
+    convertExcerptMacros,
     convertTaskLists,
     convertAdfPanels, // avant preserveDrawioMacros, qui préserve toute extension ADF
     preserveDrawioMacros,
@@ -398,7 +455,7 @@ export function preprocessStorage(
     convertLayouts,
     trimBlockEdges,
     stripEmptyParagraphs,
-    mergeAdjacentLists,
+    markAdjacentLists,
     wrapLooseListItemText,
     normalizeTables,
     collapseSingleParagraphCells,

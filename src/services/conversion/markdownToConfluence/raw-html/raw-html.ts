@@ -1,4 +1,4 @@
-import { decodeHtmlEntities, escapeXml, unescapeXml } from "../../shared/xml-escaping.js";
+import { decodeHtmlEntities, escapeAttr, escapeXml, unescapeXml } from "../../shared/xml-escaping.js";
 import { JIRA_KEY_PATTERN } from "../../shared/jira.js";
 import { ADF_PANEL_MARKERS, RICH_BODY_MARKERS_PATTERN, macroForMarker } from "../../shared/macro-types.js";
 import { adfPanelXml } from "../../shared/adf-panel.js";
@@ -6,8 +6,8 @@ import { findDivEnd, findElementEnd } from "../../shared/read-storage-format.js"
 import { taskListDivToXml } from "./task-lists.js";
 import { buildJiraMacro, buildUserMention } from "../links.js";
 import { crossPageImageXml, pageLinkXml, parsePageHref } from "../../shared/page-link-ref.js";
-import { acImageOpenTag } from "../../shared/image-attachments.js";
-import { confluenceLanguage } from "../languages.js";
+import { acImageOpenTag, attachmentNameForImage, captionXml } from "../../shared/image-attachments.js";
+import { confluenceLanguage } from "../../shared/languages.js";
 
 const RAW_JIRA_LINK_RE = new RegExp(`<a\\s+href="([^"]*/browse/(${JIRA_KEY_PATTERN})[^"]*)"[^>]*>([^<]*)</a>`, "gi");
 const RAW_BLOCKQUOTE_MACRO_START_RE = new RegExp(`<blockquote[^>]*data-macro-type="(?:${RICH_BODY_MARKERS_PATTERN})"[^>]*>`, "gi");
@@ -138,12 +138,13 @@ function rawLocalVideosToAttachments(s: string): string {
 // `title="confluence-page:…"` (image d'une autre page, écrit au pull) → `<ri:attachment>` contenant le `<ri:page>` source.
 function rawLocalImagesToAttachments(s: string): string {
   return s.replace(/<img\s[^>]*src="(?!https?:\/\/)([^"]+)"[^>]*\/?>/gi, (tag: string, src: string) => {
-    const filename = src.split("/").pop() ?? src;
-    const title = tag.match(/\stitle="([^"]*)"/i)?.[1];
-    const sourcePage = title ? parsePageHref(decodeHtmlEntities(title)) : undefined;
+    const local = decodeHtmlEntities(src.split("/").pop() ?? src);
+    const filename = attachmentNameForImage(local, tagAttr(tag, "alt"));
+    const title = tagAttr(tag, "title");
+    const sourcePage = title ? parsePageHref(title) : undefined;
     const open = rawImageOpenTag(tag);
-    if (sourcePage) return crossPageImageXml(decodeHtmlEntities(filename), sourcePage, open);
-    return `${open}<ri:attachment ri:filename="${filename}" /></ac:image>`;
+    if (sourcePage) return crossPageImageXml(filename, sourcePage, open);
+    return `${open}<ri:attachment ri:filename="${escapeAttr(filename)}" />${captionXml(title)}</ac:image>`;
   });
 }
 
@@ -151,7 +152,7 @@ function rawLocalImagesToAttachments(s: string): string {
 const rawExternalImagesToUrls = (s: string): string =>
   s.replace(
     /<img\s[^>]*src="(https?:\/\/[^"]+)"[^>]*\/?>/gi,
-    (tag: string, url: string) => `${rawImageOpenTag(tag)}<ri:url ri:value="${url}" /></ac:image>`,
+    (tag: string, url: string) => `${rawImageOpenTag(tag)}<ri:url ri:value="${url}" />${captionXml(tagAttr(tag, "title"))}</ac:image>`,
   );
 
 // Ex. `<pre><code class="language-js">const x = 1</code></pre>` → `<ac:structured-macro ac:name="code">...<![CDATA[const x = 1]]>...</ac:structured-macro>`

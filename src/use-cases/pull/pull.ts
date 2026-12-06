@@ -11,7 +11,7 @@ import {loadPublishState, makePageState, PublishState, savePublishState} from '.
 import {printAgentContextRefresh} from '../../services/log/agent-context-printer.js'
 import {refreshAgentContexts} from '../agent-context/agent-context.js'
 import {log} from '../../services/log/logger.js'
-import {slugify} from '../../services/slugify.js'
+import {dirName, slugify} from '../../services/slugify.js'
 import {toPosixPath} from '../../services/files-service.js'
 import {resolveInputs} from '../../services/resolve-inputs.js'
 import {AppConfig, ConfluenceConfig, MaintainedIn} from '../../types/codoc-types.js'
@@ -164,7 +164,11 @@ async function resolveEnvAndPage(
   log.info0(`Recherche de la page dans : ${envs.map((e) => e.key).join(', ')}…`)
   const found: Array<{env: ConfluenceConfig; page: ConfluencePage}> = []
   for (const e of envs) {
-    const page = await fetchPageOrUndefined(registry.raw(e), pageId)
+    // Environnement inaccessible (droits, réseau) : ignoré ici, la page est cherchée sur les autres.
+    const page = await fetchPageOrUndefined(registry.raw(e), pageId).catch((error: unknown) => {
+      log.warning1(`Environnement "${e.key}" inaccessible : ${error instanceof Error ? error.message : String(error)}`)
+      return undefined
+    })
     if (page) found.push({env: e, page})
   }
 
@@ -203,7 +207,7 @@ async function pullFolder(
   adHoc?: AdHocEnv,
 ): Promise<void> {
   const answers = await resolveInputs(INPUTS, {
-    localFolder: {flag: flags.localPath, suggested: `doc/${slugify(rootPage.title)}/`},
+    localFolder: {flag: flags.localPath, suggested: `doc/${dirName(rootPage.title)}/`},
     folderParentPageId: {suggested: rootPage.parentId ?? client.configuration.defaultParentPageId, optional: true},
     maintainedIn: {flag: flags.maintainedIn, suggested: 'both'},
     imagesDir: {flag: flags.imagesDir, suggested: 'doc/img', optional: true},
@@ -426,7 +430,7 @@ export async function pull(flags: PullFlags): Promise<void> {
         maintainedIn,
         publishedAt: now,
         confluenceVersion: page.version,
-        ...docSourceMarks(markdown, imagesDir),
+        ...docSourceMarks(markdown, imagesDir, localPath),
       })
       state.lastPublished = state.lastPublished || now
       savePublishState(state)

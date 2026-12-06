@@ -1,6 +1,6 @@
 import * as vscode from "vscode";
 
-import { type CodocComponent, expandSnippet } from "../../src/services/conversion/shared/component-catalog.js";
+import { type CodocComponent, expandSnippet } from "../../src/editor-support/component-catalog.js";
 
 const EXAMPLE_VARIABLES = { CURRENT_YEAR: "2024", CURRENT_MONTH: "01", CURRENT_DATE: "15" };
 

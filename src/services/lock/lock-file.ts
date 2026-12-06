@@ -1,4 +1,5 @@
 import {createHash} from 'node:crypto'
+import fs from 'node:fs'
 import path from 'node:path'
 
 import {PROJECT_ROOT, STATE_FILE} from '../../config/codoc-paths.js'
@@ -6,7 +7,30 @@ import {fileExists, readFile, toPosixPath, writeFile} from '../files-service.js'
 import {log} from '../log/logger.js'
 import {MaintainedIn} from '../../types/codoc-types.js'
 
-export interface PageState {
+/** Dernier état synchronisé d'une page ou d'un enfant de dossier : base du merge 3-way au prochain `sync`. */
+export interface SyncBase {
+  /** Version Confluence de la page juste après le dernier publish/pull/sync - base du merge 3-way. */
+  confluenceVersion?: number
+  /** Empreinte du .md local (et de ses .drawio) au même instant - détecte une modification locale sans en garder de copie. */
+  sourceHash?: string
+  /** Empreinte de chaque .drawio local au même instant (nom → hash) - base du merge des diagrammes draw.io. */
+  drawioHashes?: Record<string, string>
+  /** Empreinte de chaque autre pièce jointe locale référencée (image, vidéo… nom → hash) - base du merge des médias. */
+  mediaHashes?: Record<string, string>
+  /** Version Confluence de chaque pièce jointe de `mediaHashes` au même instant (nom → version) - un média dont la
+   * version n'a pas bougé n'est pas retéléchargé au sync. */
+  mediaVersions?: Record<string, number>
+}
+
+const SYNC_BASE_KEYS = ['confluenceVersion', 'sourceHash', 'drawioHashes', 'mediaHashes', 'mediaVersions'] as const satisfies readonly (keyof SyncBase)[]
+
+/** Champs de `SyncBase` renseignés dans `m` (le lock ne garde pas de clé vide).
+ * Ex. `syncBaseFields({title: "x", sourceHash: "h", drawioHashes: undefined})` → `{sourceHash: "h"}` */
+export function syncBaseFields(m: SyncBase): SyncBase {
+  return Object.fromEntries(SYNC_BASE_KEYS.flatMap((k) => (m[k] !== undefined ? [[k, m[k]]] : [])))
+}
+
+export interface PageState extends SyncBase {
   confluencePageId: string
   environment: string
   title: string
@@ -16,23 +40,14 @@ export interface PageState {
   maintainedIn: MaintainedIn
   isFolder?: boolean
   children?: LockChild[]
-  /** Version Confluence de la page juste après le dernier publish/pull/sync - base du merge 3-way. */
-  confluenceVersion?: number
-  /** Empreinte du .md local (et de ses .drawio) au même instant - détecte une modification locale sans en garder de copie. */
-  sourceHash?: string
-  /** Empreinte de chaque .drawio local au même instant (nom → hash) - base du merge des diagrammes draw.io. */
-  drawioHashes?: Record<string, string>
 }
 
-export interface LockChild {
+export interface LockChild extends SyncBase {
   title: string
   confluencePageId: string
   sourceFile: string
   isFolder?: boolean
   confluenceUrl?: string
-  confluenceVersion?: number
-  sourceHash?: string
-  drawioHashes?: Record<string, string>
 }
 
 export interface PublishState {
@@ -61,7 +76,10 @@ export function loadPublishState(): PublishState {
 
 export function savePublishState(state: PublishState): void {
   cache = state
-  writeFile(STATE_FILE, JSON.stringify(state, null, 2) + '\n')
+  // Fichier temporaire puis renommage : une interruption ne laisse jamais un lock tronqué.
+  const tmp = `${STATE_FILE}.tmp`
+  writeFile(tmp, JSON.stringify(state, null, 2) + '\n')
+  fs.renameSync(tmp, STATE_FILE)
 }
 
 export interface LockedRef {
@@ -132,10 +150,7 @@ export function makePageState(p: {
   maintainedIn: MaintainedIn
   publishedAt: string
   isFolder?: boolean
-  confluenceVersion?: number
-  sourceHash?: string
-  drawioHashes?: Record<string, string>
-}): PageState {
+} & SyncBase): PageState {
   return {
     confluencePageId: p.pageId,
     environment: p.environment,
@@ -145,9 +160,7 @@ export function makePageState(p: {
     publishedAt: p.publishedAt,
     maintainedIn: p.maintainedIn,
     ...(p.isFolder ? {isFolder: true} : {}),
-    ...(p.confluenceVersion !== undefined ? {confluenceVersion: p.confluenceVersion} : {}),
-    ...(p.sourceHash ? {sourceHash: p.sourceHash} : {}),
-    ...(p.drawioHashes ? {drawioHashes: p.drawioHashes} : {}),
+    ...syncBaseFields(p),
   }
 }
 
@@ -155,4 +168,20 @@ export function makePageState(p: {
 // Ex. `hashContent("a\r\nb") === hashContent("a\nb")`
 export function hashContent(markdown: string): string {
   return createHash('sha256').update(markdown.replace(/\r\n/g, '\n')).digest('hex').slice(0, 16)
+}
+
+/** Empreinte d'un fichier binaire (image, vidéo…). */
+export function hashBinary(data: Uint8Array): string {
+  return createHash('sha256').update(data).digest('hex').slice(0, 16)
+}
+
+/** Fichier local publié sur `envKey` sous la page `pageId` (page ou enfant de dossier), sinon undefined. */
+export function findSourceByPageId(lock: PublishState, envKey: string, pageId: string): string | undefined {
+  for (const p of Object.values(lock.pages)) {
+    if (p.environment !== envKey) continue
+    if (p.confluencePageId === pageId) return p.sourceFile
+    const child = p.children?.find((c) => c.confluencePageId === pageId)
+    if (child) return child.sourceFile
+  }
+  return undefined
 }

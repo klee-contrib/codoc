@@ -2,7 +2,7 @@ import { Token, Tokens } from "marked";
 
 import { escapeXml, escapeAttr } from "../../shared/xml-escaping.js";
 import { crossPageImageXml, parsePageHref } from "../../shared/page-link-ref.js";
-import { acImageOpenTag } from "../../shared/image-attachments.js";
+import { acImageOpenTag, attachmentNameForImage, captionXml } from "../../shared/image-attachments.js";
 import { emitConfluenceLink } from "../links.js";
 import { sanitizeRawHtml } from "../raw-html/raw-html.js";
 import { log } from "../../../log/logger.js";
@@ -75,14 +75,18 @@ export function renderInlineImage(token: Tokens.Image, block = false): string {
   const href = token.href;
   const alt = decodeMarked(token.text ?? "");
   const open = acImageOpenTag(block ? { alt, layout: "center" } : { alt, inline: true });
+  // Titre : image d'une autre page (`confluence-page:…`, écrit au pull) ou légende.
+  const title = token.title ? decodeMarked(token.title) : undefined;
+  const sourcePage = title ? parsePageHref(title) : undefined;
+  const caption = sourcePage ? "" : captionXml(title);
   if (href.startsWith("http://") || href.startsWith("https://")) {
-    return `${open}<ri:url ri:value="${escapeAttr(href)}" /></ac:image>`;
+    return `${open}<ri:url ri:value="${escapeAttr(href)}" />${caption}</ac:image>`;
   }
-  const filename = href.split("/").pop() ?? href;
-  // Image d'une autre page (title `confluence-page:` écrit au pull) : référencée là-bas, pas téléversée ici.
-  const sourcePage = token.title ? parsePageHref(token.title) : undefined;
+  // Nom d'origine porté par l'alt quand le nom local en dérive (media card `cdn?…` → `cdn_….png`).
+  const filename = attachmentNameForImage(href.split("/").pop() ?? href, alt);
+  // Image d'une autre page : référencée là-bas, pas téléversée ici.
   if (sourcePage) return crossPageImageXml(filename, sourcePage, open);
-  return `${open}<ri:attachment ri:filename="${escapeAttr(filename)}" /></ac:image>`;
+  return `${open}<ri:attachment ri:filename="${escapeAttr(filename)}" />${caption}</ac:image>`;
 }
 
 const isBlankInline = (t: Token): boolean => t.type === "br" || (t.type === "text" && !(t as Tokens.Text).text.trim());

@@ -36,7 +36,7 @@ export interface FidelityReport {
   toc: {before: number; after: number}
 }
 
-// ─────────────────────────────── Bandeau codoc ───────────────────────────────
+// ──────────────── Bandeau « Généré le » des anciennes versions de codoc (ignoré) ────────────────
 
 const isCodocBanner = (n: XNode): boolean =>
   n.type === 'el' &&
@@ -44,12 +44,7 @@ const isCodocBanner = (n: XNode): boolean =>
   n.attrs['ac:name'] === 'info' &&
   /Généré le/.test(textContent(n))
 
-/** true si la page porte le bandeau « Généré le … » ajouté par codoc à chaque publish. */
-export function hasCodocBanner(storageXml: string): boolean {
-  return topBlocks(parseStorage(storageXml)).some(isCodocBanner)
-}
-
-// Sommaire : retiré au pull, ajouté au publish selon `generateSummary` → compté à part, hors blocs et fonctionnalités.
+// Sommaire : paramètres par défaut omis au pull → compté à part (présence avant/après), hors blocs et fonctionnalités.
 const isToc = (n: XNode): boolean => n.type === 'el' && n.name === 'ac:structured-macro' && n.attrs['ac:name'] === 'toc'
 
 /** Retire `drop` de l'arbre (à toute profondeur) ; renvoie l'arbre et le nombre de nœuds retirés. */

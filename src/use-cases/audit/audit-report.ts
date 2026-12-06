@@ -79,8 +79,8 @@ export function auditSummaryLines(s: AuditSummary): string[] {
       `${s.content} texte modifié${s.failures ? `, ${s.failures} échec(s)` : ''}.`,
   ]
   if (s.unstable) lines.push(`${s.unstable} page(s) au markdown instable (re-pull après publish ≠ pull).`)
-  if (s.tocAdded) lines.push(`${s.tocAdded} page(s) recevraient un sommaire (generateSummary), non compté dans la fidélité.`)
-  if (s.tocRemoved) lines.push(`${s.tocRemoved} page(s) perdraient leur sommaire (generateSummary: false).`)
+  if (s.tocAdded) lines.push(`${s.tocAdded} page(s) recevraient un sommaire absent de Confluence, non compté dans la fidélité.`)
+  if (s.tocRemoved) lines.push(`${s.tocRemoved} page(s) perdraient leur sommaire.`)
   if (s.lost.length) {
     lines.push('Pertes les plus fréquentes :')
     for (const l of s.lost.slice(0, 8)) lines.push(`  ${l.feature}  (${l.pages} page(s), ${l.occurrences} occurrence(s))`)
@@ -110,7 +110,7 @@ function anchor(p: AuditedPage): string {
 
 function tocState({before, after}: AuditedPage['audit']['toc']): string | undefined {
   if (before === after) return before ? 'conservé' : undefined
-  return after > before ? 'ajouté par le publish (`generateSummary`)' : 'perdu (`generateSummary: false`)'
+  return after > before ? 'ajouté par le publish' : 'perdu'
 }
 
 function pageSection(p: AuditedPage): string {
@@ -130,7 +130,6 @@ function pageSection(p: AuditedPage): string {
       (text.lostSample.length ? ` - perdus : ${text.lostSample.join(', ')}` : '') +
       (text.addedSample.length ? ` - ajoutés : ${text.addedSample.join(', ')}` : ''),
     `- Markdown stable (re-pull après publish = pull) : ${drift ? `**non** (diffère dès la ligne ${drift.line})` : 'oui'}`,
-    `- Bandeau « Généré le » ajouté au publish : ${audit.bannerAdded ? 'oui' : 'non (déjà présent)'}`,
   ]
   if (toc) out.push(`- Sommaire (toc, hors score) : ${toc}`)
   if (drift) out.push('', fence('diff', `- ${clip(drift.pulled)}\n+ ${clip(drift.repulled)}`))
@@ -161,16 +160,12 @@ function pageSection(p: AuditedPage): string {
 }
 
 /** Rapport markdown complet (synthèse + détail par page, diffs `[-avant-]` / `{+après+}` du Storage Format). */
-export function formatAuditReport(
-  result: AuditConversionResult,
-  generatedAt = new Date().toLocaleString('fr-FR'),
-): string {
+export function formatAuditReport(result: AuditConversionResult): string {
   const s = summarizeAudit(result)
   const out = [
     '# Audit de conversion codoc',
     '',
-    `> Simulation pull (Confluence → .md) puis publish (.md → Confluence) de chaque page, sans rien modifier. ` +
-      `Généré le ${generatedAt}.`,
+    `> Simulation pull (Confluence → .md) puis publish (.md → Confluence) de chaque page, sans rien modifier.`,
     '>',
     '> Fidélité = part des blocs conservés à l’identique. `format` : même texte, mise en forme ou macros ' +
       'modifiées ; `content` : texte modifié. Dans les diffs, `[-…-]` est perdu et `{+…+}` ajouté par le publish.',

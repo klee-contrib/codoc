@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {describe, it, snapshot} from 'node:test'
 
-import {changeExcerpt, compareStorage, diffBlocks, hasCodocBanner} from '../../../../src/services/conversion/fidelity/fidelity.js'
+import {changeExcerpt, compareStorage, diffBlocks} from '../../../../src/services/conversion/fidelity/fidelity.js'
 import {auditStorageRoundTrip} from '../../../../src/services/conversion/fidelity/round-trip.js'
 import {
   normalizeStyle,
@@ -56,6 +56,23 @@ describe('storage-tree', () => {
     )
     assert.equal(canon('<ul><li><p>item  one</p></li></ul>'), '<ul><li>item one</li></ul>')
   })
+
+  it('neutralise valeurs par défaut, ids de tâche, <br> final et espaces de bord de mise en forme', () => {
+    assert.equal(canon('<ol start="1"><li>a</li></ol>'), '<ol><li>a</li></ol>')
+    assert.equal(canon('<table data-table-display-mode="default"><tbody/></table>'), '<table><tbody/></table>')
+    assert.equal(canon('<p class="media-group">x</p>'), '<p>x</p>')
+    assert.equal(canon('<p>a<br/></p><p style="text-align:center"/>'), '<p>a</p>')
+    assert.equal(canon('<p><strong>a </strong>b<em> </em></p>'), '<p><strong>a</strong> b</p>')
+    assert.equal(
+      canon('<ac:task-list ac:task-list-id="l1"><ac:task><ac:task-id>7</ac:task-id><ac:task-uuid>u</ac:task-uuid>' +
+        '<ac:task-status>incomplete</ac:task-status><ac:task-body><span class="placeholder-inline-tasks">x</span></ac:task-body></ac:task></ac:task-list>'),
+      '<ac:task-list><ac:task><ac:task-status>incomplete</ac:task-status><ac:task-body>x</ac:task-body></ac:task></ac:task-list>',
+    )
+    assert.equal(
+      canon('<ac:structured-macro ac:name="code"><ac:parameter ac:name="language">none</ac:parameter><ac:plain-text-body><![CDATA[x]]></ac:plain-text-body></ac:structured-macro>'),
+      canon('<ac:structured-macro ac:name="code"><ac:plain-text-body><![CDATA[x]]></ac:plain-text-body></ac:structured-macro>'),
+    )
+  })
 })
 
 describe('fidelity', () => {
@@ -78,8 +95,6 @@ describe('fidelity', () => {
     const r = compareStorage('<p ac:local-id="1">Texte</p>', `${BANNER}<p>Texte</p>`)
     assert.equal(r.verdict, 'identical')
     assert.equal(r.score, 1)
-    assert.ok(hasCodocBanner(BANNER))
-    assert.ok(!hasCodocBanner('<p>Généré le</p>'))
   })
 
   it('compareStorage : perte de mise en forme sans perte de texte', () => {
@@ -108,7 +123,6 @@ describe('aller-retour pull → publish sur le corpus', () => {
         imgRelPath: c.imgRelPath,
         baseUrl: c.baseUrl,
         drawio: {macroName: 'drawio'},
-        generateSummary: false,
       })
       t.assert.snapshot({
         verdict: r.verdict,
@@ -127,12 +141,11 @@ describe('aller-retour pull → publish sur le corpus', () => {
 
   it('draw.io classique converti en PNG quand un dossier d’images est défini', () => {
     const c = XML_CASES.find((x) => x.name === 'drawio-classic')!
-    const kept = auditStorageRoundTrip(c.xml, {sourceFile: 'doc/p.md', drawio: {macroName: 'drawio'}, generateSummary: false})
+    const kept = auditStorageRoundTrip(c.xml, {sourceFile: 'doc/p.md', drawio: {macroName: 'drawio'}})
     const png = auditStorageRoundTrip(c.xml, {
       sourceFile: 'doc/p.md',
       imgRelPath: 'img',
       drawio: {macroName: 'drawio'},
-      generateSummary: false,
     })
     assert.equal(kept.verdict, 'identical')
     // Le .drawio écrit à côté du PNG est republié : la macro revient (paramètres réduits), le diagramme n'est pas perdu.
@@ -141,17 +154,20 @@ describe('aller-retour pull → publish sur le corpus', () => {
     assert.ok(png.markdownStable)
   })
 
-  it('le sommaire ajouté par generateSummary est compté à part, hors score', () => {
+  it('aucun sommaire ajouté à une page qui n’en a pas', () => {
     const r = auditStorageRoundTrip('<p>Texte</p>', {sourceFile: 'doc/p.md', drawio: {macroName: 'drawio'}})
-    assert.deepEqual(r.toc, {before: 0, after: 1})
+    assert.deepEqual(r.toc, {before: 0, after: 0})
     assert.equal(r.verdict, 'identical')
-    assert.ok(r.bannerAdded)
+    assert.doesNotMatch(r.republished, /Généré le/)
   })
 
-  it('sommaire d’origine perdu sans generateSummary', () => {
-    const toc = '<ac:layout><ac:layout-section><ac:layout-cell><ac:structured-macro ac:name="toc" /></ac:layout-cell></ac:layout-section></ac:layout>'
-    const r = auditStorageRoundTrip(`${toc}<p>Texte</p>`, {sourceFile: 'doc/p.md', drawio: {macroName: 'drawio'}, generateSummary: false})
-    assert.deepEqual(r.toc, {before: 1, after: 0})
+  it('sommaire d’origine conservé (bloc `<!-- toc -->`), paramètres compris', () => {
+    const toc = '<ac:layout><ac:layout-section><ac:layout-cell><ac:structured-macro ac:name="toc"><ac:parameter ac:name="maxLevel">2</ac:parameter></ac:structured-macro></ac:layout-cell></ac:layout-section></ac:layout>'
+    const r = auditStorageRoundTrip(`${toc}<h2>Partie</h2><p>Texte</p>`, {sourceFile: 'doc/p.md', drawio: {macroName: 'drawio'}})
+    assert.match(r.markdown, /^<!-- toc maxLevel=2 -->\n<!-- \/toc -->/)
+    assert.ok(r.markdownStable)
+    assert.match(r.republished, /<ac:structured-macro ac:name="toc"[^>]*>\s*<ac:parameter ac:name="maxLevel">2<\/ac:parameter>/)
+    assert.deepEqual(r.toc, {before: 1, after: 1})
     assert.ok(!r.features.some((f) => f.feature.startsWith('macro:toc')))
   })
 
@@ -160,7 +176,6 @@ describe('aller-retour pull → publish sur le corpus', () => {
     const r = auditStorageRoundTrip(`${banner}<h1>Titre</h1>`, {sourceFile: 'doc/p.md', drawio: {macroName: 'drawio'}})
     assert.equal(r.markdown, '# Titre')
     assert.ok(r.markdownStable)
-    assert.ok(!r.bannerAdded)
   })
 })
 
@@ -172,7 +187,7 @@ describe('rapport d’audit', () => {
     url: `https://x.atlassian.net/wiki/spaces/D/pages/${title}`,
     sourceFile: `doc/${title}.md`,
     maintainedIn: 'both' as const,
-    audit: {...compareStorage(before, after), markdown: '', republished: after, markdownStable: true, bannerAdded: true},
+    audit: {...compareStorage(before, after), markdown: '', republished: after, markdownStable: true},
   })
   const unstable = (p: ReturnType<typeof page>) => ({
     ...p,
@@ -194,6 +209,6 @@ describe('rapport d’audit', () => {
   })
 
   it('rapport markdown', (t) => {
-    t.assert.snapshot(formatAuditReport(result, '27/11/2026 10:00:00'))
+    t.assert.snapshot(formatAuditReport(result))
   })
 })

@@ -50,7 +50,6 @@ export interface RawDocEntry {
   imagesDir?: string;
   keywords?: string | string[];
   keywordOverrides?: RawKeywordOverride[];
-  generateSummary?: boolean;
   confluence?: {
     title?: string;
     parentPageId?: string | number;

@@ -39,7 +39,10 @@ function attachmentLink(href: string, text: string, labelHtml: string): string |
   const dir = conversionOptions().imgRelPath;
   if (dir === undefined || /^[a-z][\w+.-]*:|^[#/]/i.test(href)) return undefined;
   const slash = href.lastIndexOf("/");
-  if (path.posix.normalize(href.slice(0, slash + 1) || "./") !== path.posix.normalize(`${dir || "."}/`)) return undefined;
+  // Dossier d'images ou l'un de ses sous-dossiers (le pull d'un dossier y range les pièces jointes par page).
+  const hrefDir = path.posix.normalize(href.slice(0, slash + 1) || "./");
+  const imgDir = path.posix.normalize(`${dir || "."}/`);
+  if (!(imgDir === "./" ? !hrefDir.startsWith("../") : hrefDir.startsWith(imgDir))) return undefined;
   const local = href.slice(slash + 1);
   const label = text.replace(/\\([!-/:-@[-`{-~])/g, "$1").trim();
   const filename = sanitizeAttachmentFilename(label) === local ? label : local;
@@ -56,8 +59,13 @@ function attachmentLink(href: string, text: string, labelHtml: string): string |
 }
 
 // Ticket Jira → macro jira (sans config serverId/server, repli sur un lien HTML simple).
+// Ticket d'un autre site Atlassian (ex. publié sur un autre environnement) : carte Confluence sur l'URL gardée telle
+// quelle, sinon la macro (clé seule) pointerait vers le Jira du site cible.
 export function buildJiraMacro(key: string, href: string): string {
   const jira = conversionOptions().jira;
+  if (!isSameSite(href, conversionOptions().siteUrl)) {
+    return `<a href="${escapeAttr(href)}" data-card-appearance="inline">${escapeXml(key)}</a>`;
+  }
   if (!jira?.serverId && !jira?.server) {
     return `<a href="${escapeAttr(href)}">${escapeXml(key)}</a>`;
   }
@@ -102,4 +110,14 @@ export function emitConfluenceLink(
   if (attachment) return attachment;
   const cardAttr = card ? ` data-card-appearance="inline"` : "";
   return `<a href="${escapeAttr(resolveHref(rawHref, title))}"${cardAttr}>${labelHtml}</a>`;
+}
+
+/** `href` sur le site `siteUrl` (même hôte) ; vrai si le site cible est inconnu. Ex. `("https://a.net/browse/X", "https://b.net")` → false */
+function isSameSite(href: string, siteUrl?: string): boolean {
+  if (!siteUrl) return true;
+  try {
+    return new URL(href).host.toLowerCase() === new URL(siteUrl).host.toLowerCase();
+  } catch {
+    return true;
+  }
 }

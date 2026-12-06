@@ -9,6 +9,7 @@ import path from 'node:path'
 import {drawioAttachments} from '../../services/conversion/confluenceToMarkdown/diagrams/drawio-diagrams.js'
 import {fileExists, readFile, writeBinaryFile} from '../../services/files-service.js'
 import {hashContent} from '../../services/lock/lock-file.js'
+import {classify} from './media-merge.js'
 
 export interface DrawioMergePlan {
   /** Modifiés côté Confluence seulement (ou absents en local) : version Confluence reprise en local. */
@@ -38,14 +39,11 @@ export function planDrawioMerge(
   if (!fs.existsSync(theirsDir)) return plan
   const names = fs.readdirSync(theirsDir).filter((f) => /\.drawio$/i.test(f))
   for (const name of names.sort()) {
-    const theirs = hashContent(readIfExists(theirsDir, name)!)
     const local = readIfExists(localDir, name)
-    const base = baseHashes?.[name]
-    if (local === undefined) plan.take.push(name)
-    else if (hashContent(local) === theirs) continue
-    else if (hashContent(local) === base) plan.take.push(name)
-    else if (theirs === base) plan.keep.push(name)
-    else plan.conflicts.push(name)
+    const kind = classify(local === undefined ? undefined : hashContent(local), hashContent(readIfExists(theirsDir, name)!), baseHashes?.[name])
+    if (kind === 'take') plan.take.push(name)
+    else if (kind === 'keep') plan.keep.push(name)
+    else if (kind === 'conflict') plan.conflicts.push(name)
   }
   return plan
 }

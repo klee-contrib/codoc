@@ -25,8 +25,26 @@ npm run build
 | `npm run test:update-snapshots` | Régénère les snapshots de conversion (`test/services/conversion/corpus.ts`) |
 | `npm run build` | Build de production (`tsdown`) |
 
-La CI (`.github/workflows/ci.yml`) exécute typecheck, lint, build et tests sur chaque push sur `main`
-et chaque pull request - assurez-vous que les quatre passent avant de proposer une PR.
+La CI (`.github/workflows/ci.yml`) exécute, sur chaque push sur `main` et chaque pull request, trois jobs :
+le CLI (typecheck, lint, build, tests), l'extension VS Code / Kiro (typecheck, tests, `.vsix`) et le plugin
+IntelliJ (`buildPlugin`, `verifyPluginStructure`). Assurez-vous qu'ils passent avant de proposer une PR.
+
+## Extension VS Code / Kiro et plugin IntelliJ
+
+| Dossier | Commandes | Détails |
+|---|---|---|
+| `vscode-extension/` | `npm run typecheck`, `npm test`, `npm run build`, `npm run package` | [README](vscode-extension/README.md#développement) |
+| `intellij-plugin/` | `./gradlew buildPlugin`, `./gradlew runIde` (JDK 25) | [README](intellij-plugin/README.md#développement) |
+
+- Les deux importent du code du CLI (`src/`) : `npm install` à la racine d'abord.
+- Le catalogue des composants (`src/editor-support/component-catalog.ts`) est la source unique de l'insertion,
+  des snippets et de la palette de l'éditeur visuel ; après modification, `npm run build` dans
+  `vscode-extension/` régénère `package.json` et `snippets/`, à committer.
+- Le moteur de l'éditeur visuel (`vscode-extension/src/editor/engine.ts`) ne dépend d'aucun hôte : il tourne dans
+  l'extension pour VS Code et dans la page pour IntelliJ. Le plugin Java ne fait qu'afficher la page et appliquer
+  les remplacements de lignes qu'elle renvoie.
+- Une nouvelle syntaxe de composant se documente dans `COMPOSANTS.md` (et le tableau du README si elle est
+  courante).
 
 ## Tests
 
@@ -37,6 +55,9 @@ et chaque pull request - assurez-vous que les quatre passent avant de proposer u
   test - voir `test/services/lock/lock-file-missing-state.test.ts` et
   `lock-file-corrupt-state.test.ts` pour un exemple de scénarios volontairement séparés en
   plusieurs fichiers pour cette raison.
+- Un test qui écrit `codoc.lock` ne doit jamais toucher celui du dépôt : importer en tout premier
+  `test/services/lock/temp-project-root.ts`, qui place le processus dans un dossier temporaire (supprimé à la
+  sortie) avant que `PROJECT_ROOT` ne soit lu.
 - Convention constante du projet : on fausse le collaborateur directement à la frontière testée
   (un `ConfluenceClient` fabriqué à la main pour tester une couche service, un `ConfluenceHttp`
   fabriqué à la main pour tester la couche client HTTP), plutôt que d'utiliser une librairie de
@@ -62,5 +83,6 @@ taguer.
 ## Documentation
 
 Le site (`docs/`, Docusaurus) est publié sur GitHub Pages via `.github/workflows/doc.yml` à chaque
-changement sous `docs/**` poussé sur `main`. Le contenu de `docs/docs/` reflète les mêmes sections que
-ce README - gardez les deux synchronisés.
+changement sous `docs/**` poussé sur `main`. Ses pages reprennent les sections du README (`intro`,
+`commandes`, `composants`, `editeurs`, `configuration`) - gardez les deux synchronisés. Les nouveautés vont
+aussi dans `CHANGELOG.md` (`[Non publié]`), et celles de l'extension dans `vscode-extension/README.md`.

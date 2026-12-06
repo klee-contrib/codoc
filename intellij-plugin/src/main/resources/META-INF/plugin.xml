@@ -1,0 +1,17 @@
+<idea-plugin>
+    <id>com.kleegroup.codoc</id>
+    <name>Codoc Klee</name>
+    <vendor>Klee Group</vendor>
+    <description><![CDATA[
+    Visual editor for codoc Markdown files (Confluence pages).<br/>
+    Éditeur visuel des fichiers Markdown <b>codoc</b> (pages Confluence) : composants, tableaux, images, sommaire,
+    modification en place. Onglet « Codoc » à côté de l'éditeur texte des fichiers <code>.md</code>.
+    ]]></description>
+
+    <depends>com.intellij.modules.platform</depends>
+    <depends>com.intellij.modules.jcef</depends>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <fileEditorProvider implementation="com.kleegroup.codoc.CodocEditorProvider"/>
+    </extensions>
+</idea-plugin>

@@ -94,8 +94,7 @@ export const MD_CASES: MdCase[] = [
     markdown:
       '<table><tbody><tr><td><blockquote data-macro-type="success"><p>OK</p></blockquote></td><td><blockquote data-macro-type="note"><p>Note</p></blockquote></td></tr></tbody></table>',
   },
-  { name: "blockquote-expand", markdown: "> [expand Mon titre]\n> Contenu caché." },
-  // Sans marqueur explicite [type] → toujours rendu en `info` (pas d'heuristique mots-clés).
+  { name: "blockquote-expand", markdown: "> [expand Mon titre]\n> Contenu caché." },  // Sans marqueur explicite [type] → toujours rendu en `info` (pas d'heuristique mots-clés).
   { name: "blockquote-no-marker-defaults-to-info-1", markdown: "> warning: ceci est important." },
   { name: "blockquote-no-marker-defaults-to-info-2", markdown: "> note: une remarque." },
   { name: "blockquote-multiline", markdown: "> [info]\n> Ligne 1\n>\n> Ligne 2 avec **gras**." },
@@ -288,8 +287,7 @@ export const XML_CASES: XmlCase[] = [
   {
     name: "macro-expand",
     xml: '<ac:structured-macro ac:name="expand"><ac:parameter ac:name="title">Développer</ac:parameter><ac:rich-text-body><p>Texte caché</p></ac:rich-text-body></ac:structured-macro>',
-  },
-  {
+  },  {
     name: "macro-code-lang",
     xml: '<ac:structured-macro ac:name="code"><ac:parameter ac:name="language">python</ac:parameter><ac:plain-text-body><![CDATA[print("hi")]]></ac:plain-text-body></ac:structured-macro>',
   },

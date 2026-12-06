@@ -43,7 +43,6 @@ docs:
   - codocId: ${codocId}        # identifiant stable (lien yaml ↔ codoc.lock) - unique, ne pas réutiliser
     path: ${docRelPath}
     # maintainedIn: code        # absent = both (modifiable des deux côtés, merge au sync) | code → .md publie sur Confluence | confluence → Confluence publie en local
-    # generateSummary: false    # désactive le sommaire (macro toc) en haut de page - défaut : true (pages publiées depuis le code)
     keywords: ["codoc", "comment fonctionne la synchro Confluence"]  # mots-clés de routage - alimentent codoc-agent.md
     # Pour une entrée dossier/glob (path se terminant par /* ou /**), affine le routage par
     # sous-chemin - les keywords ci-dessus restent le repli pour tout le reste du dossier :

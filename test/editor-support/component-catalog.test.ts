@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
 import {describe, it} from 'node:test'
 
-import {renderConfluencePage} from '../../../../src/services/conversion/markdownToConfluence/index.js'
+import {renderConfluencePage} from '../../src/services/conversion/markdownToConfluence/index.js'
 import {
   CODOC_COMPONENTS,
   describeCodeLanguage,
   escapeSnippetText,
   expandSnippet,
-} from '../../../../src/services/conversion/shared/component-catalog.js'
+} from '../../src/editor-support/component-catalog.js'
 
 const VARIABLES = {CURRENT_YEAR: '2024', CURRENT_MONTH: '01', CURRENT_DATE: '15'}
 
@@ -16,8 +16,6 @@ function publish(markdown: string): string {
     diagramBaseName: 'p',
     drawio: {macroName: 'drawio'},
     sourceFile: 'doc/p.md',
-    generatedAt: 'test',
-    generateSummary: false,
     imgRelPath: 'img',
     jira: {serverId: 'srv'},
   }).xml
@@ -34,6 +32,7 @@ const EXPECTED: Record<string, RegExp[]> = {
   quote: [/<blockquote>\s*<p>Texte cité<\/p>\s*<\/blockquote>/],
   'layout-2': [/<ac:layout-section ac:type="two_equal" ac:breakout-mode="default">/, /Colonne 1[\s\S]*<\/ac:layout-cell>\s*<ac:layout-cell>\s*<p>Colonne 2/],
   'layout-3': [/ac:type="three_equal"/, /Colonne 3/],
+  toc: [/<ac:structured-macro ac:name="toc"[^>]*>\s*<ac:parameter ac:name="maxLevel">3<\/ac:parameter>/],
   excerpt: [/ac:name="excerpt"/, /<ac:parameter ac:name="name">nom<\/ac:parameter>/],
   status: [/ac:name="status"/, /ac:name="title">Statut</, /ac:name="colour">Green</],
   date: [/<time datetime="2024-01-15"\/>/],
@@ -86,7 +85,7 @@ describe('expandSnippet', () => {
 
 describe('describeCodeLanguage', () => {
   it('résout alias, langages natifs et inconnus', () => {
-    assert.deepStrictEqual(describeCodeLanguage('ts'), {confluence: 'javascript', known: true})
+    assert.deepStrictEqual(describeCodeLanguage('ts'), {confluence: 'typescript', known: true})
     assert.deepStrictEqual(describeCodeLanguage('SQL'), {confluence: 'sql', known: true})
     assert.deepStrictEqual(describeCodeLanguage('rust'), {confluence: 'none', known: false})
   })

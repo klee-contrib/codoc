@@ -1,0 +1,233 @@
+/* Éditeur visuel codoc (webview) : base « aperçu Markdown » + contrôles d'édition. Composants : codoc-preview.css. */
+body {
+  margin: 0;
+  padding: 0 26px 80px;
+  font-family: var(--vscode-markdown-font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif);
+  font-size: var(--vscode-markdown-font-size, 14px);
+  line-height: var(--vscode-markdown-line-height, 1.6);
+  color: var(--vscode-editor-foreground);
+  background: var(--vscode-editor-background);
+}
+#doc { max-width: 900px; margin: 0 auto; padding-top: 12px; }
+a { color: var(--vscode-textLink-foreground); text-decoration: none; }
+a:hover { text-decoration: underline; cursor: pointer; }
+code { font-family: var(--vscode-editor-font-family, monospace); font-size: 0.9em; padding: 1px 4px; border-radius: 3px; background: var(--vscode-textCodeBlock-background); }
+pre { padding: 12px 16px; border-radius: 4px; overflow: auto; background: var(--vscode-textCodeBlock-background); }
+pre code { padding: 0; background: none; }
+blockquote { margin: 0 7px; padding: 0 16px; border-left: 5px solid var(--vscode-textBlockQuote-border, var(--codoc-border)); background: var(--vscode-textBlockQuote-background); }
+hr { border: 0; height: 2px; background: var(--codoc-border); }
+img { max-width: 100%; }
+h1 { padding-bottom: 0.3em; border-bottom: 1px solid var(--codoc-border); }
+table { border-collapse: collapse; margin: 8px 0; }
+th, td { padding: 5px 10px; border: 1px solid var(--codoc-border); vertical-align: top; }
+th { text-align: left; background: rgba(128, 128, 128, 0.1); }
+ul.contains-task-list, li.codoc-task-item { list-style: none; }
+
+/* Barre d'outils */
+#toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 -26px;
+  padding: 6px 26px;
+  background: var(--vscode-editor-background);
+  border-bottom: 1px solid var(--codoc-border);
+}
+.codoc-btn {
+  padding: 3px 10px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--vscode-button-secondaryForeground);
+  background: var(--vscode-button-secondaryBackground);
+  border: none;
+  border-radius: 2px;
+  cursor: pointer;
+}
+.codoc-btn:hover { background: var(--vscode-button-secondaryHoverBackground); }
+.codoc-primary { color: var(--vscode-button-foreground); background: var(--vscode-button-background); }
+.codoc-primary:hover { background: var(--vscode-button-hoverBackground); }
+.codoc-hint { margin-left: 8px; font-size: 12px; color: var(--vscode-descriptionForeground); }
+.codoc-empty { color: var(--vscode-descriptionForeground); font-style: italic; }
+
+/* Blocs */
+.codoc-block { position: relative; border-radius: 3px; outline: 1px solid transparent; outline-offset: 3px; }
+.codoc-block:hover { outline-color: var(--codoc-border); }
+.codoc-selected, .codoc-selected:hover { outline: 2px solid var(--vscode-focusBorder); }
+.codoc-handle {
+  position: absolute;
+  z-index: 5;
+  display: none;
+  gap: 1px;
+  padding: 1px;
+  border-radius: 3px;
+  background: var(--vscode-focusBorder);
+}
+.codoc-handle button {
+  min-width: 24px;
+  padding: 1px 6px;
+  font: 12px var(--vscode-font-family, sans-serif);
+  color: var(--vscode-button-foreground);
+  background: var(--vscode-button-background);
+  border: none;
+  cursor: pointer;
+}
+.codoc-handle button:hover { background: var(--vscode-button-hoverBackground); }
+
+/* Zones d'insertion entre blocs */
+.codoc-ins { position: relative; height: 10px; margin: -5px 0; }
+.codoc-ins::before { content: ""; position: absolute; left: 0; right: 0; top: 4px; height: 2px; background: var(--vscode-focusBorder); opacity: 0; }
+.codoc-ins-btn {
+  position: absolute;
+  left: -22px;
+  top: -4px;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  font: bold 14px/16px sans-serif;
+  color: var(--vscode-button-foreground);
+  background: var(--vscode-button-background);
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+  opacity: 0;
+}
+.codoc-ins:hover::before, .codoc-ins:hover .codoc-ins-btn { opacity: 1; }
+
+/* Édition d'un bloc */
+.codoc-editor { margin: 8px 0; }
+.codoc-source {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 3em;
+  padding: 8px;
+  resize: vertical;
+  font: var(--vscode-editor-font-size, 13px) / 1.5 var(--vscode-editor-font-family, monospace);
+  color: var(--vscode-input-foreground);
+  background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-focusBorder);
+  border-radius: 2px;
+  outline: none;
+}
+.codoc-editor-bar { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+
+/* Palette et menus */
+.codoc-palette {
+  position: fixed;
+  z-index: 20;
+  top: 44px;
+  left: 50%;
+  width: min(520px, calc(100vw - 32px));
+  max-height: calc(100vh - 80px);
+  display: flex;
+  flex-direction: column;
+  transform: translateX(-50%);
+  color: var(--vscode-quickInput-foreground, var(--vscode-editor-foreground));
+  background: var(--vscode-quickInput-background, var(--vscode-editorWidget-background));
+  border: 1px solid var(--vscode-widget-border, var(--codoc-border));
+  border-radius: 6px;
+  box-shadow: 0 4px 16px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.3));
+}
+.codoc-palette-title { padding: 8px 10px 4px; font-size: 12px; color: var(--vscode-descriptionForeground); }
+.codoc-search {
+  margin: 0 8px 6px;
+  padding: 4px 6px;
+  font: inherit;
+  color: var(--vscode-input-foreground);
+  background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-focusBorder);
+  outline: none;
+}
+.codoc-palette-list { overflow: auto; padding-bottom: 6px; }
+.codoc-palette-cat { padding: 6px 10px 2px; font-size: 11px; font-weight: 600; text-transform: uppercase; color: var(--vscode-descriptionForeground); }
+.codoc-palette-item, .codoc-menu-item {
+  display: flex;
+  width: 100%;
+  gap: 8px;
+  padding: 3px 12px;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  color: inherit;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+.codoc-palette-item:hover, .codoc-palette-item:focus, .codoc-menu-item:hover:not(:disabled) {
+  outline: none;
+  color: var(--vscode-list-activeSelectionForeground);
+  background: var(--vscode-list-activeSelectionBackground);
+}
+.codoc-palette-desc { margin-left: auto; font-size: 12px; opacity: 0.7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.codoc-menu {
+  position: absolute;
+  z-index: 20;
+  min-width: 220px;
+  padding: 4px 0;
+  background: var(--vscode-menu-background, var(--vscode-editorWidget-background));
+  color: var(--vscode-menu-foreground, inherit);
+  border: 1px solid var(--vscode-menu-border, var(--codoc-border));
+  border-radius: 4px;
+  box-shadow: 0 2px 8px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.3));
+}
+.codoc-menu-item:disabled { opacity: 0.4; cursor: default; }
+.codoc-menu hr { height: 1px; margin: 4px 0; }
+
+/* Tableaux */
+.codoc-table-wrap { position: relative; display: inline-block; max-width: 100%; padding: 0 18px 18px 0; }
+.codoc-table td, .codoc-table th { cursor: cell; }
+.codoc-cell-editing { outline: 2px solid var(--vscode-focusBorder); outline-offset: -2px; white-space: pre-wrap; cursor: text; }
+.codoc-table-add {
+  position: absolute;
+  padding: 0;
+  font: bold 13px/14px sans-serif;
+  color: var(--vscode-button-foreground);
+  background: var(--vscode-button-background);
+  border: none;
+  border-radius: 3px;
+  cursor: pointer;
+  opacity: 0;
+}
+.codoc-table-wrap:hover .codoc-table-add { opacity: 0.8; }
+.codoc-table-add:hover { opacity: 1 !important; }
+.codoc-add-col { top: 8px; right: 0; bottom: 26px; width: 14px; }
+.codoc-add-row { left: 0; right: 18px; bottom: 0; height: 14px; }
+
+/* Sélection de cellules et barre du tableau */
+.codoc-cell-sel { background: var(--vscode-editor-selectionBackground) !important; }
+.codoc-cell-active { outline: 2px solid var(--vscode-focusBorder); outline-offset: -2px; }
+.codoc-table-bar, .codoc-format, .codoc-media-bar {
+  position: absolute; z-index: 20; display: none; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px;
+  background: var(--vscode-editorWidget-background); border: 1px solid var(--vscode-editorWidget-border, var(--codoc-border));
+  border-radius: 4px; box-shadow: 0 2px 8px var(--vscode-widget-shadow);
+}
+.codoc-table-bar .codoc-btn:disabled { opacity: 0.4; cursor: default; }
+.codoc-danger { color: var(--vscode-errorForeground); }
+
+/* Édition en place */
+.codoc-inplace { outline: 2px solid var(--vscode-focusBorder); outline-offset: 2px; cursor: text; }
+.codoc-fmt-b { font-weight: 700; }
+.codoc-fmt-i { font-style: italic; }
+.codoc-fmt-s { text-decoration: line-through; }
+.codoc-link-input, .codoc-media-width {
+  padding: 2px 6px; color: var(--vscode-input-foreground); background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border, var(--codoc-border)); border-radius: 2px;
+}
+.codoc-link-input { width: 220px; }
+.codoc-media-width { width: 70px; }
+
+/* Glisser-déposer : les zones d'insertion deviennent des cibles visibles */
+.codoc-grip { cursor: grab; }
+body.codoc-dragging .codoc-ins { height: 18px; margin: -4px 0; }
+body.codoc-dragging .codoc-ins::before { opacity: 0.35; top: 8px; }
+.codoc-ins.codoc-drop::before { opacity: 1 !important; height: 4px; }
+
+/* Médias */
+#doc img, #doc video { cursor: pointer; max-width: 100%; }
+.codoc-media-grip {
+  position: absolute; z-index: 21; display: none; width: 12px; height: 12px; cursor: nwse-resize;
+  background: var(--vscode-focusBorder); border: 1px solid var(--vscode-editor-background); border-radius: 2px;
+}
+.codoc-table-bar-title { font-weight: 600; padding: 0 4px; opacity: 0.8; }

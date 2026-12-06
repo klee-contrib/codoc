@@ -60,7 +60,7 @@ Publie un \`.md\` local vers Confluence (interactif). L'environnement est dédui
 | \`--in-config\` / \`--no-in-config\` | Ajoute/met à jour l'entrée \`codoc.yaml\`. \`--no-in-config\` : publication ponctuelle, hors suivi (yaml et lock non touchés). Non fourni : demande en fin de commande |
 | \`--keep-existing\` / \`--no-keep-existing\` | Entrée \`codoc.yaml\` déjà existante pour ce chemin : la remplace, ou en crée une séparée. Non fourni : demande le cas échéant |
 | \`--parent-page <url>\` | URL de la page Confluence parente cible (\`""\` pour aucun parent). Défaut : config existante, sinon prompt |
-| \`--title <titre>\` | Titre de la page Confluence (fichier unique). Défaut : config existante, sinon le H1 du fichier |
+| \`--title <titre>\` | Titre de la page Confluence (fichier unique), utilisé si le .md n'a pas de \`# Titre\` en tête (sinon c'est ce H1 qui fait le titre) |
 | \`--maintained-in <both\\|code\\|confluence>\` | Source de vérité pour les prochains \`sync\`. Défaut : \`both\`. N'affecte pas cette publication (toujours code → Confluence) |
 
 ### \`codoc tree\`
@@ -97,9 +97,8 @@ Simule pull puis publish de chaque page (sans rien modifier) et mesure ce que la
 | \`docs[].codocId\` | Lien stable yaml ↔ lock |
 | \`docs[].path\` | Chemin du \`.md\` (ou glob \`/**\`) |
 | \`docs[].maintainedIn\` | \`both\` (défaut si absent), \`code\` ou \`confluence\` |
-| \`docs[].generateSummary\` | Génère le sommaire (macro toc) en haut de page - pages publiées depuis le code (\`code\`, \`both\`) (défaut : \`true\`) |
 | \`mergeTool\` | Outil de résolution des conflits du \`sync\` (\`both\`) : \`vscode\`, \`idea\`, \`none\` (édition manuelle des marqueurs) ou commande avec \`$BASE $LOCAL $REMOTE $MERGED\`. Surchargé par \`CODOC_MERGE_TOOL\`. Défaut : VS Code s'il est dans le PATH, sinon \`none\` |
-| \`docs[].confluence.title\` | Titre de la page (défaut : \`# H1\` du fichier) |
+| \`docs[].confluence.title\` | Titre de la page si le .md n'a pas de \`# Titre\` en tête (le H1 de tête prime) |
 
 ## Identifiants - \`.env-codoc\`
 

@@ -8,7 +8,7 @@ import {confluenceStorageToMarkdown} from '../confluenceToMarkdown/index.js'
 import {drawioPngFilenames, simulateDrawioBlocksAsImages} from '../confluenceToMarkdown/diagrams/drawio-diagrams.js'
 import {ConfluencePageOptions, renderConfluencePage} from '../markdownToConfluence/index.js'
 import {restoreInlineCommentMarkers} from '../shared/inline-comments.js'
-import {compareStorage, FidelityReport, hasCodocBanner} from './fidelity.js'
+import {compareStorage, FidelityReport} from './fidelity.js'
 
 export interface RoundTripOptions {
   /** Chemin (relatif au projet) du .md qu'écrirait le pull. */
@@ -20,8 +20,6 @@ export interface RoundTripOptions {
   drawio: DrawioConfig
   jira?: JiraLinkConfig
   gitlab?: {baseUrl?: string; branch?: string}
-  /** Sommaire (toc) ajouté au publish (défaut : true, comme `codoc.yaml`). */
-  generateSummary?: boolean
   resolveMdLink?: ConfluencePageOptions['resolveMdLink']
 }
 
@@ -34,8 +32,6 @@ export interface RoundTripAudit extends FidelityReport {
   markdownStable: boolean
   /** Si instable : première ligne qui diffère entre le .md tiré et le .md re-tiré après publish. */
   markdownDrift?: {line: number; pulled: string; repulled: string}
-  /** true si le publish ajouterait le bandeau « Généré le … » (absent de la page d'origine). */
-  bannerAdded: boolean
 }
 
 function pullMarkdown(storageXml: string, opts: RoundTripOptions): string {
@@ -62,9 +58,8 @@ export function auditStorageRoundTrip(storageXml: string, opts: RoundTripOptions
     drawio: opts.drawio,
     sourceFile: opts.sourceFile,
     jira: opts.jira,
+    siteUrl: opts.baseUrl,
     gitlab: opts.gitlab,
-    generatedAt: 'audit',
-    generateSummary: opts.generateSummary ?? true,
     resolveMdLink: opts.resolveMdLink,
     imgRelPath: opts.imgRelPath,
     // Le vrai pull écrit un .drawio à côté de chaque PNG de diagramme : le publish republie la macro.
@@ -79,6 +74,5 @@ export function auditStorageRoundTrip(storageXml: string, opts: RoundTripOptions
     republished,
     markdownStable: repulled === markdown,
     markdownDrift: repulled === markdown ? undefined : firstLineDiff(markdown, repulled),
-    bannerAdded: !hasCodocBanner(storageXml),
   }
 }

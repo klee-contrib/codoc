@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import {describe, it} from 'node:test'
 
-import {parseMergeTool} from '../../../src/services/merge/merge-tool.js'
+import {hostEditorCli, mergeSideFiles, parseMergeTool} from '../../../src/services/merge/merge-tool.js'
 import {hasConflictMarkers, threeWayMerge} from '../../../src/services/merge/three-way.js'
 
 describe('threeWayMerge', () => {
@@ -33,12 +36,30 @@ describe('hasConflictMarkers', () => {
   it('ignore un souligné setext ou du texte ordinaire', () => {
     assert.ok(!hasConflictMarkers('Titre\n=======\ntexte <<<<<<<< x\n'))
   })
+
+  it("ignore un exemple de conflit git dans un bloc de code, pas un conflit codoc", () => {
+    const example = '```diff\n<<<<<<< HEAD\na\n=======\nb\n>>>>>>> feature\n```\n'
+    assert.ok(!hasConflictMarkers(`Exemple :\n\n${example}\nfin\n`))
+    assert.ok(!hasConflictMarkers('~~~~\n```\n<<<<<<< HEAD\n```\n~~~~\n'), 'clôture plus courte ou d’un autre type : bloc toujours ouvert')
+    assert.ok(hasConflictMarkers(`${example}<<<<<<< HEAD\n`), 'hors bloc : compte')
+    assert.ok(hasConflictMarkers('```ts\n<<<<<<< local\nx\n=======\ny\n>>>>>>> confluence\n```\n'), 'conflit codoc dans du code')
+  })
+})
+
+describe('hostEditorCli', () => {
+  it('reconnaît le terminal intégré de Kiro ou de VS Code', () => {
+    assert.strictEqual(hostEditorCli({TERM_PROGRAM: 'vscode', VSCODE_GIT_ASKPASS_NODE: 'C:\\Programs\\Kiro\\Kiro.exe'}), 'kiro')
+    assert.strictEqual(hostEditorCli({TERM_PROGRAM: 'vscode', VSCODE_GIT_ASKPASS_NODE: 'C:\\VS Code\\Code.exe'}), 'code')
+    assert.strictEqual(hostEditorCli({TERMINAL_EMULATOR: 'JetBrains-JediTerm'}), 'idea')
+    assert.strictEqual(hostEditorCli({}), undefined)
+  })
 })
 
 describe('parseMergeTool', () => {
   it('reconnaît les outils connus', () => {
-    assert.deepStrictEqual(parseMergeTool('VSCode'), {kind: 'vscode'})
-    assert.deepStrictEqual(parseMergeTool('intellij'), {kind: 'idea'})
+    assert.deepStrictEqual(parseMergeTool('VSCode'), {kind: 'vscode', cli: 'code'})
+    assert.deepStrictEqual(parseMergeTool('Kiro'), {kind: 'vscode', cli: 'kiro'})
+    assert.deepStrictEqual(parseMergeTool('intellij'), {kind: 'idea', cli: 'idea'})
     assert.deepStrictEqual(parseMergeTool('none'), {kind: 'none'})
   })
 
@@ -52,5 +73,23 @@ describe('parseMergeTool', () => {
       kind: 'custom',
       command: 'meld $LOCAL $BASE $REMOTE -o $MERGED',
     })
+  })
+})
+
+describe('mergeSideFiles', () => {
+  it("n'écrase pas une doc existante nommée comme une version de merge", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'codoc-side-'))
+    try {
+      const md = path.join(dir, 'x.md')
+      assert.strictEqual(mergeSideFiles(md).local, path.join(dir, 'x.local.md'))
+      fs.writeFileSync(path.join(dir, 'x.confluence.md'), 'doc réelle')
+      const files = mergeSideFiles(md)
+      assert.deepStrictEqual(
+        [files.local, files.base, files.remote].map((f) => path.basename(f)),
+        ['x.2.local.md', 'x.2.base.md', 'x.2.confluence.md'],
+      )
+    } finally {
+      fs.rmSync(dir, {recursive: true, force: true})
+    }
   })
 })

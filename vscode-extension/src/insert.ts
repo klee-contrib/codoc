@@ -5,7 +5,7 @@ import {
   COMPONENT_CATEGORIES,
   type CodocComponent,
   escapeSnippetText,
-} from "../../src/services/conversion/shared/component-catalog.js";
+} from "../../src/editor-support/component-catalog.js";
 import { isBlankLine } from "./markdown-lines.js";
 
 /**

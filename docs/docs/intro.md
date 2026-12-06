@@ -20,5 +20,7 @@ codoc --version
 
 ## Pour aller plus loin
 
-- [Commandes](./commandes) : `init`, `sync`, `pull`, `publish`, `tree`
-- [Configuration](./configuration) : `codoc.yaml`, identifiants, `codoc.lock`
+- [Commandes](./commandes) : `init`, `agent-context`, `sync`, `pull`, `publish`, `tree`, `get-url-from`, `audit-conversion`, usage en CI
+- [Syntaxe des composants](./composants) : panneaux, colonnes, sommaire, extraits, largeur des blocs, graphiques vivants…
+- [Extensions d'éditeur](./editeurs) : éditeur visuel VS Code / Kiro et IntelliJ
+- [Configuration](./configuration) : `codoc.yaml`, mise à jour automatique, identifiants, `codoc.lock`

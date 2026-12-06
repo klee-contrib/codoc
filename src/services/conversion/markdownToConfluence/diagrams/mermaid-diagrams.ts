@@ -4,7 +4,7 @@ import {preserveAsSentinel} from '../../shared/preserved-macros.js'
 import {structuredMacro} from '../../shared/confluence-macro-builder.js'
 import {toGitlabFileUrl} from '../../shared/gitlab-url.js'
 import {MdLinkResolver, resolveConfluencePageLink} from '../../shared/confluence-page-link.js'
-import {escapeXml} from '../../shared/xml-escaping.js'
+import {decodeHtmlEntities, escapeXml} from '../../shared/xml-escaping.js'
 import {mermaidToDrawio} from './mermaid-to-drawio.js'
 
 /** Macro draw.io référençant `filename` - diagramName ET attachment doivent porter le nom exact, sinon « fichier introuvable ». */
@@ -16,6 +16,39 @@ export function buildDrawioMacro(filename: string, cfg: DrawioConfig): string {
   ]
   if (cfg.width) params.push(['width', String(cfg.width)])
   return structuredMacro(cfg.macroName, {schemaVersion: true, params})
+}
+
+/**
+ * Rattache les macros draw.io générées à leur pièce jointe téléversée, comme le fait l'app draw.io :
+ * `pageId` (page qui porte la pièce jointe), `baseUrl` (wiki) et `revision` (version de la pièce jointe).
+ * Sans eux, Confluence Cloud affiche « Le fichier est introuvable ».
+ * Ex. macro `diagramName=Archi.drawio` + `{pageId: "42", baseUrl: "https://x.net/wiki", revisions: {Archi.drawio → 3}}`
+ * → paramètres `pageId=42`, `baseUrl=https://x.net/wiki`, `revision=3` ajoutés. Macros déjà rattachées : inchangées.
+ */
+export function linkDrawioMacros(
+  xml: string,
+  macroName: string,
+  ref: {pageId: string; baseUrl: string; revisions: ReadonlyMap<string, number>},
+): string {
+  const macroRe = new RegExp(
+    `(<ac:structured-macro ac:name="${macroName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"[^>]*>)([\\s\\S]*?)(</ac:structured-macro>)`,
+    'g',
+  )
+  return xml.replace(macroRe, (full, open: string, inner: string, close: string) => {
+    if (/ac:name="pageId"/.test(inner)) return full
+    const name = inner.match(/<ac:parameter ac:name="diagramName">([^<]*)<\/ac:parameter>/)?.[1]
+    if (name === undefined) return full
+    const revision = ref.revisions.get(decodeHtmlEntities(name))
+    if (revision === undefined) return full
+    const added = [
+      ['pageId', escapeXml(ref.pageId)],
+      ['baseUrl', escapeXml(ref.baseUrl)],
+      ['revision', String(revision)],
+    ]
+      .map(([k, v]) => `\n  <ac:parameter ac:name="${k}">${v}</ac:parameter>`)
+      .join('')
+    return `${open}${inner.replace(/\n?$/, '')}${added}\n${close}`
+  })
 }
 
 export interface DrawioAttachment {

@@ -7,7 +7,7 @@ import {
   SPECIAL_CODE_BLOCKS,
   STATUS_COLOURS,
   describeCodeLanguage,
-} from "../../src/services/conversion/shared/component-catalog.js";
+} from "../../src/editor-support/component-catalog.js";
 import { isAtlassianEmoji } from "../../src/services/conversion/shared/emoticons.js";
 import { LAYOUT_CELL_COUNTS, LAYOUT_MODES } from "../../src/services/conversion/shared/layouts.js";
 import { componentDoc, shortDoc } from "./docs.js";

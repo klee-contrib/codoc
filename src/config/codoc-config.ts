@@ -2,6 +2,7 @@ import {
   AppConfig,
   DocEntryConfig,
   GitLabConfig,
+  MAINTAINED_IN,
   MaintainedIn,
 } from '../types/codoc-types.js'
 import {hasNoAtlassianEnvironments, parseAtlassianEnvironments} from './codoc-config-atlassian.js'
@@ -17,11 +18,15 @@ export {onlySingleEnv, resolveDocEnvironmentByKey as resolveDocEnvironment} from
 
 let cache: AppConfig | undefined
 
-// Valeur yaml (ou saisie) → MaintainedIn ; absente/inconnue → `both` (maintenue des deux côtés).
-// Ex. `parseMaintainedIn("Code")` → `"code"`, `parseMaintainedIn(undefined)` → `"both"`
+// Valeur yaml (ou saisie) → MaintainedIn ; absente/vide → `both` (maintenue des deux côtés).
+// Une valeur inconnue (faute de frappe) est une erreur : la prendre pour `both` changerait le sens de la synchro.
+// Ex. `parseMaintainedIn("Code")` → `"code"`, `parseMaintainedIn(undefined)` → `"both"`, `"cod"` → erreur
 export function parseMaintainedIn(raw: string | undefined): MaintainedIn {
   const v = raw?.trim().toLowerCase()
-  return v === 'code' || v === 'confluence' ? v : 'both'
+  if (!v) return 'both'
+  const known = MAINTAINED_IN.find((m) => m === v)
+  if (known) return known
+  throw new Error(`maintainedIn invalide : « ${raw} » (attendu : ${MAINTAINED_IN.join(', ')})`)
 }
 
 function parseGitlab(raw: RawGitLab | undefined): GitLabConfig {
@@ -44,7 +49,6 @@ function parseDocs(raw: RawDocEntry[] | undefined): DocEntryConfig[] {
     imagesDir: doc.imagesDir,
     keywords: asStringList(doc.keywords),
     keywordOverrides: parseKeywordOverrides(doc.keywordOverrides),
-    generateSummary: doc.generateSummary ?? true,
     confluence: {
       title: doc.confluence?.title,
       parentPageId: doc.confluence?.parentPageId?.toString(),

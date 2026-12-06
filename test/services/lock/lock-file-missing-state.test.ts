@@ -1,3 +1,4 @@
+import './temp-project-root.js'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {describe, it} from 'node:test'

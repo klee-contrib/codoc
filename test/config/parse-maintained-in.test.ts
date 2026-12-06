@@ -5,10 +5,14 @@ import {parseMaintainedIn} from '../../src/config/codoc-config.js'
 import {hashContent} from '../../src/services/lock/lock-file.js'
 
 describe('parseMaintainedIn', () => {
-  it('absent ou inconnu → both', () => {
+  it('absent ou vide → both', () => {
     assert.strictEqual(parseMaintainedIn(undefined), 'both')
-    assert.strictEqual(parseMaintainedIn('both'), 'both')
-    assert.strictEqual(parseMaintainedIn('autre'), 'both')
+    assert.strictEqual(parseMaintainedIn('  '), 'both')
+    assert.strictEqual(parseMaintainedIn('Both'), 'both')
+  })
+
+  it('valeur inconnue → erreur explicite (jamais prise pour both)', () => {
+    assert.throws(() => parseMaintainedIn('cod'), /maintainedIn invalide : « cod »/)
   })
 
   it('code / confluence, insensible à la casse', () => {

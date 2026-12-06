@@ -40,7 +40,7 @@ export default class Publish extends Command {
     }),
     title: Flags.string({
       description:
-        'Titre de la page Confluence (fichier unique uniquement). Par défaut : celui de la config existante, sinon le H1 du fichier.',
+        'Titre de la page Confluence (fichier unique uniquement), utilisé si le .md n\'a pas de « # Titre » en tête : sinon ce H1 fait le titre.',
     }),
     prefix: Flags.string({
       description:

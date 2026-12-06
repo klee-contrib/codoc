@@ -81,6 +81,7 @@ export const INPUTS = {
     label: 'Préfixe du titre',
     message: 'Préfixe du titre de la page Confluence (optionnel) :',
     fix: '--prefix <préfixe>',
+    keepSpaces: true,
   },
   maintainedIn: {
     kind: 'select',
@@ -260,15 +261,6 @@ export const syncDecisions = {
     kind: 'confirm',
     label: `Doc locale "${sourceFile}" supprimée`,
     message: `⚠️  "${sourceFile}" a été supprimée localement. Supprimer aussi la page Confluence "${title}" ? (non → la doc locale sera régénérée)`,
-    fix: SYNC_CONFIRM_FIX,
-  }),
-  /** maintainedIn both : diagramme draw.io (.drawio local) modifié en local et sur Confluence. */
-  bothDrawioConflict: (sourceFile: string, drawioFile: string): ConfirmInput => ({
-    kind: 'confirm',
-    label: `Diagramme ${drawioFile} modifié des deux côtés`,
-    message:
-      `⚠️  ${sourceFile} : le diagramme "${drawioFile}" a été modifié en local ET sur Confluence. Garder la version locale ?\n` +
-      `   (oui → publiée à la place de celle de Confluence ; non → version Confluence reprise en local)`,
     fix: SYNC_CONFIRM_FIX,
   }),
 }

@@ -1,15 +1,15 @@
 // Catalogue des composants Confluence écrits en Markdown (sens publish) : source unique des snippets, menus,
 // autocomplétion et survols de l'extension VS Code / Kiro (cf. vscode-extension/). Données pures, sans dépendance,
 // vérifiées par test : le snippet de chaque composant, développé avec ses valeurs par défaut, doit bien produire
-// la macro annoncée (cf. test/services/conversion/shared/component-catalog.test.ts).
+// la macro annoncée (cf. test/editor-support/component-catalog.test.ts).
 //
 // `body` suit la syntaxe des snippets VS Code : `${1:défaut}`, `${1|a,b|}` (choix), `$1` (miroir), `$0` (curseur final),
 // `${CURRENT_YEAR}` (variable). `$`, `}` et `\` littéraux s'écrivent `\$`, `\}`, `\\`.
 
-import { CODE_LANGUAGE_ALIASES, CONFLUENCE_CODE_LANGUAGES } from "../markdownToConfluence/languages.js";
-import { ATLASSIAN_EMOJI_NAMES } from "./emoticons.js";
-import { LAYOUT_CELL_COUNTS, LAYOUT_MODES } from "./layouts.js";
-import { NATIVE_QUOTE_MARKER, PANEL_MARKERS } from "./macro-types.js";
+import { CODE_LANGUAGE_ALIASES, CONFLUENCE_CODE_LANGUAGES } from "../services/conversion/shared/languages.js";
+import { ATLASSIAN_EMOJI_NAMES } from "../services/conversion/shared/emoticons.js";
+import { LAYOUT_CELL_COUNTS, LAYOUT_MODES } from "../services/conversion/shared/layouts.js";
+import { macroForMarker, NATIVE_QUOTE_MARKER, PANEL_MARKERS } from "../services/conversion/shared/macro-types.js";
 
 export type ComponentCategory = "Panneaux" | "Mise en page" | "Texte et liens" | "Blocs" | "Jira et rapports";
 
@@ -49,17 +49,30 @@ const choice = (values: readonly string[]): string => values.join(",");
 const layoutTypesWith = (cells: number): string[] =>
   Object.entries(LAYOUT_CELL_COUNTS).filter(([, n]) => n === cells).map(([type]) => type);
 
-const COMMON_LANGUAGES = ["bash", "javascript", "json", "yaml", "sql", "java", "python", "xml", "powershell", "none"];
+const COMMON_LANGUAGES = ["bash", "javascript", "typescript", "json", "yaml", "sql", "java", "python", "xml", "powershell", "none"];
 const CODE_LANGUAGE_CHOICES = [...COMMON_LANGUAGES, ...CONFLUENCE_CODE_LANGUAGES.filter((l) => !COMMON_LANGUAGES.includes(l))];
 
 /** Panneaux `> [marqueur Titre]` : libellé et rendu Confluence, par marqueur (cf. macro-types.ts). */
-export const PANEL_INFO: Readonly<Record<string, { label: string; confluence: string; title: boolean }>> = {
-  info: { label: "Panneau Info", confluence: "macro `info` (panneau bleu)", title: true },
-  success: { label: "Panneau Réussite", confluence: "macro `tip` (panneau vert)", title: true },
-  warning: { label: "Panneau Avertissement", confluence: "macro `note` (panneau jaune)", title: true },
-  error: { label: "Panneau Erreur", confluence: "macro `warning` (panneau rouge)", title: true },
-  note: { label: "Panneau Note", confluence: "panneau note violet (extension ADF, sans titre)", title: false },
+/** Libellé et couleur de chaque panneau ; la macro Confluence vient de `macroForMarker` (macro-types). */
+const PANEL_LOOK: Readonly<Record<string, { label: string; color: string }>> = {
+  info: { label: "Panneau Info", color: "bleu" },
+  success: { label: "Panneau Réussite", color: "vert" },
+  warning: { label: "Panneau Avertissement", color: "jaune" },
+  error: { label: "Panneau Erreur", color: "rouge" },
+  note: { label: "Panneau Note", color: "violet" },
 };
+
+/** Ex. `PANEL_INFO.warning` → `{label: "Panneau Avertissement", confluence: "macro `note` (panneau jaune)", title: true}`. */
+export const PANEL_INFO: Readonly<Record<string, { label: string; confluence: string; title: boolean }>> = Object.fromEntries(
+  PANEL_MARKERS.map((marker) => {
+    const { label, color } = PANEL_LOOK[marker] ?? { label: `Panneau ${marker}`, color: "" };
+    const macro = macroForMarker(marker);
+    const confluence = macro
+      ? `macro \`${macro}\` (panneau ${color})`
+      : `panneau ${marker} ${color} (extension ADF, sans titre)`;
+    return [marker, { label, confluence, title: macro !== undefined }];
+  }),
+);
 
 const panelComponents: CodocComponent[] = PANEL_MARKERS.map((marker) => {
   const info = PANEL_INFO[marker];
@@ -148,6 +161,17 @@ export const CODOC_COMPONENTS: readonly CodocComponent[] = [
     block: true,
   },
   {
+    id: "toc",
+    category: "Mise en page",
+    label: "Sommaire",
+    description:
+      "Sommaire des titres de la page. La liste entre les marqueurs est régénérée à l'enregistrement par l'extension et au pull ; " +
+      "le publish l'ignore et pose la macro. Paramètres facultatifs de la macro : `maxLevel=3`, `minLevel=2`, `style=none`, `type=flat`…",
+    confluence: "macro `toc`",
+    body: ["<!-- toc maxLevel=${1|3,2,4,5,6|} -->", "", "<!-- /toc -->$0"],
+    block: true,
+  },
+  {
     id: "excerpt",
     category: "Mise en page",
     label: "Extrait",
@@ -210,7 +234,8 @@ export const CODOC_COMPONENTS: readonly CodocComponent[] = [
     label: "Lien vers une page Confluence",
     description:
       "Lien vers une page par son titre. Espace facultatif (`confluence-page:Titre` = même espace), ancre facultative (`#Section`). " +
-      "Les `<…>` autorisent espaces et crochets dans le titre. Un lien relatif vers un autre `.md` publié fonctionne aussi.",
+      "Les `<…>` autorisent espaces et crochets dans le titre. Un lien relatif vers un autre `.md` publié fonctionne aussi, " +
+      "comme une URL de page du même site (`https://…/wiki/spaces/…/pages/…`), convertie au publish si la page est accessible.",
     confluence: "`<ac:link><ri:page>`",
     body: ["[${1:libellé}](<confluence-page://${2:ESPACE}/${3:Titre de la page}>)"],
     block: false,
@@ -248,7 +273,7 @@ export const CODOC_COMPONENTS: readonly CodocComponent[] = [
     id: "code",
     category: "Blocs",
     label: "Bloc de code",
-    description: `Macro code avec numéros de ligne. Langages Confluence : ${CONFLUENCE_CODE_LANGUAGES.join(", ")}. Alias acceptés (ex. \`ts\` → javascript) ; langage inconnu → \`none\`.`,
+    description: `Macro code avec numéros de ligne. Langages Confluence : ${CONFLUENCE_CODE_LANGUAGES.join(", ")}. Alias acceptés (ex. \`ts\` → typescript) ; langage inconnu → \`none\`.`,
     confluence: "macro `code`",
     body: [`\`\`\`\${1|${choice(CODE_LANGUAGE_CHOICES)}|}`, "${0:code}", "```"],
     block: true,
@@ -315,7 +340,7 @@ export const SPECIAL_CODE_BLOCKS: Readonly<Record<string, string>> = {
   "eazybi-report": "Rapport eazyBI (JSON) → macro `jira-report-gadget`",
 };
 
-/** Langage d'un bloc de code tel que publié : `{confluence: "javascript", alias: true}` pour `ts`. */
+/** Langage d'un bloc de code tel que publié : `{confluence: "typescript", known: true}` pour `ts`. */
 export function describeCodeLanguage(lang: string): { confluence: string; known: boolean } {
   const normalized = lang.trim().toLowerCase();
   const mapped = CODE_LANGUAGE_ALIASES[normalized] ?? normalized;

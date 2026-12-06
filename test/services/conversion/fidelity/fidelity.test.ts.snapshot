@@ -588,21 +588,15 @@ exports[`aller-retour pull → publish sur le corpus > layouts 1`] = `
 
 exports[`aller-retour pull → publish sur le corpus > line-start-escape-mid-line 1`] = `
 {
-  "verdict": "format",
-  "score": 0.5,
+  "verdict": "identical",
+  "score": 1,
   "markdownStable": true,
   "features": [],
   "text": {
     "lost": [],
     "added": []
   },
-  "changes": [
-    {
-      "kind": "modified",
-      "before": "…><span style=\\"color:#ff5630\\">*[- </span>-]=&gt; x</strong></p>",
-      "after": "…><span style=\\"color:#ff5630\\">*{+</span> +}=&gt; x</strong></p>"
-    }
-  ]
+  "changes": []
 }
 `;
 
@@ -679,11 +673,6 @@ exports[`aller-retour pull → publish sur le corpus > macro-code-no-lang 1`] = 
   "markdownStable": true,
   "features": [
     {
-      "feature": "macro:code@language",
-      "before": 0,
-      "after": 1
-    },
-    {
       "feature": "macro:code@linenumbers",
       "before": 0,
       "after": 1
@@ -697,7 +686,7 @@ exports[`aller-retour pull → publish sur le corpus > macro-code-no-lang 1`] = 
     {
       "kind": "modified",
       "before": "…red-macro ac:name=\\"code\\"><ac:plain-text-body>texte brut</ac:…",
-      "after": "…red-macro ac:name=\\"code\\"><ac:p{+arameter ac:name=\\"language\\">none</ac:parameter><ac:parameter ac:name=\\"linenumbers\\">true</ac:parameter><ac:p+}lain-text-body>texte brut</ac:…"
+      "after": "…red-macro ac:name=\\"code\\"><ac:p{+arameter ac:name=\\"linenumbers\\">true</ac:parameter><ac:p+}lain-text-body>texte brut</ac:…"
     }
   ]
 }
@@ -1067,138 +1056,57 @@ exports[`aller-retour pull → publish sur le corpus > table-colgroup-layout 1`]
 
 exports[`aller-retour pull → publish sur le corpus > table-colgroup-rowspan-status 1`] = `
 {
-  "verdict": "format",
-  "score": 0,
-  "markdownStable": false,
-  "markdownDrift": {
-    "line": 2,
-    "pulled": "<colgroup><col style=\\"width: 100.0px;\\"><col style=\\"width: 200.0px;\\"></colgroup>",
-    "repulled": "<tbody>"
-  },
-  "features": [
-    {
-      "feature": "col",
-      "before": 2,
-      "after": 0
-    },
-    {
-      "feature": "style:width",
-      "before": 2,
-      "after": 0
-    },
-    {
-      "feature": "colgroup",
-      "before": 1,
-      "after": 0
-    }
-  ],
+  "verdict": "identical",
+  "score": 1,
+  "markdownStable": true,
+  "features": [],
   "text": {
     "lost": [],
     "added": []
   },
-  "changes": [
-    {
-      "kind": "modified",
-      "before": "<table><[-colgroup><col style=\\"width:100.0px\\"/><col style=\\"width:200.0px\\"/></colgroup><-]tbody><tr><td rowspan=\\"2\\">x</t…",
-      "after": "<table><tbody><tr><td rowspan=\\"2\\">x</t…"
-    }
-  ]
+  "changes": []
 }
 `;
 
 exports[`aller-retour pull → publish sur le corpus > task-list-nested 1`] = `
 {
-  "verdict": "format",
-  "score": 0,
+  "verdict": "identical",
+  "score": 1,
   "markdownStable": true,
-  "features": [
-    {
-      "feature": "span",
-      "before": 0,
-      "after": 3
-    },
-    {
-      "feature": "span[class]",
-      "before": 0,
-      "after": 3
-    }
-  ],
+  "features": [],
   "text": {
     "lost": [],
     "added": []
   },
-  "changes": [
-    {
-      "kind": "modified",
-      "before": "…/ac:task-status><ac:task-body>[-Tache 1</ac:task-body></ac:task><ac:task><ac:task-id>2</ac:task-id><ac:task-status>complete</ac:task-status><ac:task-body>Tache 2</ac:task-body></ac:task><ac:task-list><ac:task><ac:task-id>3</ac:task-id><ac:task-status>incomplete</ac:task-status><ac:task-body>Sous tache 1-]</ac:task-body></ac:task></ac:…",
-      "after": "…/ac:task-status><ac:task-body>{+<span class=\\"placeholder-inline-tasks\\">Tache 1</span></ac:task-body></ac:task><ac:task><ac:task-id>2</ac:task-id><ac:task-status>complete</ac:task-status><ac:task-body><span class=\\"placeholder-inline-tasks\\">Tache 2</span></ac:task-body></ac:task><ac:task-list><ac:task><ac:task-id>3</ac:task-id><ac:t…+}</ac:task-body></ac:task></ac:…"
-    }
-  ]
+  "changes": []
 }
 `;
 
 exports[`aller-retour pull → publish sur le corpus > task-list-simple 1`] = `
 {
-  "verdict": "format",
-  "score": 0,
+  "verdict": "identical",
+  "score": 1,
   "markdownStable": true,
-  "features": [
-    {
-      "feature": "span[class]",
-      "before": 1,
-      "after": 2
-    }
-  ],
+  "features": [],
   "text": {
     "lost": [],
     "added": []
   },
-  "changes": [
-    {
-      "kind": "modified",
-      "before": "…ask-status><ac:task-body><span>Tache 2</span></ac:task-body>…",
-      "after": "…ask-status><ac:task-body><span{+ class=\\"placeholder-inline-tasks\\"+}>Tache 2</span></ac:task-body>…"
-    }
-  ]
+  "changes": []
 }
 `;
 
 exports[`aller-retour pull → publish sur le corpus > task-list-uuid-formats 1`] = `
 {
-  "verdict": "content",
-  "score": 0,
+  "verdict": "identical",
+  "score": 1,
   "markdownStable": true,
-  "features": [
-    {
-      "feature": "ac:task-uuid",
-      "before": 1,
-      "after": 0
-    },
-    {
-      "feature": "span",
-      "before": 0,
-      "after": 2
-    },
-    {
-      "feature": "span[class]",
-      "before": 0,
-      "after": 2
-    }
-  ],
+  "features": [],
   "text": {
-    "lost": [
-      "uuid",
-      "child"
-    ],
+    "lost": [],
     "added": []
   },
-  "changes": [
-    {
-      "kind": "modified",
-      "before": "…/ac:task-status><ac:task-body>[-A</ac:task-body></ac:task><ac:task><ac:task-uuid>uuid-child</ac:task-uuid><ac:task-id>2</ac:task-id><ac:task-status>complete</ac:task-status><ac:task-body>B-]</ac:task-body></ac:task></ac:…",
-      "after": "…/ac:task-status><ac:task-body>{+<span class=\\"placeholder-inline-tasks\\">A</span></ac:task-body></ac:task><ac:task><ac:task-id>2</ac:task-id><ac:task-status>complete</ac:task-status><ac:task-body><span class=\\"placeholder-inline-tasks\\">B</span>+}</ac:task-body></ac:task></ac:…"
-    }
-  ]
+  "changes": []
 }
 `;
 
@@ -1274,7 +1182,7 @@ exports[`aller-retour pull → publish sur le corpus > toc-macro 1`] = `
   "markdownStable": true,
   "toc": {
     "before": 1,
-    "after": 0
+    "after": 1
   },
   "features": [],
   "text": {
@@ -1292,7 +1200,7 @@ exports[`aller-retour pull → publish sur le corpus > toc-self-closing 1`] = `
   "markdownStable": true,
   "toc": {
     "before": 1,
-    "after": 0
+    "after": 1
   },
   "features": [],
   "text": {
@@ -1457,7 +1365,7 @@ exports[`aller-retour pull → publish sur le corpus > whiteboard-unknown-macro 
 exports[`rapport d’audit > rapport markdown 1`] = `
 # Audit de conversion codoc
 
-> Simulation pull (Confluence → .md) puis publish (.md → Confluence) de chaque page, sans rien modifier. Généré le 27/11/2026 10:00:00.
+> Simulation pull (Confluence → .md) puis publish (.md → Confluence) de chaque page, sans rien modifier.
 >
 > Fidélité = part des blocs conservés à l’identique. \`format\` : même texte, mise en forme ou macros modifiées ; \`content\` : texte modifié. Dans les diffs, \`[-…-]\` est perdu et \`{+…+}\` ajouté par le publish.
 
@@ -1499,7 +1407,6 @@ exports[`rapport d’audit > rapport markdown 1`] = `
 - Blocs : 1 → 1 (0 identique(s), 1 modifié(s), 0 supprimé(s), 0 ajouté(s))
 - Texte : 0 mot(s), 0 perdu(s), 0 ajouté(s)
 - Markdown stable (re-pull après publish = pull) : oui
-- Bandeau « Généré le » ajouté au publish : oui
 
 ### Fonctionnalités modifiées
 
@@ -1524,8 +1431,7 @@ exports[`rapport d’audit > rapport markdown 1`] = `
 - Blocs : 1 → 1 (0 identique(s), 1 modifié(s), 0 supprimé(s), 0 ajouté(s))
 - Texte : 2 mot(s), 0 perdu(s), 0 ajouté(s)
 - Markdown stable (re-pull après publish = pull) : **non** (diffère dès la ligne 4)
-- Bandeau « Généré le » ajouté au publish : oui
-- Sommaire (toc, hors score) : ajouté par le publish (\`generateSummary\`)
+- Sommaire (toc, hors score) : ajouté par le publish
 
 \`\`\`\`diff
 - \`\`\`

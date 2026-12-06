@@ -3,16 +3,23 @@
 
 import path from 'path'
 
-import {pageUrl} from '../../clients/confluence/utils/confluence-url.js'
+import {pageUrl, wikiBase} from '../../clients/confluence/utils/confluence-url.js'
 import {syncDecisions} from '../../config/codoc-inputs.js'
 import {renderConfluencePage} from '../../services/conversion/markdownToConfluence/index.js'
+import {hasConflictMarkers} from '../../services/merge/three-way.js'
+import {linkDrawioMacros} from '../../services/conversion/markdownToConfluence/diagrams/mermaid-diagrams.js'
+import {retargetPageLinks} from '../../services/conversion/shared/page-link-ref.js'
+import {parsePageUrl, PageRelocation, relocatePageUrls} from '../../services/conversion/shared/page-link-url.js'
 import {restoreInlineCommentMarkers} from '../../services/conversion/shared/inline-comments.js'
-import {findLockedRef, LockChild, makePageState, PageState, PublishState} from '../../services/lock/lock-file.js'
+import {stripH1} from '../../services/conversion/shared/page-title.js'
+import {pageWidth} from '../../services/conversion/shared/page-width.js'
+import {findLockedRef, findSourceByPageId, LockChild, makePageState, PageState, PublishState} from '../../services/lock/lock-file.js'
 import {log} from '../../services/log/logger.js'
 import {ConfirmInput} from '../../services/resolve-inputs.js'
 import {AppConfig, ConfluenceConfig} from '../../types/codoc-types.js'
 import {DocTarget} from '../shared/list-documents.js'
 import {EnvRegistry} from '../shared/confluence-client-registry.js'
+import {urlsToPageLinksVia} from '../shared/page-link-urls.js'
 import {fetchPageOrUndefined} from '../shared/fetch-page.js'
 import {docSourceMarks, DocSourceMarks, localDrawioReader} from '../shared/local-drawio-files.js'
 import {imgRelPathFor, renderRemotePageToLocal} from '../shared/render-remote-page.js'
@@ -28,7 +35,6 @@ import {createOrEnsureFolder} from '../../services/confluence/folders.js'
 
 export interface SyncCtx {
   config: AppConfig
-  generatedAt: string
   registry: EnvRegistry
   envByKey: Map<string, ConfluenceConfig>
   now: string
@@ -59,23 +65,65 @@ export async function pageMeta(
 }
 
 // Convertit un .md (DocTarget) en XML Confluence + pièces jointes draw.io.
-function renderTarget(
+async function renderTarget(
   ctx: SyncCtx,
+  client: ConfluenceClient,
   t: DocTarget,
-): {xml: string; attachments: Array<{filename: string; content: string}>} {
+): Promise<{xml: string; attachments: Array<{filename: string; content: string}>}> {
+  if (hasConflictMarkers(t.markdown)) {
+    throw new Error(`${t.sourceFile} contient des marqueurs de conflit (<<<<<<< / >>>>>>>) : résous-les avant de publier.`)
+  }
   const {jira, drawio} = t.env
-  return renderConfluencePage(t.markdown, {
+  // H1 de tête = titre de la page (t.title), pas répété dans le corps.
+  const rendered = renderConfluencePage(stripH1(t.markdown), {
     diagramBaseName: path.basename(t.sourceFile, '.md'),
     drawio,
     sourceFile: t.sourceFile,
     jira: jira.serverId || jira.server ? jira : undefined,
+    siteUrl: t.env.baseUrl,
     gitlab: {baseUrl: ctx.config.gitlab.baseUrl, branch: ctx.defaultBranch},
-    generatedAt: ctx.generatedAt,
-    generateSummary: t.generateSummary,
     resolveMdLink: (sourceFile) => findLockedRef(ctx.lock, t.env.key, sourceFile)?.confluenceUrl,
     imgRelPath: imgRelPathFor(t.sourceFile, t.imagesDir),
-    readLocalDrawio: localDrawioReader(t.imagesDir),
+    readLocalDrawio: localDrawioReader(t.imagesDir, t),
   })
+  // URL d'une page du lot (publiée ailleurs) → sa page sur cet env ; puis URL vers des pages accessibles du même
+  // site → liens de page Confluence, seulement maintenant (pas au pull).
+  const xml = await urlsToPageLinksVia(client, relocatePageUrls(rendered.xml, pageRelocator(ctx, t.env)))
+  return {...rendered, xml: retargetPageLinks(xml, prefixedTitles(ctx, t.env.key), t.env.spaceKey)}
+}
+
+/**
+ * URL d'une page d'un environnement configuré dont le .md (retrouvé par le lock) est aussi publié sur `env` → cette
+ * page-là : les liens entre pages d'un dossier survivent à un changement de site, d'espace ou de préfixe. Page
+ * publiée dans ce run → lien par titre (elle peut ne pas encore exister) ; sinon URL du lock. Autres URL : inchangées.
+ * Ex. URL `da` de la page de `doc/a.md`, publiée sur `idfm` → `{ref: {title: "[X] A", spaceKey: "IDFM"}}`
+ */
+function pageRelocator(ctx: SyncCtx, env: ConfluenceConfig): (href: string) => PageRelocation | undefined {
+  const runTitles = new Map(
+    [...ctx.codeTargetsByCodocId.values()].flat().filter((t) => t.env.key === env.key).map((t) => [t.sourceFile, t.title]),
+  )
+  return (href) => {
+    for (const src of ctx.envByKey.values()) {
+      const target = parsePageUrl(href, src.baseUrl)
+      if (!target || !('pageId' in target)) continue
+      const sourceFile = findSourceByPageId(ctx.lock, src.key, target.pageId)
+      if (!sourceFile) continue
+      const title = runTitles.get(sourceFile)
+      if (title) return {ref: {title, spaceKey: env.spaceKey, ...(target.anchor ? {anchor: target.anchor} : {})}}
+      const url = findLockedRef(ctx.lock, env.key, sourceFile)?.confluenceUrl
+      const fragment = href.includes('#') ? href.slice(href.indexOf('#')) : ''
+      if (url) return {url: `${url}${fragment}`}
+    }
+    return undefined
+  }
+}
+
+// Titre d'origine → titre publié (préfixé) des pages publiées dans ce run sur l'env : les liens entre elles suivent.
+function prefixedTitles(ctx: SyncCtx, envKey: string): Map<string, string> {
+  const targets = [...ctx.codeTargetsByCodocId.values()].flat()
+  return new Map(
+    targets.filter((t) => t.env.key === envKey && t.unprefixedTitle).map((t) => [t.unprefixedTitle!, t.title]),
+  )
 }
 
 // Le .md ne porte pas les commentaires inline : leurs marqueurs sont repris de la version actuelle de la page,
@@ -108,7 +156,15 @@ async function publishPage(
     confirm(syncDecisions.adoptPage(t.title, existingUrl))
   const body = existingId ? await keepInlineComments(client, existingId, xml, t.title) : xml
   const published = await createOrUpdatePage(client, t.title, body, parentId, existingId, onTitleConflict)
-  await uploadPageAttachments(client, published.id, body, t.imagesDir, attachments)
+  const revisions = await uploadPageAttachments(client, published.id, body, t.imagesDir, attachments, t)
+  // Macros draw.io rattachées à leurs pièces jointes (id de page et version connus seulement maintenant).
+  const linked = linkDrawioMacros(body, t.env.drawio.macroName, {
+    pageId: published.id,
+    baseUrl: wikiBase(t.env.baseUrl),
+    revisions,
+  })
+  if (linked !== body) await client.pages.update(published.id, t.title, linked, parentId)
+  await client.pages.setAppearance(published.id, pageWidth(t.markdown))
   await pushKeywordLabels(client, published.id, t.keywords)
   // Relu après pièces jointes/labels : base exacte du prochain merge 3-way (maintainedIn both).
   const version = await client.pages.getVersionNumber(published.id)
@@ -117,7 +173,7 @@ async function publishPage(
 
 /** Version Confluence + empreintes du .md publié et de ses .drawio, à mémoriser dans le lock. */
 function syncMarks(t: DocTarget, version: number): {confluenceVersion: number} & DocSourceMarks {
-  return {confluenceVersion: version, ...docSourceMarks(t.markdown, t.imagesDir)}
+  return {confluenceVersion: version, ...docSourceMarks(t.markdown, t.imagesDir, t.sourceFile)}
 }
 
 // Lève si le parentPageId de l'entrée n'existe ni comme page ni comme dossier.
@@ -211,7 +267,7 @@ async function publishMulti(
       children.push(kept)
       continue
     }
-    const {xml, attachments} = renderTarget(ctx, file)
+    const {xml, attachments} = await renderTarget(ctx, client, file)
     const existingId = prevBySource.get(file.sourceFile)?.confluencePageId
     log.itemPublished({env: env.key, isUpdate: Boolean(existingId), title: file.title})
     const published = await publishPage(ctx.confirm, client, file, xml, attachments, parentId, existingId)
@@ -269,7 +325,7 @@ export async function publishCode(
   }
 
   const t = targets[0]
-  const {xml, attachments} = renderTarget(ctx, t)
+  const {xml, attachments} = await renderTarget(ctx, client, t)
   const remote = existingId ? (await pageMeta(client, existingId)) != undefined : false
   log.itemPublished({env: env.key, isUpdate: remote, title: t.title})
   const published = await publishPage(ctx.confirm, client, t, xml, attachments, parentNum(t.parentPageId), existingId)
@@ -297,6 +353,6 @@ export async function pullPageToLocal(
   return {
     ...confluenceState(entry, entry.env, id, page.title, ctx.now),
     ...(page.version !== undefined ? {confluenceVersion: page.version} : {}),
-    ...docSourceMarks(markdown, entry.imagesDir),
+    ...docSourceMarks(markdown, entry.imagesDir, entry.relPath),
   }
 }

@@ -1,9 +1,18 @@
 // Lien vers une page Confluence (`<ac:link>` + `<ri:page>`) ⇄ href markdown `confluence-page:` porteur de sa cible.
 // Forme : `confluence-page:[//<espace>/]<titre>[?card=<apparence>][#<ancre>]`, écrite entre `<…>` dans le .md
 // (le titre contient souvent espaces et crochets). Ex. `[la spec](<confluence-page://EP/SOLU [DEP-7] Spec#Contexte>)`
-import { escapeAttr } from "./xml-escaping.js";
+import { decodeHtmlEntities, escapeAttr } from "./xml-escaping.js";
 
 export const PAGE_LINK_SCHEME = "confluence-page:";
+
+/** `<ac:link>` vers une page : attributs du lien, de `<ri:page>`, corps riche ou texte brut. */
+export const PAGE_LINK_RE =
+  /<ac:link\b([^>]*)>\s*<ri:page\b([^>]*?)\/?>(?:\s*<\/ri:page>)?\s*(?:<ac:link-body>([\s\S]*?)<\/ac:link-body>|<ac:plain-text-link-body><!\[CDATA\[([\s\S]*?)\]\]><\/ac:plain-text-link-body>)?\s*<\/ac:link>/g;
+/** Valeur décodée de l'attribut `name` dans une liste d'attributs XML. */
+export const xmlAttr = (attrs: string, name: string): string | undefined => {
+  const v = attrs.match(new RegExp(`\\s${name}="([^"]*)"`))?.[1];
+  return v === undefined ? undefined : decodeHtmlEntities(v);
+};
 
 export interface PageLinkRef {
   title: string;
@@ -67,4 +76,22 @@ export function pageLinkXml(ref: PageLinkRef, bodyHtml: string): string {
  */
 export function crossPageImageXml(filename: string, ref: PageLinkRef, openTag = "<ac:image>"): string {
   return `${openTag}<ri:attachment ri:filename="${escapeAttr(filename)}">${pageRefXml(ref)}</ri:attachment></ac:image>`;
+}
+
+/**
+ * Redirige les liens `<ac:link>` de l'espace `spaceKey` (ou sans espace) dont le titre est dans `titles` vers le titre
+ * publié (ex. préfixé au publish) : sinon la carte pointe vers l'ancien titre. Titres bruts (non échappés).
+ * Ex. `retargetPageLinks('<ac:link><ri:page ri:content-title="A" /></ac:link>', new Map([["A", "[X] A"]]))`
+ * → `<ac:link><ri:page ri:content-title="[X] A" /></ac:link>`
+ */
+export function retargetPageLinks(xml: string, titles: Map<string, string>, spaceKey?: string): string {
+  if (!titles.size) return xml;
+  return xml.replace(
+    /(<ac:link\b[^>]*>\s*<ri:page\b(?: ri:space-key="([^"]*)")? ri:content-title=")([^"]*)"/g,
+    (full, head: string, space: string | undefined, title: string) => {
+      if (space !== undefined && decodeHtmlEntities(space) !== spaceKey) return full;
+      const target = titles.get(decodeHtmlEntities(title));
+      return target ? `${head}${escapeAttr(target)}"` : full;
+    },
+  );
 }

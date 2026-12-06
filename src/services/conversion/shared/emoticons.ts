@@ -1,22 +1,24 @@
 // Emojis Confluence (`<ac:emoticon>`) ↔ texte markdown.
 // Emoji Atlassian (`ac:emoji-id="atlassian-info"`) ↔ code court `:info:` ; emoji Unicode ↔ son caractère (📄, ⚠️).
+import { opaqueXmlPattern } from "./xml-escaping.js";
 
-/** Emojis Atlassian (code court sans `:`) → nom de l'ancien éditeur (`ac:name`), rendu de repli. */
-const ATLASSIAN_EMOJIS: Record<string, string> = {
-  info: "information",
-  check_mark: "tick",
-  cross_mark: "cross",
-  warning: "warning",
-  question_mark: "question",
-  note: "blue-star",
-  plus: "plus",
-  minus: "minus",
-  light_bulb_on: "light-on",
-  light_bulb_off: "light-off",
-  yellow_star: "yellow-star",
-  red_star: "red-star",
-  green_star: "green-star",
-  blue_star: "blue-star",
+/** Emojis Atlassian (code court sans `:`) → nom de l'ancien éditeur (`ac:name`, rendu de repli Confluence) et
+ * caractère affiché par l'aperçu de l'extension. */
+const ATLASSIAN_EMOJIS: Record<string, { legacy: string; glyph: string }> = {
+  info: { legacy: "information", glyph: "ℹ️" },
+  check_mark: { legacy: "tick", glyph: "✅" },
+  cross_mark: { legacy: "cross", glyph: "❌" },
+  warning: { legacy: "warning", glyph: "⚠️" },
+  question_mark: { legacy: "question", glyph: "❓" },
+  note: { legacy: "blue-star", glyph: "📝" },
+  plus: { legacy: "plus", glyph: "➕" },
+  minus: { legacy: "minus", glyph: "➖" },
+  light_bulb_on: { legacy: "light-on", glyph: "💡" },
+  light_bulb_off: { legacy: "light-off", glyph: "💡" },
+  yellow_star: { legacy: "yellow-star", glyph: "★" },
+  red_star: { legacy: "red-star", glyph: "★" },
+  green_star: { legacy: "green-star", glyph: "★" },
+  blue_star: { legacy: "blue-star", glyph: "★" },
 };
 
 /** Ancien emoticon sans `ac:emoji-id` : nom → code court Atlassian ou caractère Unicode. */
@@ -53,6 +55,10 @@ const ATLASSIAN_PREFIX = "atlassian-";
 /** Code court Atlassian connu ? Ex. `isAtlassianEmoji("check_mark")` → true */
 export const isAtlassianEmoji = (name: string): boolean => Object.hasOwn(ATLASSIAN_EMOJIS, name);
 
+/** Caractère d'un emoji Atlassian pour l'aperçu, ex. `atlassianEmojiGlyph("check_mark")` → `"✅"`. */
+export const atlassianEmojiGlyph = (name: string): string | undefined =>
+  Object.hasOwn(ATLASSIAN_EMOJIS, name) ? ATLASSIAN_EMOJIS[name].glyph : undefined;
+
 /**
  * Texte markdown d'un `<ac:emoticon>` (attributs déjà lus) ; "" si inconnu.
  * Ex. `{ "ac:emoji-id": "atlassian-info" }` → `":info:"` ; `{ "ac:emoji-id": "1f4c4", "ac:emoji-fallback": "📄" }` → `"📄"`
@@ -69,11 +75,12 @@ export function emoticonText(attrs: Record<string, string | undefined>): string 
 /** `<ac:emoticon>` d'un emoji Atlassian. Ex. `emoticonXml("info")` → `<ac:emoticon ac:name="information" … />` */
 export function emoticonXml(name: string): string {
   return (
-    `<ac:emoticon ac:name="${ATLASSIAN_EMOJIS[name] ?? "blue-star"}" ac:emoji-shortname=":${name}:" ` +
+    `<ac:emoticon ac:name="${ATLASSIAN_EMOJIS[name]?.legacy ?? "blue-star"}" ac:emoji-shortname=":${name}:" ` +
     `ac:emoji-id="${ATLASSIAN_PREFIX}${name}" ac:emoji-fallback=":${name}:" />`
   );
 }
 
+const EMOTICON_SKIP_RE = new RegExp(`(${opaqueXmlPattern(["code"])}|<[^>]*>)`);
 const SHORTCODE_RE = /(?<![\w:]):([a-z_]+):(?![\w:])/g;
 
 /**
@@ -82,9 +89,7 @@ const SHORTCODE_RE = /(?<![\w:]):([a-z_]+):(?![\w:])/g;
  */
 export function restoreEmoticons(xml: string): string {
   return xml
-    .split(
-      /(<!\[CDATA\[[\s\S]*?\]\]>|<(code|ac:parameter|ac:adf-attribute|ac:adf-fallback)\b[^>]*>[\s\S]*?<\/\2>|<[^>]*>)/,
-    )
+    .split(EMOTICON_SKIP_RE)
     .filter((_, i) => i % 3 !== 2) // groupe capturant du nom de balise
     .map((part, i) => (i % 2 ? part : part.replace(SHORTCODE_RE, (m, name: string) => (isAtlassianEmoji(name) ? emoticonXml(name) : m))))
     .join("");

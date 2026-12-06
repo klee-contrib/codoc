@@ -3,10 +3,10 @@
 // Le .md ne porte pas ces marqueurs (ils appartiennent à Confluence) : au publish, ils sont réinjectés depuis
 // la version actuelle de la page autour du même texte, sinon le commentaire se détache (« dangling »).
 
-import { decodeHtmlEntities } from "./xml-escaping.js";
+import { decodeHtmlEntities, opaqueXmlPattern } from "./xml-escaping.js";
 
 /** Contenus jamais commentables en texte : CDATA (code), paramètres de macro, attributs et repli ADF. */
-const OPAQUE = String.raw`<!\[CDATA\[[\s\S]*?\]\]>|<(ac:parameter|ac:adf-attribute|ac:adf-fallback)\b[^>]*>[\s\S]*?<\/\1>`;
+const OPAQUE = opaqueXmlPattern();
 const TOKEN_RE = new RegExp(String.raw`${OPAQUE}|<[^>]*>|&(?:#x[0-9a-f]+|#\d+|[a-z][a-z0-9]*);|[^<&]|&`, "gi");
 
 const MARKER_RE = /<ac:inline-comment-marker\b([^>]*?)(?:\/>|>([\s\S]*?)<\/ac:inline-comment-marker>)/g;
@@ -71,6 +71,13 @@ function balancedRange(xml: string, from: number, to: number): [number, number] 
   return undefined;
 }
 
+/** Positions de début de chaque occurrence (chevauchantes comprises) de `needle` dans `text`. */
+function occurrences(text: string, needle: string): number[] {
+  const out: number[] = [];
+  for (let s = text.indexOf(needle); s !== -1; s = text.indexOf(needle, s + 1)) out.push(s);
+  return out;
+}
+
 function commonSuffix(a: string, b: string): number {
   let n = 0;
   while (n < a.length && n < b.length && a[a.length - 1 - n] === b[b.length - 1 - n]) n++;
@@ -103,6 +110,7 @@ export function restoreInlineCommentMarkers(xml: string, currentXml: string): In
   if (markers.length === 0) return result;
 
   const target = textIndex(xml);
+  const current = textIndex(currentXml);
   const taken: Array<[number, number]> = [];
   const inserts: Array<{ at: number; end: number; open: string }> = [];
 
@@ -115,12 +123,21 @@ export function restoreInlineCommentMarkers(xml: string, currentXml: string): In
 
     const before = textIndex(currentXml.slice(0, m.index)).text.slice(-CONTEXT);
     const after = textIndex(currentXml.slice((m.index ?? 0) + m[0].length)).text.slice(0, CONTEXT);
+    // Rang de l'occurrence commentée parmi celles du texte actuel : si la page publiée a autant d'occurrences,
+    // c'est la même (le contexte seul se trompe quand le texte voisin a bougé, ex. cellules de tableau).
+    const pos = current.starts.findIndex((st) => st >= (m.index ?? 0));
+    const currentOcc = occurrences(current.text, needle);
+    const rank = currentOcc.filter((s) => s < (pos === -1 ? current.text.length : pos)).length;
+    const targetOcc = occurrences(target.text, needle);
+    const sameCount = targetOcc.length === currentOcc.length;
     let best: { at: number; end: number; score: number } | undefined;
-    for (let s = target.text.indexOf(needle); s !== -1; s = target.text.indexOf(needle, s + 1)) {
+    for (const [i, s] of targetOcc.entries()) {
       const e = s + needle.length;
       const range = balancedRange(xml, target.starts[s], target.ends[e - 1]);
       if (!range || taken.some(([a, b]) => range[0] < b && range[1] > a)) continue;
-      const score = commonSuffix(target.text.slice(0, s), before) + commonPrefix(target.text.slice(e), after);
+      const context = commonSuffix(target.text.slice(0, s), before) + commonPrefix(target.text.slice(e), after);
+      // Même rang prioritaire à nombre égal, sinon contexte puis proximité du rang.
+      const score = (sameCount && i === rank ? 1e6 : 0) + context * 1000 - Math.abs(i - rank);
       if (!best || score > best.score) best = { at: range[0], end: range[1], score };
     }
     if (!best) {
