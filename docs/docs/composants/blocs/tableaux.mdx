@@ -1,0 +1,91 @@
+---
+title: Tableaux
+sidebar_position: 5
+description: Tableaux GFM simples et tableaux HTML (largeurs, fusions, couleurs) écrits par le pull.
+---
+
+import { Compare } from "@site/src/components/Compare";
+import { Confluence, Status } from "@site/src/components/Confluence";
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+Les tableaux deviennent des `<table>` Confluence.
+
+<Tabs>
+<TabItem value="gfm" label="Tableau simple (GFM)" default>
+
+<Compare>
+
+```markdown
+| Champ | Type | Obligatoire |
+| --- | --- | :---: |
+| id | entier | :check_mark: |
+| nom | texte | :check_mark: |
+| commentaire | texte | :cross_mark: |
+```
+
+<Confluence>
+
+<table>
+  <thead><tr><th>Champ</th><th>Type</th><th style={{textAlign: 'center'}}>Obligatoire</th></tr></thead>
+  <tbody>
+    <tr><td>id</td><td>entier</td><td style={{textAlign: 'center'}}>✅</td></tr>
+    <tr><td>nom</td><td>texte</td><td style={{textAlign: 'center'}}>✅</td></tr>
+    <tr><td>commentaire</td><td>texte</td><td style={{textAlign: 'center'}}>❌</td></tr>
+  </tbody>
+</table>
+
+</Confluence>
+
+</Compare>
+
+</TabItem>
+<TabItem value="html" label="Tableau HTML (écrit par le pull)">
+
+<Compare>
+
+```html
+<table data-table-width="1800" data-layout="align-start">
+<colgroup><col style="width: 226.0px;"><col style="width: 532.0px;"></colgroup>
+<tbody>
+<tr><th>Composant</th><th>État</th></tr>
+<tr><td rowspan="2" data-highlight-colour="#f4f5f7">API</td><td style="text-align: right;"><span data-confluence-status="Green">OK</span></td></tr>
+<tr><td style="text-align: right;"><span data-confluence-status="Yellow">LENT</span></td></tr>
+<tr><td colspan="2"><strong>Total</strong> : 2 contrôles</td></tr>
+</tbody>
+</table>
+```
+
+<Confluence>
+
+<table>
+  <tbody>
+    <tr><th>Composant</th><th>État</th></tr>
+    <tr><td rowSpan={2} style={{background: '#f4f5f7'}}>API</td><td style={{textAlign: 'right'}}><Status color="Green">OK</Status></td></tr>
+    <tr><td style={{textAlign: 'right'}}><Status color="Yellow">LENT</Status></td></tr>
+    <tr><td colSpan={2}><strong>Total</strong> : 2 contrôles</td></tr>
+  </tbody>
+</table>
+
+</Confluence>
+
+</Compare>
+
+</TabItem>
+</Tabs>
+
+## Ce que le HTML conserve
+
+| Attribut / balise | Rôle |
+| --- | --- |
+| `data-table-width` | largeur du tableau |
+| `data-layout` | alignement : `default`, `align-start`, `wide`, `full-width`… |
+| `<colgroup>` | largeurs de colonnes |
+| `colspan`, `rowspan` | fusions de cellules |
+| `data-highlight-colour` | couleur de fond |
+| `style="text-align: …"` | alignement du texte |
+| contenu riche | statuts, liens, images… |
+
+:::warning[Aller-retour Confluence vers .md]
+Le `pull` écrit **toujours** les tableaux en HTML, pour ne rien perdre de la mise en forme Confluence. Un tableau GFM que vous écrivez reste valide, mais un tableau tiré de Confluence sera en HTML.
+:::

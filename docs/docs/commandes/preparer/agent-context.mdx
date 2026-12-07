@@ -1,0 +1,20 @@
+---
+title: codoc agent-context
+sidebar_position: 2
+description: Génère le contexte qui oriente les agents IA vers la bonne documentation.
+---
+
+```bash
+codoc agent-context [--target claude,copilot,agent,kiro]
+```
+
+Génère, à partir des `keywords` de `codoc.yaml`, un contexte qui dit à l'agent IA **quelle doc lire pour quel sujet**.
+
+| Cible | Fichier écrit |
+|---|---|
+| `claude` | `CLAUDE.md` (bloc balisé) |
+| `copilot` | `.github/copilot-instructions.md` (bloc balisé) |
+| `agent` | `.github/agents/codoc-agent.md` |
+| `kiro` | `.kiro/steering/codoc.md` |
+
+Sans `--target`, codoc demande les cibles (obligatoire en CI). Les contextes générés sont ensuite tenus à jour par chaque `sync`.

@@ -1,0 +1,24 @@
+---
+title: Date
+sidebar_position: 2
+description: Pastille calendrier Confluence écrite avec 📅 suivi d'une date ISO.
+---
+
+import { Compare } from "@site/src/components/Compare";
+import { Confluence, DateChip } from "@site/src/components/Confluence";
+
+Insérer une date (élément `<time>`, pastille calendrier) avec `📅` suivi de la date au format `AAAA-MM-JJ`.
+
+<Compare>
+
+```markdown
+Livraison prévue le 📅 2026-12-15.
+```
+
+<Confluence>
+
+Livraison prévue le <DateChip>15 déc. 2026</DateChip>.
+
+</Confluence>
+
+</Compare>

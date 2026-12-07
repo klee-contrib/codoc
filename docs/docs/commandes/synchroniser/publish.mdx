@@ -1,0 +1,31 @@
+---
+title: codoc publish
+sidebar_position: 3
+description: Publie un fichier Markdown (ou un dossier) sur Confluence.
+---
+
+```bash
+codoc publish <chemin> [options]
+```
+
+Envoie un `.md` (ou tous les `.md` d'un dossier) vers Confluence, puis propose de l'ajouter à `codoc.yaml`. Le titre de la page est le `# Titre` du fichier.
+
+## Options
+
+| Flag | Rôle | Défaut |
+|---|---|---|
+| `--parent-page <url>` | Page parente | config, sinon question |
+| `--title <titre>` | Titre, si le `.md` n'a pas de `# Titre` | H1 du fichier |
+| `--prefix <préfixe>` | Préfixe devant le titre | aucun |
+| `--maintained-in <both\|code\|confluence>` | Sens des prochains sync | `both` |
+| `--in-config` / `--no-in-config` | Ajouter la doc à `codoc.yaml`, ou publication ponctuelle | question |
+| `--keep-existing` / `--no-keep-existing` | Mettre à jour l'entrée existante pour ce chemin, ou en créer une autre | question si besoin |
+
+```bash
+codoc publish doc/guide.md --parent-page https://exemple.atlassian.net/wiki/spaces/DA/pages/123456
+codoc publish doc/api --prefix "[API] " --maintained-in code
+```
+
+:::tip[Largeur fixe]
+Les pages sont publiées en pleine largeur. Pour une largeur fixe, ajoute `<!-- page-width: fixed -->` sous le titre.
+:::

@@ -1,0 +1,65 @@
+---
+title: Premier projet
+sidebar_position: 3
+description: De codoc init à la première page Confluence synchronisée.
+---
+
+Depuis la racine de ton dépôt.
+
+<div className="steps">
+
+### Initialiser
+
+```bash
+codoc init
+```
+
+Crée `codoc.yaml` (à committer), `.env-codoc` (tes identifiants, ignoré par Git) et un guide de démarrage déjà déclaré.
+
+### Dire où publier
+
+Dans `codoc.yaml`, remplace les `TODO` par ton instance et ton espace Confluence :
+
+```yaml title="codoc.yaml"
+atlassian:
+  environments:
+    default:
+      baseUrl: https://mon-site.atlassian.net
+      spaceKey: DA
+      defaultParentPageId: "123456"   # page sous laquelle publier
+```
+
+`default` est le nom de l'environnement. Pour publier vers plusieurs Confluence (prod, recette…), ajoute d'autres clés. → [Section `atlassian`](/configuration/codoc-yaml/atlassian)
+
+### Donner tes identifiants
+
+```properties title=".env-codoc"
+CONFLUENCE_DEFAULT_USERNAME=prenom.nom@exemple.com
+CONFLUENCE_DEFAULT_API_TOKEN=ATATT3x…
+```
+
+Ou laisse vide : codoc les demande à la première commande. → [Identifiants](/configuration/identifiants)
+
+:::info
+Le `.env-codoc` peut être placé à la racine du projet, ou globalement sur ton poste (`~/.env-codoc`) pour servir à tous tes projets. Celui du projet est prioritaire.
+:::
+
+### Synchroniser et committer
+
+```bash
+codoc sync
+git add codoc.yaml codoc.lock doc/
+git commit -m "doc: synchronisation Confluence"
+```
+
+La page est créée, et `codoc.lock` retient le lien doc ↔ page : il doit être partagé.
+
+</div>
+
+## Ensuite
+
+| Pour… | Commande |
+|---|---|
+| Publier une nouvelle doc locale | [`codoc publish doc/archi.md`](/commandes/synchroniser/publish) |
+| Importer une page Confluence existante | [`codoc pull <url>`](/commandes/synchroniser/pull) |
+| Tout mettre à jour | [`codoc sync`](/commandes/synchroniser/sync) |

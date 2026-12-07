@@ -1,0 +1,31 @@
+---
+title: codoc audit-conversion
+sidebar_position: 3
+description: Mesure ce qu'un aller-retour Confluence → Markdown → Confluence ferait perdre.
+---
+
+```bash
+codoc audit-conversion [url] [options]
+```
+
+À lancer **avant** de passer une page née dans Confluence en `maintainedIn: both`. **Ne modifie rien** : la page est convertie en `.md` puis reconvertie en mémoire, et comparée à l'original.
+
+```mermaid
+flowchart LR
+  O["Page originale"] -->|"vers .md"| M[".md"]
+  M -->|"vers Confluence"| R["Page reconvertie"]
+  O -.->|"comparaison"| R
+```
+
+## Résultat
+
+Une ligne par page : ✅ identique, ⚠️ mise en forme modifiée, ❌ texte modifié, avec le % de contenu conservé. Le rapport `codoc-audit.md` détaille ce qui est perdu ou ajouté.
+
+## Options
+
+| Flag | Rôle | Défaut |
+|---|---|---|
+| *(sans url)* | Audite toutes les pages de `codoc.lock` | |
+| `-r`, `--recursive` | Avec une URL : audite aussi les sous-pages | — |
+| `--env <clé>` | Environnement | déduit de l'URL |
+| `-o`, `--output <fichier>` | Rapport détaillé | `codoc-audit.md` |

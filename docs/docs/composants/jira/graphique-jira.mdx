@@ -1,0 +1,62 @@
+---
+title: Graphique Jira
+sidebar_position: 2
+description: Bloc jira-chart contenant du JSON, publié comme graphique Jira dynamique (macro jirachart).
+---
+
+import { Compare } from "@site/src/components/Compare";
+import { Confluence } from "@site/src/components/Confluence";
+
+Insérer un graphique dynamique (macro `jirachart`) avec un bloc ```` ```jira-chart ```` contenant du JSON.
+
+## Exemple
+
+<Compare>
+
+````markdown
+<!-- jira-chart-preview -->
+![Créés vs résolus](img/jira-chart.png)
+
+```jira-chart
+{
+  "jql": "project = DEP AND type = Bug",
+  "serverId": "a1b2c3d4-0000-1111-2222-333344445555",
+  "periodName": "weekly",
+  "daysprevious": 90,
+  "isCumulative": false,
+  "showUnresolvedTrend": true
+}
+```
+````
+
+<Confluence>
+
+<div style={{border: '1px dashed #c1c7d0', padding: '1.5rem', textAlign: 'center'}}>Graphique Jira<br /><small>Créés vs résolus, hebdomadaire, 90 jours</small></div>
+
+</Confluence>
+
+</Compare>
+
+## Clés JSON
+
+| Clé | Obligatoire | Défaut |
+| --- | --- | --- |
+| `jql` | oui | — |
+| `serverId` | oui | — |
+| `server` | non | `System Jira` |
+| `chartType` | non | `createdvsresolved` |
+| `periodName` | non | `monthly` (`daily`, `weekly`, `monthly`, `quarterly`, `yearly`) |
+| `daysprevious` | non | `180` |
+| `isCumulative` | non | `true` |
+| `showUnresolvedTrend` | non | `true` |
+| `versionLabel` | non | `all` |
+| `border` | non | `false` |
+| `showinfor` | non | `true` |
+
+:::info[Aperçu local]
+`<!-- jira-chart-preview -->` suivi d'une image juste **avant** le bloc est facultatif ; il est **retiré au publish**.
+:::
+
+:::danger[JSON invalide]
+Si le JSON est invalide, le bloc est laissé tel quel (aucun graphique n'est créé).
+:::

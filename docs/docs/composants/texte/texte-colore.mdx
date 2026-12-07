@@ -1,0 +1,33 @@
+---
+title: Texte coloré et souligné
+sidebar_position: 2
+description: Colorer ou souligner du texte avec du HTML en ligne (span color, u).
+---
+
+import { Compare } from "@site/src/components/Compare";
+import { Confluence } from "@site/src/components/Confluence";
+
+Pour colorer ou souligner du texte, on utilise `<span style="color: …">` et `<u>` (équivalents Confluence : `<span style="color: …">` et `<u>`).
+
+<Compare>
+
+```markdown
+Texte <span style="color: #de350b">rouge</span>, <span style="color: #00875a">vert</span>
+et <span style="color: #0052cc">bleu</span>.
+
+Texte <u>souligné</u>, et <u><span style="color: #de350b">souligné rouge</span></u>.
+```
+
+<Confluence>
+
+Texte <span style={{color: '#de350b'}}>rouge</span>, <span style={{color: '#00875a'}}>vert</span> et <span style={{color: '#0052cc'}}>bleu</span>.
+
+Texte <u>souligné</u>, et <u><span style={{color: '#de350b'}}>souligné rouge</span></u>.
+
+</Confluence>
+
+</Compare>
+
+:::info
+Seul l'attribut `style="color: …"` est conservé. Tout autre style (taille, fond…) est ignoré.
+:::

@@ -1,0 +1,10 @@
+{
+  "label": "Jira & graphiques",
+  "position": 7,
+  "collapsed": false,
+  "link": {
+    "type": "generated-index",
+    "slug": "/composants/jira",
+    "description": "Tickets Jira, graphiques Jira dynamiques et rapports eazyBI."
+  }
+}

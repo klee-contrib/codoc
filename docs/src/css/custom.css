@@ -12,3 +12,188 @@
 .header-github-link:hover:before {
   background-color: var(--ifm-navbar-link-hover-color);
 }
+
+/* ---------- Thème : niveaux de gris, liens bleus ---------- */
+:root {
+  --ifm-color-primary: #d4d4d4;
+  --ifm-color-primary-dark: #c4c4c4;
+  --ifm-color-primary-darker: #b8b8b8;
+  --ifm-color-primary-darkest: #a0a0a0;
+  --ifm-color-primary-light: #e0e0e0;
+  --ifm-color-primary-lighter: #e8e8e8;
+  --ifm-color-primary-lightest: #f2f2f2;
+  --ifm-background-color: #0e0e0e;
+  --ifm-background-surface-color: #141414;
+  --ifm-navbar-background-color: #111111;
+  --ifm-footer-background-color: #0a0a0a;
+  --ifm-font-color-base: #d6d6d6;
+  --ifm-heading-color: #f2f2f2;
+  --ifm-link-color: #58a6ff;
+  --ifm-link-hover-color: #8cc4ff;
+  --ifm-menu-color: #a8a8a8;
+  --ifm-menu-color-active: #ffffff;
+  --ifm-menu-color-background-active: #1e1e1e;
+  --ifm-menu-color-background-hover: #1a1a1a;
+  --ifm-navbar-link-color: #bdbdbd;
+  --ifm-navbar-link-hover-color: #ffffff;
+  --ifm-code-background: #1c1c1c;
+  --ifm-toc-border-color: #262626;
+  --ifm-hr-border-color: #262626;
+  --ifm-table-border-color: #2a2a2a;
+  --ifm-table-stripe-background: #121212;
+  --docusaurus-highlighted-code-line-bg: rgba(255, 255, 255, 0.07);
+  --codoc-border: #2a2a2a;
+  --codoc-soft: #161616;
+}
+.navbar { border-bottom: 1px solid #1f1f1f; box-shadow: none; }
+.navbar__link--active { color: #ffffff; }
+.menu__link--active:not(.menu__link--sublist) { font-weight: 600; }
+.table-of-contents__link--active { color: #ffffff; font-weight: 600; }
+.pagination-nav__link:hover { border-color: #555; }
+.markdown a, .table-of-contents a:hover { text-decoration-color: rgba(88, 166, 255, 0.4); }
+.pagination-nav__label { color: #f2f2f2; }
+.button--primary { color: #0e0e0e; }
+.footer { border-top: 1px solid #1f1f1f; }
+
+/* ---------- Héro ---------- */
+.codoc-hero {
+  border-bottom: 1px solid var(--codoc-border);
+  padding: 1.5rem 0 1.8rem;
+  margin-bottom: 2rem;
+}
+.codoc-hero h1 { color: #fff; font-size: 2.8rem; letter-spacing: -0.02em; margin-bottom: 0.5rem; }
+.codoc-hero p { font-size: 1.15rem; color: #a8a8a8; margin-bottom: 1.4rem; }
+.codoc-hero strong { color: #f2f2f2; }
+.codoc-hero .button { margin: 0 0.5rem 0.5rem 0; }
+
+/* ---------- Cartes ---------- */
+.codoc-cards { display: grid; gap: 1rem; margin: 1.2rem 0 1.8rem; }
+.codoc-cards--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.codoc-cards--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.codoc-cards--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 996px) {
+  .codoc-cards--3, .codoc-cards--4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .codoc-cards { grid-template-columns: 1fr !important; }
+}
+.codoc-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--codoc-border);
+  border-radius: 12px;
+  background: var(--ifm-background-surface-color);
+  color: var(--ifm-font-color-base);
+}
+.codoc-card--link { transition: transform 0.15s, box-shadow 0.15s, border-color 0.15s; }
+.codoc-card--link:hover {
+  text-decoration: none;
+  color: var(--ifm-font-color-base);
+  border-color: #4a4a4a;
+  background: #1a1a1a;
+  transform: translateY(-2px);
+}
+.codoc-card__icon { font-size: 1.7rem; line-height: 1; }
+.codoc-card__title { font-size: 1.02rem; }
+.codoc-card__text { font-size: 0.9rem; color: var(--ifm-color-emphasis-700); }
+
+/* ---------- Markdown ↔ rendu ---------- */
+.codoc-compare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin: 1rem 0 1.6rem;
+  align-items: start;
+}
+@media (max-width: 900px) { .codoc-compare { grid-template-columns: 1fr; } }
+.codoc-compare__col > div[class*="codeBlockContainer"] { margin-bottom: 0; }
+.codoc-compare__label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ifm-color-emphasis-600);
+  margin-bottom: 0.35rem;
+}
+
+/* ---------- Étapes numérotées ---------- */
+.steps { counter-reset: step; border-left: 2px solid var(--codoc-border); margin-left: 1rem; padding-left: 1.6rem; }
+.steps > h3 { counter-increment: step; position: relative; }
+.steps > h3::before {
+  content: counter(step);
+  position: absolute;
+  left: -2.55rem;
+  top: -0.1rem;
+  width: 1.9rem;
+  height: 1.9rem;
+  border-radius: 50%;
+  background: #e6e6e6;
+  color: #0e0e0e;
+  font-weight: 700;
+  font-size: 0.95rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ---------- Maquette Confluence ---------- */
+.cf-page {
+  font-family: -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 0.92rem;
+  background: #fff;
+  color: #172b4d;
+  border: 1px solid var(--codoc-border);
+  border-radius: 10px;
+  padding: 1rem 1.1rem;
+  box-shadow: 0 1px 3px rgba(9, 30, 66, 0.12);
+}
+.cf-page > :last-child { margin-bottom: 0; }
+.cf-page a { color: #0c66e4; }
+.cf-page table { font-size: 0.88rem; }
+.cf-page h1, .cf-page h2, .cf-page h3, .cf-page h4, .cf-page strong { color: #172b4d; }
+.cf-page tr, .cf-page tr:nth-child(2n) { background: #fff; }
+.cf-page th, .cf-page td { border-color: #dcdfe4; color: #172b4d; }
+.cf-page th { background: #f1f2f4; }
+.cf-page code { background: #f1f2f4; color: #172b4d; border: none; }
+.cf-panel { display: flex; gap: 0.6rem; border-radius: 4px; padding: 0.7rem 0.9rem; margin: 0.4rem 0 0.8rem; }
+.cf-panel__icon { font-size: 1rem; line-height: 1.4; }
+.cf-panel__title { font-weight: 600; margin-bottom: 0.15rem; }
+.cf-panel__body > :last-child { margin-bottom: 0; }
+.cf-panel--info { background: #e9f2ff; }
+.cf-panel--success { background: #dcfff1; }
+.cf-panel--warning { background: #fff7d6; }
+.cf-panel--error { background: #ffeceb; }
+.cf-panel--note { background: #f3f0ff; }
+.cf-status {
+  display: inline-block;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  padding: 0 0.35rem;
+  border-radius: 3px;
+  line-height: 1.4rem;
+  vertical-align: middle;
+}
+.cf-status--green { background: #baf3db; color: #164b35; }
+.cf-status--yellow { background: #f8e6a0; color: #533f04; }
+.cf-status--red { background: #ffd5d2; color: #5d1f1a; }
+.cf-status--blue { background: #cce0ff; color: #09326c; }
+.cf-status--purple { background: #dfd8fd; color: #352c63; }
+.cf-status--grey { background: #dcdfe4; color: #172b4d; }
+.cf-mention { background: #e9f2ff; color: #0c66e4; border-radius: 20px; padding: 0 0.45rem; }
+.cf-date { background: #f1f2f4; border-radius: 3px; padding: 0 0.35rem; font-size: 0.88rem; }
+.cf-expand { border: 1px solid #dcdfe4; border-radius: 4px; padding: 0.4rem 0.7rem; margin: 0.4rem 0 0.8rem; }
+.cf-expand summary { cursor: pointer; font-weight: 600; }
+.cf-expand__body { padding-top: 0.5rem; }
+.cf-jira { border: 1px solid #dcdfe4; border-radius: 3px; padding: 0.1rem 0.4rem; }
+.cf-jira__icon { color: #0c66e4; }
+.cf-jira__summary { color: #44546f; }
+.cf-columns { display: grid; gap: 0.8rem; }
+.cf-columns__col { border: 1px dashed #c1c7d0; border-radius: 4px; padding: 0.5rem 0.7rem; }
+.cf-columns__col > :last-child { margin-bottom: 0; }
+
+/* ---------- Divers ---------- */
+.badge-row .badge { margin-right: 0.4rem; }
+.markdown table { display: table; width: 100%; }

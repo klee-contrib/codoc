@@ -1,0 +1,23 @@
+---
+title: autoUpdate
+sidebar_label: autoUpdate
+sidebar_position: 5
+description: Mise à jour automatique de codoc.
+---
+
+```yaml
+autoUpdate: false   # défaut : true
+```
+
+Au lancement de chaque commande **interactive**, codoc vérifie sur npm si une version plus récente existe et, si oui, l'installe puis relance la commande.
+
+```mermaid
+flowchart LR
+  S(["codoc …"]) --> C{"CI, sortie non interactive<br/>ou autoUpdate: false ?"}
+  C -->|oui| R["commande"]
+  C -->|non| N{"Version plus<br/>récente sur npm ?"}
+  N -->|non| R
+  N -->|oui| I["npm install -g codoc-cli@&lt;version&gt;"] --> R2["relance la commande"]
+```
+
+Jamais en CI (`CI` défini) ni quand la sortie n'est pas un terminal.

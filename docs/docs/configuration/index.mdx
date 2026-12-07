@@ -1,0 +1,26 @@
+---
+title: Vue d'ensemble
+sidebar_position: 1
+slug: /configuration
+description: Les fichiers de configuration de codoc, leur rôle, et lesquels committer.
+---
+
+codoc s'appuie sur deux fichiers **partagés** dans le dépôt et un fichier **personnel**.
+
+```mermaid
+flowchart LR
+  subgraph repo["Dépôt (committé)"]
+    Y["codoc.yaml<br/>quoi synchroniser, où"]
+    L["codoc.lock<br/>état du dernier sync"]
+  end
+  subgraph perso["Personnel (jamais committé)"]
+    E[".env-codoc<br/>identifiants"]
+  end
+  C(["codoc"]) --> Y & L & E
+```
+
+| Fichier | Rôle | Committer ? |
+|---|---|---|
+| [`codoc.yaml`](/configuration/codoc-yaml) | Environnements Confluence et docs synchronisées. Tu l'édites. | oui |
+| [`codoc.lock`](/configuration/codoc-lock) | Lien doc ↔ page. Géré par codoc. | oui |
+| [`.env-codoc`](/configuration/identifiants) | Tes identifiants (aussi possible dans `~/.env-codoc` pour tous les projets). | non |

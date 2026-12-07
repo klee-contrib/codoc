@@ -1,0 +1,86 @@
+---
+title: Images
+sidebar_position: 1
+description: Images Markdown ou HTML publiées en pièces jointes, avec titre, largeur et alignement.
+---
+
+import { Compare } from "@site/src/components/Compare";
+import { Confluence } from "@site/src/components/Confluence";
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+Insérer une image (`<ac:image>` + pièce jointe). Les images se trouvent dans le dossier d'images de la page (`img/` par défaut) et sont publiées en pièces jointes.
+
+## Formes Markdown
+
+| Forme | Rendu |
+| --- | --- |
+| `![alt](img/a.png)` seule dans son paragraphe | image bloc centrée |
+| `![alt](img/a.png)` dans du texte | image en ligne |
+| `![alt](img/a.png "titre")` | avec titre (infobulle) |
+| `![alt](<img/mon image (1).png>)` | chemin avec espaces ou parenthèses |
+| `<img … width="…" data-layout="…">` | largeur et/ou alignement conservés |
+
+<Compare>
+
+```markdown
+![Schéma d'architecture](img/architecture.png)
+
+Icône en ligne ![ok](img/ok.png) au milieu du texte.
+
+![Capture](img/capture.png "Écran de connexion")
+
+![Avec espaces](<img/capture écran (1).png>)
+```
+
+<Confluence>
+
+<div style={{border: '1px dashed #c1c7d0', padding: '1rem', textAlign: 'center', marginBottom: '.6rem'}}>architecture.png</div>
+
+Icône en ligne <span style={{border: '1px dashed #c1c7d0', padding: '0 .3rem'}}></span> au milieu du texte.
+
+<div style={{border: '1px dashed #c1c7d0', padding: '1rem', textAlign: 'center'}}>capture.png<br /><small>Écran de connexion</small></div>
+
+<div style={{border: '1px dashed #c1c7d0', padding: '1rem', textAlign: 'center', marginTop: '.6rem'}}>capture écran (1).png</div>
+
+</Confluence>
+
+</Compare>
+
+## Largeur et alignement (HTML)
+
+<Compare>
+
+```markdown
+<img src="img/photo.png" alt="photo.png" width="500" data-layout="align-start">
+
+<img src="img/plan.png" alt="plan.png" width="400" data-layout="wrap-right">
+
+<img src="img/bandeau.png" alt="bandeau.png" data-layout="full-width">
+```
+
+<Confluence>
+
+<div style={{border: '1px dashed #c1c7d0', padding: '1rem', width: '60%'}}>photo.png (500 px, aligné à gauche)</div>
+
+<div style={{border: '1px dashed #c1c7d0', padding: '1rem', width: '45%', marginLeft: 'auto', marginTop: '.6rem'}}>plan.png (400 px, habillage à droite)</div>
+
+<div style={{border: '1px dashed #c1c7d0', padding: '1rem', textAlign: 'center', marginTop: '.6rem'}}>bandeau.png (pleine largeur)</div>
+
+</Confluence>
+
+</Compare>
+
+Valeurs de `data-layout` : `center`, `align-start`, `align-end`, `wrap-left`, `wrap-right`, `wide`, `full-width`.
+
+## Légende
+
+La légende Confluence (`ac:caption`) est écrite dans le titre de l'image. Elle peut contenir `<strong>`, `<em>`, `<u>`, `<s>`, `<code>` :
+
+```md
+![a](img/a.png "Vue <strong>globale</strong>")
+```
+
+:::tip
+Le dossier d'images se règle dans [`codoc.yaml`](/configuration).
+:::

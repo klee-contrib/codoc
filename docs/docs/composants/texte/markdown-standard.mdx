@@ -1,0 +1,87 @@
+---
+title: Markdown standard
+sidebar_position: 1
+description: "Titres, gras, italique, listes et séparateurs : le Markdown courant est converti en HTML natif Confluence."
+---
+
+import { Compare } from "@site/src/components/Compare";
+import { Confluence } from "@site/src/components/Confluence";
+
+Le Markdown courant devient des éléments HTML natifs Confluence (`<h1>`…`<h6>`, `<strong>`, `<em>`, `<code>`, `<ul>`, `<ol>`, `<hr>`…).
+
+## Mise en forme
+
+<Compare>
+
+```markdown
+# Titre 1
+## Titre 2
+### Titre 3
+
+Texte en **gras**, en _italique_, en **_gras italique_**, ~~barré~~ et `code en ligne`.
+
+- élément
+- élément
+  - sous-élément
+
+1. premier
+2. deuxième
+   1. sous-étape
+
+---
+
+Ligne 1 du paragraphe,
+suite du même paragraphe.
+```
+
+<Confluence>
+
+<h2 style={{margin: '0 0 .4rem'}}>Titre 1</h2>
+<h3 style={{margin: '0 0 .4rem'}}>Titre 2</h3>
+<h4 style={{margin: '0 0 .6rem'}}>Titre 3</h4>
+
+Texte en **gras**, en _italique_, en **_gras italique_**, <s>barré</s> et `code en ligne`.
+
+- élément
+- élément
+  - sous-élément
+
+1. premier
+2. deuxième
+   1. sous-étape
+
+<hr />
+
+Ligne 1 du paragraphe, suite du même paragraphe.
+
+</Confluence>
+
+</Compare>
+
+## Deux listes qui se suivent
+
+:::warning
+Deux listes distinctes consécutives sont **fusionnées** par Markdown. La seconde doit prendre l'autre puce : `*` après `-`, `1)` après `1.`.
+:::
+
+<Compare>
+
+```markdown
+- liste A
+
+* liste B
+```
+
+<Confluence>
+
+- liste A
+
+<ul style={{marginTop: 0}}><li>liste B</li></ul>
+
+</Confluence>
+
+</Compare>
+
+## Séparateur large
+
+Le séparateur accepte un suffixe de largeur : `--- {wide 760}`. Voir [Largeur des blocs](/composants/blocs/panneaux#largeur-des-blocs).

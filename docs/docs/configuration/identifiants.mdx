@@ -1,0 +1,32 @@
+---
+title: Identifiants et préférences
+sidebar_label: Identifiants
+sidebar_position: 3
+description: .env-codoc, ~/.env-codoc, variables d'environnement et outil de merge.
+---
+
+Deux variables par environnement, où `<CLÉ>` est la clé de l'environnement en majuscules :
+
+```properties title=".env-codoc"
+CONFLUENCE_<CLÉ>_USERNAME=prenom.nom@exemple.fr
+CONFLUENCE_<CLÉ>_API_TOKEN=ATATT3x…
+```
+
+Le token se crée sur [id.atlassian.com](https://id.atlassian.com/manage-profile/security/api-tokens).
+
+## Où les mettre
+
+```mermaid
+flowchart LR
+  A["Variable exportée<br/>(shell, CI)"] --> B[".env-codoc<br/>du projet"] --> D["~/.env-codoc<br/>tous les projets"] --> Q["demandée<br/>en console"]
+```
+
+La première valeur trouvée gagne. Une valeur demandée en console peut être sauvegardée dans le projet ou dans `~/.env-codoc`.
+
+:::danger
+`.env-codoc` contient des tokens : ne jamais le committer (`codoc init` l'ajoute au `.gitignore`).
+:::
+
+## Outil de merge
+
+`CODOC_MERGE_TOOL` choisit l'éditeur ouvert pour [résoudre un conflit](/commandes/synchroniser/sync#conflits) : `vscode`, `kiro`, `idea`, `none` (marqueurs dans le fichier), ou une commande perso (`meld $LOCAL $BASE $REMOTE -o $MERGED`). Sans valeur, codoc te le demande au premier conflit et peut mémoriser ton choix.

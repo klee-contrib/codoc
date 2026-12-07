@@ -1,0 +1,59 @@
+---
+title: jira et gitlab
+sidebar_label: jira · gitlab
+sidebar_position: 4
+description: Sections optionnelles pour les tickets Jira et les liens vers le code GitLab.
+---
+
+import { Compare } from "@site/src/components/Compare";
+import { Confluence, JiraIssue } from "@site/src/components/Confluence";
+
+## jira
+
+Les liens de tickets Jira deviennent des **macros Jira natives** (statut et titre en direct).
+
+```yaml
+jira:
+  serverId: 1a2b3c4d-0000-0000-0000-000000000000
+  server: System Jira
+```
+
+| Champ | Rôle |
+|---|---|
+| `serverId` | ID du lien d'application Confluence → Jira (Administration Confluence › Liens d'application) |
+| `server` | Nom du serveur Jira lié, tel qu'affiché dans Confluence |
+
+<Compare>
+<div>
+
+```markdown
+Voir [PROJ-42](https://exemple.atlassian.net/browse/PROJ-42)
+```
+
+</div>
+<Confluence>
+  Voir <JiraIssue keyId="PROJ-42" summary="Corriger l'export" status="En cours" />
+</Confluence>
+</Compare>
+
+→ [Composant ticket Jira](/composants/jira/ticket-jira)
+
+## gitlab
+
+Les liens relatifs vers du code (`../src/app.ts`) sont réécrits en **URL GitLab** dans les pages publiées.
+
+```yaml
+gitlab:
+  baseUrl: https://gitlab.exemple.fr/groupe/repo
+  defaultBranch: main
+```
+
+| Champ | Rôle | Défaut |
+|---|---|---|
+| `baseUrl` | URL du dépôt GitLab | — |
+| `defaultBranch` | Branche visée par les liens | `CI_DEFAULT_BRANCH`, sinon branche par défaut de `origin`, sinon `main` |
+
+```mermaid
+flowchart LR
+  M["[app](../src/app.ts)"] -->|publish| U["https://gitlab.exemple.fr/groupe/repo/-/blob/main/src/app.ts"]
+```

@@ -1,0 +1,32 @@
+---
+title: Installation
+sidebar_position: 2
+description: Installer le CLI codoc et vérifier les prérequis.
+---
+
+## Prérequis
+
+| | Requis |
+|---|---|
+| **Node.js** | ≥ 24 |
+| **Git** | le projet doit être un dépôt Git valide |
+| **Atlassian** | un compte avec droits de lecture/écriture sur l'espace Confluence, et un [token d'API](https://id.atlassian.com/manage-profile/security/api-tokens) |
+
+## Installer le CLI
+
+```bash
+npm install -g codoc-cli
+codoc --version
+```
+
+## Installer l'extension d'éditeur (optionnel)
+
+Dans VS Code ou Kiro, installe l'extension **Codoc Klee** depuis le marketplace des extensions. → [Détails](/editeurs/vscode)
+
+## Mises à jour
+
+codoc se met à jour tout seul au lancement d'une commande (jamais en CI). → [Mise à jour automatique](/configuration/codoc-yaml/options)
+
+:::tip[Étape suivante]
+[Premier projet](/guide/premier-projet) : configurer un projet et publier une première page.
+:::

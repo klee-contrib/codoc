@@ -1,0 +1,74 @@
+---
+title: docs
+sidebar_label: docs
+sidebar_position: 3
+description: Tous les champs d'une entrée docs[] de codoc.yaml.
+---
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+Une entrée par `.md` (ou par dossier de `.md`) relié à Confluence.
+
+```yaml
+docs:
+  - codocId: a1b2c3d4
+    path: doc/guide.md
+```
+
+## Champs
+
+| Champ | Obl. | Rôle | Défaut |
+|---|:-:|---|---|
+| `codocId` | ✓ | Identifiant stable et unique, relie l'entrée à sa page dans `codoc.lock`. **Ne jamais le modifier ni le réutiliser.** | généré à l'ajout |
+| `path` | ✓ | Chemin du `.md` depuis la racine. `/*` = fichiers du dossier, `/**` = sous-dossiers compris | — |
+| `maintainedIn` | | `both`, `code` ou `confluence` : [qui fait foi](/commandes/synchroniser/sync#qui-fait-foi--maintainedin) | `both` |
+| `env` | | Clé d'environnement sous `atlassian.environments` | l'unique environnement ; **obligatoire** s'il y en a plusieurs |
+| `imagesDir` | | Dossier où `pull`/`sync` déposent images et pièces jointes | aucun : images non téléchargées |
+| `keywords` | | Mots-clés de routage pour les [agents IA](/commandes/preparer/agent-context). Sans effet sur Confluence | — |
+| `keywordOverrides[]` | | Mots-clés propres à un sous-chemin d'un dossier : `path`, `keywords` | — |
+| `confluence.title` | | Titre, si le `.md` n'a pas de `# Titre` en tête | le H1 du `.md` |
+| `confluence.parentPageId` | | ID de la page parente | `defaultParentPageId` de l'environnement |
+| `confluence.titlePrefix` | | Préfixe devant le titre (de chaque page pour un dossier) | aucun |
+
+## Fichier ou dossier
+
+<Tabs>
+<TabItem value="fichier" label="Un fichier" default>
+
+```yaml
+- codocId: a1b2c3d4
+  path: doc/guide.md
+  maintainedIn: code
+  confluence:
+    parentPageId: "123456"
+```
+
+Une page Confluence.
+
+</TabItem>
+<TabItem value="dossier" label="Un dossier">
+
+```yaml
+- codocId: e5f6a7b8
+  path: doc/architecture/**
+  imagesDir: doc/img
+  keywords: ["architecture"]
+  keywordOverrides:
+    - path: doc/architecture/securite
+      keywords: ["sécurité", "authentification"]
+  confluence:
+    titlePrefix: "[ARCHI] "
+```
+
+
+Une page par fichier, l'arborescence du dossier est reproduite dans Confluence.
+
+</TabItem>
+</Tabs>
+
+Le titre de la page est le `# Titre` du `.md`, sinon `confluence.title`, précédé de `titlePrefix`.
+
+:::warning[Guillemets]
+`titlePrefix: "[DRAFT] "` : les guillemets sont nécessaires pour garder l'espace final. Les IDs (`parentPageId`) aussi : `"123456"`.
+:::

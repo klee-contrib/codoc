@@ -1,0 +1,47 @@
+---
+title: IntelliJ
+sidebar_position: 3
+description: Installer et utiliser le plugin Codoc Klee pour IntelliJ, éditeur visuel et aide sur codoc.yaml.
+---
+
+# Plugin IntelliJ
+
+Un onglet **Codoc** apparaît à côté de l'éditeur texte de chaque `.md` et affiche la page comme dans Confluence (panneaux, colonnes, sommaire, statuts, tableaux, images…), modifiable en place. C'est le même éditeur que celui de VS Code / Kiro : voir [l'éditeur visuel](/editeurs/vscode/editeur-visuel) pour les interactions.
+
+## Installation
+
+<div className="steps">
+
+### Récupérer le paquet
+
+Le `.zip` est l'artefact `intellij-plugin` de la CI (ou `build/distributions/` après un build local).
+
+### Installer depuis le disque
+
+*Settings › Plugins › › Install Plugin from Disk…*, puis choisir le `.zip`.
+
+</div>
+
+:::warning[Prérequis]
+IntelliJ 2026.2 (build 262) ou plus récent, avec JCEF.
+:::
+
+## Fonctionnalités
+
+- **Éditeur visuel** : le fichier `.md` reste la source ; chaque modification passe par l'annulation d'IntelliJ.
+- **Conflits `codoc sync`** : ils s'ouvrent dans l'éditeur de merge d'IntelliJ (`idea merge`) quand codoc est lancé depuis son terminal.
+
+## `codoc.yaml`
+
+| Fonction | Détail |
+|---|---|
+| Complétion | <kbd>Ctrl</kbd>+<kbd>Espace</kbd> |
+| Documentation | Au survol et avec <kbd>Ctrl</kbd>+<kbd>Q</kbd> : rôle, comportement quand le champ est absent, exemple |
+| Validation | Champs obligatoires, valeurs, clés inconnues |
+| Mise en valeur | Mots-clés de routage (`keywords`), `codocId` et chemins |
+
+La complétion et la validation reposent sur un schéma JSON généré depuis la description des champs du CLI.
+
+:::tip[Couleurs]
+Elles se règlent dans *Settings › Editor › Color Scheme › Codoc*.
+:::

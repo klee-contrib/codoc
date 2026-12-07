@@ -1,0 +1,150 @@
+---
+title: Panneaux
+sidebar_position: 1
+description: Panneaux info, succès, avertissement, erreur et note, écrits comme des blockquotes avec un marqueur.
+---
+
+import { Compare } from "@site/src/components/Compare";
+import { Confluence, Panel } from "@site/src/components/Confluence";
+
+Mettre en avant un message dans un encadré coloré. Un panneau est un **blockquote** dont la première ligne porte un marqueur `[type]` ou `[type Titre]`. Chaque ligne du contenu commence par `> ` (ligne vide : `>`). Le contenu accepte tout le Markdown : listes, code, images, tableaux, autres panneaux.
+
+| Marqueur | Rendu Confluence | Titre |
+| --- | --- | --- |
+| `[info]` | macro `info`, bleu | oui |
+| `[success]` | macro `tip`, vert | oui |
+| `[warning]` | macro `note`, jaune | oui |
+| `[error]` | macro `warning`, rouge | oui |
+| `[note]` | panneau note violet (ADF) | non |
+
+`[tip]` est accepté comme alias de `[success]`.
+
+## Les cinq types
+
+<Compare>
+
+```markdown
+> [info Bon à savoir]
+> Panneau info avec titre.
+
+> [success Déploiement réussi]
+> La version **2.4.0** est en production.
+
+> [warning Attention]
+> Ce traitement est irréversible.
+
+> [error Erreur bloquante]
+> Le service `auth` ne répond plus.
+
+> [note]
+> Panneau note violet (pas de titre possible).
+```
+
+<Confluence>
+
+<Panel type="info" title="Bon à savoir">Panneau info avec titre.</Panel>
+
+<Panel type="success" title="Déploiement réussi">La version **2.4.0** est en production.</Panel>
+
+<Panel type="warning" title="Attention">Ce traitement est irréversible.</Panel>
+
+<Panel type="error" title="Erreur bloquante">Le service `auth` ne répond plus.</Panel>
+
+<Panel type="note">Panneau note violet (pas de titre possible).</Panel>
+
+</Confluence>
+
+</Compare>
+
+## Sans titre
+
+<Compare>
+
+```markdown
+> [info]
+> Panneau info sans titre.
+```
+
+<Confluence>
+
+<Panel type="info">Panneau info sans titre.</Panel>
+
+</Confluence>
+
+</Compare>
+
+## Contenu riche
+
+<Compare>
+
+````markdown
+> [warning Attention]
+> Ce traitement est irréversible :
+>
+> 1. sauvegarder la base ;
+> 2. prévenir l'équipe.
+
+> [error Erreur bloquante]
+> Le service `auth` ne répond plus.
+>
+> ```bash
+> kubectl logs deploy/auth
+> ```
+````
+
+<Confluence>
+
+<Panel type="warning" title="Attention">
+
+Ce traitement est irréversible :
+
+1. sauvegarder la base ;
+2. prévenir l'équipe.
+
+</Panel>
+
+<Panel type="error" title="Erreur bloquante">
+
+Le service `auth` ne répond plus.
+
+```bash
+kubectl logs deploy/auth
+```
+
+</Panel>
+
+</Confluence>
+
+</Compare>
+
+:::danger[Piège]
+Un `>` **sans** marqueur publie un panneau **Info**. Pour une vraie citation, utiliser [`> [quote]`](/composants/blocs/citation).
+:::
+
+## Largeur des blocs
+
+Panneaux (sauf `[note]`), [blocs dépliables](/composants/blocs/bloc-depliable), [blocs de code](/composants/blocs/code) et séparateurs acceptent un suffixe `{mode [px]}` après le marqueur.
+
+| Mode | Largeur en pixels |
+| --- | --- |
+| `default` | facultative |
+| `wide` | facultative (ex. `{wide 760}`) |
+| `full-width` | facultative |
+
+````markdown
+> [info Large] {wide 1800}
+> Panneau élargi.
+
+> [expand Détail] {full-width}
+> Contenu.
+
+```bash {wide 760}
+ls -la
+```
+
+--- {wide 760}
+````
+
+:::note
+Le suffixe se place après le marqueur (`> [info Large] {wide 1800}`), après le langage pour un bloc de code (` ```bash {wide 760} `), et après `---` pour un séparateur.
+:::

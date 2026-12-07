@@ -1,0 +1,48 @@
+---
+title: Extrait
+sidebar_position: 3
+description: Macro excerpt de Confluence, réutilisable sur d'autres pages, avec nom facultatif.
+---
+
+import { Compare } from "@site/src/components/Compare";
+import { Confluence } from "@site/src/components/Confluence";
+
+Délimiter un passage réutilisable (macro `excerpt`) que d'autres pages peuvent reprendre via « Inclure un extrait ». Le nom est facultatif : `excerpt:nom`.
+
+<Compare>
+
+```markdown
+<!-- excerpt -->
+
+Extrait sans nom.
+
+<!-- /excerpt -->
+
+<!-- excerpt:resume-projet -->
+
+Le projet **Dépositaires** gère les comptes des dépositaires.
+
+<!-- /excerpt -->
+```
+
+<Confluence>
+
+<div style={{borderLeft: '3px solid #0052cc', background: '#f4f5f7', padding: '.4rem 1rem', marginBottom: '.6rem'}}>
+
+<small>Extrait</small>
+
+Extrait sans nom.
+
+</div>
+
+<div style={{borderLeft: '3px solid #0052cc', background: '#f4f5f7', padding: '.4rem 1rem'}}>
+
+<small>Extrait : resume-projet</small>
+
+Le projet **Dépositaires** gère les comptes des dépositaires.
+
+</div>
+
+</Confluence>
+
+</Compare>

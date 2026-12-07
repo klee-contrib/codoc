@@ -1,0 +1,66 @@
+---
+title: Intégration continue
+sidebar_position: 5
+description: Lancer codoc sync dans GitHub Actions ou GitLab CI.
+---
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+En CI, codoc ne pose **aucune question** : tout vient des flags, des variables d'environnement et de `codoc.yaml`. S'il manque quelque chose, il échoue en listant ce qui manque.
+
+<Tabs groupId="ci">
+<TabItem value="github" label="GitHub Actions" default>
+
+```yaml title=".github/workflows/doc.yml"
+on:
+  push:
+    branches: [main]
+    paths: ["doc/**", "codoc.yaml"]
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm install -g codoc-cli
+      - run: codoc sync --no-confirm
+        env:
+          CONFLUENCE_DEFAULT_USERNAME: ${{ secrets.CONFLUENCE_USERNAME }}
+          CONFLUENCE_DEFAULT_API_TOKEN: ${{ secrets.CONFLUENCE_API_TOKEN }}
+      - run: |
+          git config user.name "codoc-bot"
+          git config user.email "codoc-bot@users.noreply.github.com"
+          git add -A codoc.lock doc
+          git diff --cached --quiet || (git commit -m "doc: sync Confluence" && git push)
+```
+
+</TabItem>
+<TabItem value="gitlab" label="GitLab CI">
+
+```yaml title=".gitlab-ci.yml"
+codoc-sync:
+  image: node:24
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      changes: ["doc/**/*", "codoc.yaml"]
+  variables:
+    CONFLUENCE_DEFAULT_USERNAME: $CONFLUENCE_USERNAME
+    CONFLUENCE_DEFAULT_API_TOKEN: $CONFLUENCE_API_TOKEN
+  script:
+    - npm install -g codoc-cli
+    - codoc sync --no-confirm
+```
+
+</TabItem>
+</Tabs>
+
+## Ce qui change en CI
+
+- Une doc **en conflit est ignorée** ; les autres sont synchronisées.
+- Suppression ou adoption de page : refusée, sauf avec `--confirm`.
+- Pas de mise à jour automatique de codoc.

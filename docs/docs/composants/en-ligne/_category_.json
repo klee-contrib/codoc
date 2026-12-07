@@ -1,0 +1,10 @@
+{
+  "label": "Éléments en ligne",
+  "position": 3,
+  "collapsed": false,
+  "link": {
+    "type": "generated-index",
+    "slug": "/composants/en-ligne",
+    "description": "Petits éléments insérés au fil du texte : statuts, dates et mentions d'utilisateurs."
+  }
+}

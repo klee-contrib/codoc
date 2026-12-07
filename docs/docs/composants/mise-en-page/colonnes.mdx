@@ -1,0 +1,142 @@
+---
+title: Colonnes
+sidebar_position: 1
+description: Mise en page en colonnes avec des marqueurs layout et column en commentaires HTML.
+---
+
+import { Compare } from "@site/src/components/Compare";
+import { Confluence, Columns, Panel } from "@site/src/components/Confluence";
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+Répartir le contenu en colonnes (`<ac:layout-section>`) avec des commentaires HTML, invisibles au rendu Markdown.
+
+**Syntaxe d'ouverture :** `<!-- layout TYPE [LARGEUR] [PX] -->`, puis `<!-- column -->` avant chaque colonne, et `<!-- /layout -->` pour fermer.
+
+## Types de mise en page
+
+| Type | Colonnes |
+| --- | --- |
+| `single` | 1 |
+| `two_equal` | 2 égales |
+| `two_left_sidebar` | 2, petite à gauche |
+| `two_right_sidebar` | 2, petite à droite |
+| `three_equal` | 3 égales |
+| `three_with_sidebars` | 3, grande au centre |
+| `four_equal` | 4 égales |
+| `five_equal` | 5 égales |
+
+Largeur : `default` (omise si pas de px), `wide`, `full-width`, éventuellement suivie d'une largeur en pixels.
+
+## Exemples
+
+<Tabs>
+<TabItem value="two" label="two_equal" default>
+
+<Compare>
+
+```markdown
+<!-- layout two_equal -->
+
+<!-- column -->
+
+### Colonne gauche
+
+Texte de gauche.
+
+<!-- column -->
+
+### Colonne droite
+
+Texte de droite.
+
+<!-- /layout -->
+```
+
+<Confluence>
+
+<Columns widths={[1, 1]}>
+  <div><h4>Colonne gauche</h4><p>Texte de gauche.</p></div>
+  <div><h4>Colonne droite</h4><p>Texte de droite.</p></div>
+</Columns>
+
+</Confluence>
+
+</Compare>
+
+</TabItem>
+<TabItem value="three" label="three_with_sidebars wide 1200">
+
+<Compare>
+
+```markdown
+<!-- layout three_with_sidebars wide 1200 -->
+
+<!-- column -->
+
+Menu
+
+<!-- column -->
+
+Contenu principal, plus large.
+
+<!-- column -->
+
+Encart
+
+<!-- /layout -->
+```
+
+<Confluence>
+
+<Columns widths={[1, 3, 1]}>
+  <div>Menu</div>
+  <div>Contenu principal, plus large.</div>
+  <div>Encart</div>
+</Columns>
+
+</Confluence>
+
+</Compare>
+
+</TabItem>
+<TabItem value="full" label="two_left_sidebar full-width">
+
+<Compare>
+
+```markdown
+<!-- layout two_left_sidebar full-width -->
+
+<!-- column -->
+
+Barre latérale
+
+<!-- column -->
+
+Contenu pleine largeur
+
+<!-- /layout -->
+```
+
+<Confluence>
+
+<Columns widths={[1, 3]}>
+  <div>Barre latérale</div>
+  <div>Contenu pleine largeur</div>
+</Columns>
+
+</Confluence>
+
+</Compare>
+
+</TabItem>
+</Tabs>
+
+:::warning[Contraintes]
+- Uniquement au **premier niveau** du document (pas dans une liste ni un panneau).
+- Une **ligne vide** autour de chaque marqueur.
+:::
+
+:::info[Section à une colonne]
+Une section pleine largeur à une colonne (cas par défaut de Confluence) n'a **pas** de marqueur : c'est du contenu normal.
+:::

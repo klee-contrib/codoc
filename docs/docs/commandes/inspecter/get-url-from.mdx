@@ -1,0 +1,23 @@
+---
+title: codoc get-url-from
+sidebar_position: 2
+description: Donne l'URL Confluence d'une doc locale, sans appel réseau.
+---
+
+```bash
+codoc get-url-from <chemin> [--env <clé>] [--json]
+```
+
+Affiche l'URL de la page publiée pour un `.md` ou un dossier, en lisant `codoc.lock` (aucun appel réseau). Pratique pour les outils tiers.
+
+```bash
+$ codoc get-url-from doc/guide.md
+https://exemple.atlassian.net/wiki/spaces/DA/pages/123456
+```
+
+| Flag | Rôle |
+|---|---|
+| `--env <clé>` | Seulement cet environnement |
+| `--json` | Sortie JSON |
+
+Code de sortie `1` si la doc n'a jamais été publiée.

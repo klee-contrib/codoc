@@ -1,0 +1,40 @@
+---
+title: Liste de tâches
+sidebar_position: 5
+description: Cases à cocher Markdown converties en liste de tâches Confluence.
+---
+
+import { Compare } from "@site/src/components/Compare";
+import { Confluence, Mention, DateChip } from "@site/src/components/Confluence";
+
+Les cases à cocher `- [ ]` / `- [x]` deviennent une liste de tâches Confluence (`<ac:task-list>`).
+
+<Compare>
+
+```markdown
+- [ ] Rédiger la spécification
+- [x] Valider la maquette
+- [ ] Développer
+  - [x] Back-end
+  - [ ] Front-end
+- [ ] Recette avec [@Jean Dupont](user:712020:3f8a1c2e-1b2d-4c5e-9f00-123456789abc) le 📅 2026-12-20
+```
+
+<Confluence>
+
+<ul style={{listStyle: 'none', paddingLeft: 0}}>
+  <li>☐ Rédiger la spécification</li>
+  <li>☑ <s>Valider la maquette</s></li>
+  <li>☐ Développer<ul style={{listStyle: 'none'}}><li>☑ <s>Back-end</s></li><li>☐ Front-end</li></ul></li>
+  <li>☐ Recette avec <Mention>Jean Dupont</Mention> le <DateChip>20 déc. 2026</DateChip></li>
+</ul>
+
+</Confluence>
+
+</Compare>
+
+:::tip
+- Sous-tâches indentées de **2 espaces**.
+- Une tâche peut être vide (`- [ ]`).
+- Mentions et dates sont acceptées dans une tâche : voir [Mention](/composants/en-ligne/mention) et [Date](/composants/en-ligne/date).
+:::

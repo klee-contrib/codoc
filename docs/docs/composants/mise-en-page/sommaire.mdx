@@ -1,0 +1,52 @@
+---
+title: Sommaire
+sidebar_position: 2
+description: Macro toc de Confluence, écrite avec des marqueurs toc en commentaires HTML.
+---
+
+import { Compare } from "@site/src/components/Compare";
+import { Confluence } from "@site/src/components/Confluence";
+
+Insérer un sommaire (macro `toc`) entre deux marqueurs `<!-- toc -->` et `<!-- /toc -->`.
+
+## Variantes
+
+<Compare>
+
+```markdown
+<!-- toc -->
+<!-- /toc -->
+
+<!-- toc maxLevel=3 minLevel=2 -->
+
+- [Installation](#installation)
+  - [Prérequis](#prérequis)
+- [Utilisation](#utilisation)
+
+<!-- /toc -->
+
+<!-- toc type=flat style=none -->
+<!-- /toc -->
+```
+
+<Confluence>
+
+<div style={{border: '1px dashed #c1c7d0', padding: '.6rem 1rem', background: '#f4f5f7'}}>
+
+**Sommaire**
+
+- <a href="#">Installation</a>
+  - <a href="#">Prérequis</a>
+- <a href="#">Utilisation</a>
+
+</div>
+
+</Confluence>
+
+</Compare>
+
+Paramètres facultatifs de la macro : `maxLevel`, `minLevel`, `style`, `type`… (ex. `maxLevel=3 minLevel=2`, `type=flat style=none`).
+
+:::info[Liste régénérée]
+La liste entre les marqueurs est **régénérée** au `pull` et par l'extension VS Code/Kiro. Le `publish` l'ignore et pose simplement la macro : inutile de la maintenir à la main.
+:::

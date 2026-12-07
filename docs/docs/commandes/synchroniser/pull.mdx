@@ -1,0 +1,28 @@
+---
+title: codoc pull
+sidebar_position: 2
+description: Importe une page ou un dossier Confluence en Markdown local.
+---
+
+```bash
+codoc pull [url] [options]
+```
+
+Convertit une page Confluence (et ses sous-pages si tu veux) en `.md`, avec ses images, puis propose de l'ajouter à `codoc.yaml`. Le titre de la page devient le `# Titre` du fichier.
+
+## Options
+
+| Flag | Rôle | Défaut |
+|---|---|---|
+| `--as-folder` / `--no-as-folder` | Importer les sous-pages (un `.md` par page), ou la page seule | question si sous-pages |
+| `--local-path <chemin>` | Fichier ou dossier de destination | proposé |
+| `--maintained-in <both\|code\|confluence>` | Sens des prochains sync | `both` |
+| `--images-dir <chemin>` | Dossier des images | `doc/img` |
+| `--title <titre>` | Titre de la page | titre Confluence |
+| `--in-config` / `--no-in-config` | Ajouter la doc à `codoc.yaml`, ou import ponctuel | question |
+| `--keep-existing` / `--no-keep-existing` | Remplacer un import précédent, ou en créer un séparé | question si besoin |
+
+```bash
+codoc pull https://exemple.atlassian.net/wiki/spaces/DA/pages/123456/Guide --local-path doc/guide.md
+codoc pull https://exemple.atlassian.net/wiki/spaces/DA/pages/123456/Archi --as-folder --maintained-in confluence
+```

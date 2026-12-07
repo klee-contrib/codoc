@@ -1,0 +1,27 @@
+---
+title: Macros non gérées
+sidebar_position: 8
+description: Les macros sans équivalent Markdown sont conservées encodées en base64 et republiées à l'identique.
+---
+
+import { Compare } from "@site/src/components/Compare";
+import { Confluence } from "@site/src/components/Confluence";
+
+Une macro sans équivalent Markdown (ex. `children`, `recently-updated`, macros d'apps tierces) est conservée **telle quelle** : la macro d'origine est encodée en **base64** dans une balise invisible.
+
+<Compare>
+
+```markdown
+<div data-confluence-macro="PGFjOnN0cnVjdHVyZWQtbWFjcm8gYWM6bmFtZT0iY2hpbGRyZW4iIC8+"></div>
+```
+
+<Confluence>
+
+<div style={{border: '1px dashed #c1c7d0', padding: '1rem', textAlign: 'center'}}>Macro d'origine (ex. <code>children</code>), republiée à l'identique</div>
+
+</Confluence>
+
+</Compare>
+
+:::danger[Ne pas modifier]
+Ne modifiez pas la valeur de `data-confluence-macro` : elle est republiée telle quelle.:::

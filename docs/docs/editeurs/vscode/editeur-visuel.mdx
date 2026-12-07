@@ -1,0 +1,41 @@
+---
+title: Éditeur visuel
+sidebar_position: 2
+description: Afficher et modifier un .md comme la page Confluence publiée.
+---
+
+# Éditeur visuel
+
+Il affiche un `.md` comme la page Confluence publiée et permet de le modifier sans écrire de Markdown. Le fichier reste la source : chaque action devient une modification de lignes du `.md` (annuler / rétablir, état « modifié », synchronisation avec l'éditeur texte ouvert à côté).
+
+```mermaid
+flowchart LR
+  A[Éditeur visuel] <--> B[Fichier .md]
+  B <--> C[codoc CLI]
+  C <--> D[Confluence]
+```
+
+## Ouvrir
+
+- Clic droit sur un `.md` dans l'explorateur ;
+- bouton de la barre de titre de l'éditeur ;
+- palette : `Codoc: Ouvrir dans l'éditeur visuel` (ou `… à côté`).
+
+`Codoc: Ouvrir la source Markdown` revient au texte. `Codoc: Éditeur visuel par défaut pour les .md` bascule l'association dans les réglages utilisateur (`workbench.editorAssociations`).
+
+## Interactions
+
+| Élément | Interaction |
+|---|---|
+| Blocs | Clic = sélection ; double-clic ou <kbd>Entrée</kbd> = édition en place (paragraphes, titres) ou en Markdown |
+| Poignée d'un bloc | Glisser, monter, descendre, dupliquer, supprimer |
+| Presse-papiers | <kbd>Ctrl</kbd>+<kbd>C</kbd> / <kbd>X</kbd> / <kbd>V</kbd> sur le bloc sélectionné |
+| Insertion | Palette de composants (panneaux, colonnes, sommaire, extraits, statuts, dates, mentions…), en bloc ou dans le texte |
+| Tableaux | Clic = cellule active ; <kbd>Maj</kbd>+clic ou glisser = plage ; double-clic = édition. Tableaux GFM et HTML |
+| Images et vidéos | Clic = barre de largeur et de mise en page ; poignée de redimensionnement |
+| Tâches | Cases cochables directement |
+| Sommaire | Bouton ↻ pour le remettre à jour avec les titres de la page |
+
+:::tip[Barre des tableaux]
+Au-dessus du tableau : ajout et suppression de lignes et colonnes, fusion, division.
+:::

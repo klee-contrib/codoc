@@ -4,7 +4,7 @@ import type * as Preset from "@docusaurus/preset-classic";
 
 const config: Config = {
   title: "codoc",
-  tagline: "Synchronisation de documentation Confluence ↔ code",
+  tagline: "Synchronisation de documentation Confluence code",
   favicon: "img/favicon.png",
 
   future: {
@@ -63,17 +63,38 @@ const config: Config = {
 
   themeConfig: {
     colorMode: {
-      respectPrefersColorScheme: true,
+      defaultMode: "dark",
+      disableSwitch: true,
+      respectPrefersColorScheme: false,
     },
+    mermaid: {
+      theme: { light: "dark", dark: "dark" },
+      options: {
+        themeVariables: {
+          darkMode: true,
+          background: "#0e0e0e",
+          primaryColor: "#1c1c1c",
+          primaryBorderColor: "#4a4a4a",
+          primaryTextColor: "#e6e6e6",
+          lineColor: "#8a8a8a",
+          clusterBkg: "#141414",
+          clusterBorder: "#333333",
+          edgeLabelBackground: "#141414",
+        },
+      },
+    },
+    docs: {
+      sidebar: { hideable: true, autoCollapseCategories: false },
+    },
+    tableOfContents: { minHeadingLevel: 2, maxHeadingLevel: 3 },
     navbar: {
       title: "codoc",
       items: [
-        {
-          type: "docSidebar",
-          sidebarId: "docsSidebar",
-          position: "left",
-          label: "Documentation",
-        },
+        { type: "docSidebar", sidebarId: "guide", position: "left", label: "Guide" },
+        { type: "docSidebar", sidebarId: "commandes", position: "left", label: "Commandes" },
+        { type: "docSidebar", sidebarId: "composants", position: "left", label: "Composants" },
+        { type: "docSidebar", sidebarId: "editeurs", position: "left", label: "Éditeurs" },
+        { type: "docSidebar", sidebarId: "configuration", position: "left", label: "Configuration" },
         {
           type: "html",
           value:
@@ -89,7 +110,9 @@ const config: Config = {
           title: "Documentation",
           items: [
             { label: "Présentation", to: "/" },
+            { label: "Premier projet", to: "/guide/premier-projet" },
             { label: "Commandes", to: "/commandes" },
+            { label: "Composants", to: "/composants" },
             { label: "Configuration", to: "/configuration" },
           ],
         },
@@ -104,8 +127,8 @@ const config: Config = {
       ],
     },
     prism: {
-      theme: prismThemes.github,
-      darkTheme: prismThemes.dracula,
+      theme: prismThemes.vsDark,
+      darkTheme: prismThemes.vsDark,
       additionalLanguages: ["bash", "yaml"],
     },
   } satisfies Preset.ThemeConfig,

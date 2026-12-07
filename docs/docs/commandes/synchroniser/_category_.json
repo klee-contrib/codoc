@@ -1,0 +1,6 @@
+{
+  "label": "Synchroniser",
+  "position": 2,
+  "collapsed": false,
+  "link": { "type": "generated-index", "slug": "/commandes/synchroniser", "title": "Synchroniser", "description": "Faire circuler la doc entre le dépôt et Confluence." }
+}

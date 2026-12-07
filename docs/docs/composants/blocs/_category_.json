@@ -1,0 +1,10 @@
+{
+  "label": "Blocs",
+  "position": 4,
+  "collapsed": false,
+  "link": {
+    "type": "generated-index",
+    "slug": "/composants/blocs",
+    "description": "Panneaux, blocs dépliables, citations, blocs de code et tableaux."
+  }
+}

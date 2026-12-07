@@ -1,0 +1,46 @@
+---
+title: Diagramme Mermaid
+sidebar_position: 5
+description: Les blocs mermaid sont publiés comme diagramme draw.io éditable.
+---
+
+import { Compare } from "@site/src/components/Compare";
+import { Confluence } from "@site/src/components/Confluence";
+
+Écrire un diagramme en texte ; il est publié comme macro draw.io + pièce jointe `.drawio` (diagramme éditable).
+
+<Compare>
+
+````markdown
+```mermaid
+flowchart LR
+  A["Demande"]
+  B["Validation"]
+  C["Publication"]
+  D["Rejet"]
+  A --> B
+  B -->|ok| C
+  B -->|ko| D
+```
+````
+
+<Confluence>
+
+```mermaid
+flowchart LR
+  A["Demande"]
+  B["Validation"]
+  C["Publication"]
+  D["Rejet"]
+  A --> B
+  B -->|ok| C
+  B -->|ko| D
+```
+
+</Confluence>
+
+</Compare>
+
+:::warning
+Déclarer **chaque nœud** (`A["libellé"]`) **avant** de le relier.
+:::

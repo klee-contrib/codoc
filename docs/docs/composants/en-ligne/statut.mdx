@@ -1,0 +1,50 @@
+---
+title: Statut
+sidebar_position: 1
+description: Pastille colorée Confluence (macro status) avec six couleurs.
+---
+
+import { Compare } from "@site/src/components/Compare";
+import { Confluence, Status } from "@site/src/components/Confluence";
+
+Afficher une pastille colorée (macro `status`) au fil du texte ou dans un tableau.
+
+| Couleur | Attribut |
+| --- | --- |
+| <Status color="Green">GREEN</Status> | `Green` |
+| <Status color="Yellow">YELLOW</Status> | `Yellow` |
+| <Status color="Red">RED</Status> | `Red` |
+| <Status color="Blue">BLUE</Status> | `Blue` |
+| <Status color="Purple">PURPLE</Status> | `Purple` |
+| <Status color="Grey">GREY</Status> | `Grey` |
+
+<Compare>
+
+```markdown
+<span data-confluence-status="Green">VALIDÉ</span>
+<span data-confluence-status="Yellow">EN COURS</span>
+<span data-confluence-status="Red">BLOQUÉ</span>
+<span data-confluence-status="Blue">À FAIRE</span>
+<span data-confluence-status="Purple">EN REVUE</span>
+<span data-confluence-status="Grey">ABANDONNÉ</span>
+
+Statut du ticket : <span data-confluence-status="Green">DONE</span> depuis hier.
+```
+
+<Confluence>
+
+<Status color="Green">VALIDÉ</Status> <Status color="Yellow">EN COURS</Status> <Status color="Red">BLOQUÉ</Status> <Status color="Blue">À FAIRE</Status> <Status color="Purple">EN REVUE</Status> <Status color="Grey">ABANDONNÉ</Status>
+
+Statut du ticket : <Status color="Green">DONE</Status> depuis hier.
+
+</Confluence>
+
+</Compare>
+
+:::info[Aperçu local ajouté par le pull]
+Le `pull` ajoute un attribut `style` pour l'aperçu local ; il est **ignoré au publish** :
+
+```md
+<span data-confluence-status="Green" style="background-color:#E3FCEF;color:#006644;padding:2px 6px;border-radius:3px;font-weight:bold">DONE</span>
+```
+:::

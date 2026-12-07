@@ -1,0 +1,57 @@
+---
+slug: /
+title: Présentation
+sidebar_position: 1
+description: codoc synchronise des fichiers Markdown du dépôt avec des pages Confluence, dans les deux sens.
+hide_title: true
+---
+
+import Link from "@docusaurus/Link";
+import { Cards, Card } from "@site/src/components/Cards";
+
+<div className="codoc-hero">
+
+# codoc
+
+La documentation vit **dans le dépôt**, en Markdown, et **dans Confluence**, à jour, sans copier-coller.
+
+<Link className="button button--primary button--lg" to="/guide/premier-projet">Premier projet en 5 minutes</Link>
+<Link className="button button--secondary button--outline button--lg" to="/commandes">Commandes</Link>
+
+</div>
+
+## En un schéma
+
+```mermaid
+flowchart LR
+  subgraph Depot["Dépôt Git"]
+    MD["doc/*.md<br/>+ images, .drawio"]
+    Y["codoc.yaml<br/>quoi synchroniser"]
+    L["codoc.lock<br/>état du dernier sync"]
+  end
+  C(("codoc"))
+  subgraph CF["Confluence"]
+    P["Pages<br/>+ pièces jointes"]
+  end
+  Y -.-> C
+  MD <-->|"pull / publish / sync"| C
+  C <-->|API Confluence| P
+  C -.-> L
+```
+
+- Tu écris en **Markdown** dans ton éditeur (ou dans l'[éditeur visuel](/editeurs)), à côté du code.
+- `codoc sync` publie, rapatrie ou **fusionne** selon le côté qui fait foi pour chaque doc.
+- Les composants Confluence (panneaux, statuts, colonnes, Jira…) ont une **syntaxe Markdown dédiée**, lisible dans Git.
+
+:::info[Outil générique]
+codoc ne dépend d'aucun outil ni environnement particulier : un dépôt Git, Node ≥ 24 et un compte Atlassian suffisent.
+:::
+
+## Par où commencer ?
+
+<Cards cols={3}>
+  <Card title="Installer" to="/guide/installation">Node 24, une commande npm.</Card>
+  <Card title="Premier projet" to="/guide/premier-projet">De `codoc init` à la première page publiée.</Card>
+  <Card title="codoc sync" to="/commandes/synchroniser/sync">Qui fait foi, déroulé, conflits.</Card>
+  <Card title="Intégration continue" to="/guide/ci">Synchroniser automatiquement depuis la CI.</Card>
+</Cards>

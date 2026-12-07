@@ -1,0 +1,33 @@
+---
+title: Vidéos
+sidebar_position: 4
+description: Vidéos en pièce jointe, écrites en HTML brut avec la balise video.
+---
+
+import { Compare } from "@site/src/components/Compare";
+import { Confluence } from "@site/src/components/Confluence";
+
+Intégrer une vidéo en pièce jointe (`<ac:image>`). Il n'y a pas d'équivalent Markdown : on utilise du **HTML brut**. Seule sur sa ligne avec `data-layout`, la vidéo est un bloc ; sinon elle est en ligne.
+
+<Compare>
+
+```markdown
+<video src="img/demo.mp4" controls width="800" data-layout="center">
+</video>
+
+Tutoriel : <video src="img/tuto.mp4" controls></video>
+```
+
+<Confluence>
+
+<div style={{border: '1px dashed #c1c7d0', padding: '2rem', textAlign: 'center', marginBottom: '.6rem'}}>demo.mp4 (bloc centré, 800 px)</div>
+
+Tutoriel : <span style={{border: '1px dashed #c1c7d0', padding: '0 .4rem'}}>tuto.mp4</span>
+
+</Confluence>
+
+</Compare>
+
+:::tip
+Bloc : la balise est seule sur sa ligne et porte `data-layout`. En ligne : elle est au milieu d'un texte.
+:::

@@ -1,0 +1,20 @@
+---
+title: Vue d'ensemble
+sidebar_position: 1
+description: L'extension Codoc Klee pour VS Code et Kiro, éditeur visuel, composants Confluence et aide à la configuration.
+---
+
+# Éditeurs
+
+L'extension **Codoc Klee** facilite l'écriture des fichiers `.md` que codoc publie sur Confluence : édition visuelle, insertion de composants, aide à la saisie de `codoc.yaml`.
+
+→ [Installer et utiliser l'extension VS Code / Kiro](/editeurs/vscode)
+
+L'éditeur visuel ne fait que modifier le fichier `.md`, qui reste la source :
+
+```mermaid
+flowchart LR
+  A[Éditeur visuel] <--> B[Fichier .md]
+  B <--> C[codoc CLI]
+  C <--> D[Confluence]
+```

@@ -1,0 +1,42 @@
+---
+title: Aide sur codoc.yaml
+sidebar_position: 4
+description: Complétion, survol, mise en valeur et diagnostics de la configuration codoc.yaml.
+---
+
+# Aide sur `codoc.yaml`
+
+Voir aussi la [référence de `codoc.yaml`](/configuration/codoc-yaml).
+
+| Fonction | Détail |
+|---|---|
+| Complétion (<kbd>Ctrl</kbd>+<kbd>Espace</kbd>) | Clés possibles à l'endroit du curseur (clés déjà présentes exclues, squelettes pour `atlassian`, `docs`, `environments`…) ; valeurs (`maintainedIn`, `true`/`false`, environnements déclarés pour `env`, fichiers `.md` pour `path`) |
+| Nouvelle doc | Après `- ` sous `docs:`, chaque `.md` non déclaré propose une entrée complète avec un `codocId` généré |
+| Survol | Rôle, type et caractère obligatoire de chaque attribut, comportement quand il est absent, exemple YAML, sens des valeurs, détail de l'environnement pointé par `env` (aussi dans le détail des propositions) |
+| Mise en valeur | Mots-clés de routage (`keywords`) en étiquettes discrètes, `codocId` estompés, chemins `path` en gras |
+| Diagnostics | Voir ci-dessous |
+
+## Diagnostics
+
+| Niveau | Cas |
+|---|---|
+| Rouge | YAML invalide, champ obligatoire manquant, type ou valeur incorrects, `env` inconnu ou manquant (plusieurs environnements), `codocId` en double |
+| Jaune | Champ inconnu (avec suggestion), chemin en double, fichier introuvable pour une doc `maintainedIn: code` |
+
+## Couleurs
+
+La mise en valeur se désactive avec le réglage `codoc.config.highlight`. Les couleurs sont modifiables par thème :
+
+```json
+"workbench.colorCustomizations": {
+  "codoc.keywordForeground": "#c08a3e",
+  "codoc.keywordBackground": "#c08a3e1a"
+}
+```
+
+| Clé de couleur | Élément |
+|---|---|
+| `codoc.keywordForeground` | Texte des mots-clés de routage |
+| `codoc.keywordBackground` | Fond des mots-clés de routage |
+| `codoc.codocIdForeground` | `codocId` |
+| `codoc.docPathForeground` | Chemins `path` |

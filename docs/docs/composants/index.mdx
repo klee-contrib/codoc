@@ -1,0 +1,56 @@
+---
+title: Vue d'ensemble
+sidebar_position: 1
+description: Pour chaque élément Confluence, la syntaxe Markdown locale lue par codoc publish et écrite par codoc pull.
+---
+
+import { Cards, Card } from "@site/src/components/Cards";
+
+# Composants Confluence
+
+Pour chaque élément Confluence, voici la **syntaxe Markdown locale** (celle écrite par `codoc pull` et lue par `codoc publish`), ses variantes et un exemple prêt à copier.
+
+<Cards cols={3}>
+  <Card title="Texte" to="/composants/texte">Markdown standard, couleurs, liens, émoticônes, tâches.</Card>
+  <Card title="Éléments en ligne" to="/composants/en-ligne">Statuts, dates, mentions d'utilisateurs.</Card>
+  <Card title="Blocs" to="/composants/blocs">Panneaux, bloc dépliable, citation, code, tableaux.</Card>
+  <Card title="Mise en page" to="/composants/mise-en-page">Colonnes, sommaire, extrait.</Card>
+  <Card title="Médias" to="/composants/medias">Images, draw.io, pièces jointes, vidéos, Mermaid.</Card>
+  <Card title="Jira & graphiques" to="/composants/jira">Ticket Jira, graphique Jira, rapport eazyBI.</Card>
+  <Card title="Macros non gérées" to="/composants/macros-non-gerees">Macros sans équivalent Markdown, conservées telles quelles.</Card>
+</Cards>
+
+## Je veux…
+
+| Je veux… | Syntaxe | Page |
+| --- | --- | --- |
+| Titres, gras, listes, séparateur | `# Titre`, `**gras**`, `- item` | [Markdown standard](/composants/texte/markdown-standard) |
+| Colorer ou souligner du texte | `<span style="color: #de350b">` / `<u>` | [Texte coloré](/composants/texte/texte-colore) |
+| Faire un lien (page, section, externe) | `[x](<confluence-page:Titre>)` | [Liens](/composants/texte/liens) |
+| Insérer une émoticône | `:check_mark:` | [Émoticônes](/composants/texte/emoticones) |
+| Liste de tâches | `- [ ] tâche` | [Tâches](/composants/texte/taches) |
+| Pastille de statut | `<span data-confluence-status="Green">` | [Statut](/composants/en-ligne/statut) |
+| Date | `2026-12-15` | [Date](/composants/en-ligne/date) |
+| Mentionner quelqu'un | `[@Nom](user:ID)` | [Mention](/composants/en-ligne/mention) |
+| Panneau info / succès / alerte / erreur / note | `> [info Titre]` | [Panneaux](/composants/blocs/panneaux) |
+| Élargir un bloc | `{wide 760}` | [Panneaux](/composants/blocs/panneaux#largeur-des-blocs) |
+| Contenu repliable | `> [expand Titre]` | [Bloc dépliable](/composants/blocs/bloc-depliable) |
+| Citation | `> [quote]` | [Citation](/composants/blocs/citation) |
+| Bloc de code | ```` ```bash ```` | [Code](/composants/blocs/code) |
+| Tableau | GFM ou HTML | [Tableaux](/composants/blocs/tableaux) |
+| Colonnes | `<!-- layout two_equal -->` | [Colonnes](/composants/mise-en-page/colonnes) |
+| Sommaire | `<!-- toc -->` | [Sommaire](/composants/mise-en-page/sommaire) |
+| Extrait réutilisable | `<!-- excerpt:nom -->` | [Extrait](/composants/mise-en-page/extrait) |
+| Image | `![alt](img/a.png)` | [Images](/composants/medias/images) |
+| Diagramme draw.io | PNG + `.drawio` du même nom | [draw.io](/composants/medias/drawio) |
+| Fichier joint | `[f.pdf](img/f.pdf)` | [Pièces jointes](/composants/medias/pieces-jointes) |
+| Vidéo | `<video src="img/demo.mp4">` | [Vidéos](/composants/medias/videos) |
+| Diagramme Mermaid | ```` ```mermaid ```` | [Mermaid](/composants/medias/mermaid) |
+| Ticket Jira | `[DEP-918](https://…/browse/DEP-918)` | [Ticket Jira](/composants/jira/ticket-jira) |
+| Graphique Jira | ```` ```jira-chart ```` | [Graphique Jira](/composants/jira/graphique-jira) |
+| Rapport eazyBI | ```` ```eazybi-report ```` | [eazyBI](/composants/jira/eazybi) |
+| Macro inconnue | `<div data-confluence-macro="…">` | [Macros non gérées](/composants/macros-non-gerees) |
+
+:::tip
+La configuration (`jira.serverId`, dossier d'images…) se trouve dans [`codoc.yaml`](/configuration). Pour envoyer vos pages : [`sync`](/commandes/synchroniser/sync).
+:::

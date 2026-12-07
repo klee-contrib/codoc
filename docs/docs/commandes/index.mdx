@@ -1,0 +1,20 @@
+---
+title: Vue d'ensemble
+sidebar_position: 1
+description: Toutes les commandes codoc d'un coup d'œil.
+---
+
+Chaque commande se lance **depuis la racine du projet**.
+
+| Je veux… | Commande |
+|---|---|
+| démarrer codoc dans un dépôt | [`codoc init`](/commandes/preparer/init) |
+| tout mettre à jour | [`codoc sync`](/commandes/synchroniser/sync) |
+| récupérer une page Confluence existante | [`codoc pull <url>`](/commandes/synchroniser/pull) |
+| mettre un `.md` sur Confluence | [`codoc publish doc/fichier.md`](/commandes/synchroniser/publish) |
+| orienter les agents IA vers la doc | [`codoc agent-context`](/commandes/preparer/agent-context) |
+| voir les docs déployées | [`codoc tree`](/commandes/inspecter/tree) |
+| savoir où est publiée une doc | [`codoc get-url-from doc/fichier.md`](/commandes/inspecter/get-url-from) |
+| vérifier qu'une page supporte `maintainedIn: both` | [`codoc audit-conversion <url>`](/commandes/inspecter/audit-conversion) |
+
+Une valeur non passée en option est lue dans les variables d'environnement ou `codoc.yaml`, sinon demandée en console. → [Résolution des valeurs](/commandes/resolution)

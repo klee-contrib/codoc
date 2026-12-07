@@ -1,0 +1,28 @@
+---
+title: Pièces jointes
+sidebar_position: 3
+description: Lien vers un fichier non image, affiché avec un aperçu (macro view-file).
+---
+
+import { Compare } from "@site/src/components/Compare";
+import { Confluence } from "@site/src/components/Confluence";
+
+Joindre un fichier (macro `view-file`, aperçu du fichier) avec un lien vers un fichier **non image** du dossier d'images.
+
+<Compare>
+
+```markdown
+[cahier-des-charges.pdf](img/cahier-des-charges.pdf)
+
+[planning.xlsx](img/planning.xlsx)
+```
+
+<Confluence>
+
+<div style={{border: '1px solid #dfe1e6', borderRadius: 3, padding: '.6rem 1rem', marginBottom: '.6rem'}}>cahier-des-charges.pdf</div>
+
+<div style={{border: '1px solid #dfe1e6', borderRadius: 3, padding: '.6rem 1rem'}}>planning.xlsx</div>
+
+</Confluence>
+
+</Compare>

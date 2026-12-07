@@ -1,0 +1,55 @@
+---
+title: Liens
+sidebar_position: 3
+description: Liens vers des pages Confluence, des fichiers .md, des ancres, des URL externes et cartes de lien.
+---
+
+import { Compare } from "@site/src/components/Compare";
+import { Confluence } from "@site/src/components/Confluence";
+
+Relier une page à une autre page Confluence, à un fichier `.md` voisin ou à une URL.
+
+## Les formes de lien
+
+| Forme | Exemple | Confluence |
+| --- | --- | --- |
+| Page d'un autre espace | `[spec](<confluence-page://ESPACE/Titre>)` | `<ri:page ri:space-key>` |
+| Page du même espace | `[spec](<confluence-page:Titre>)` | `<ri:page>` |
+| Section d'une page | `[spec](<confluence-page://ESPACE/Titre#Section>)` | `<ri:page>` + ancre |
+| Autre fichier `.md` publié | `[spec](../specs/spec.md)` | `<ri:page>` |
+| URL de page du même site | `[spec](https://site.atlassian.net/wiki/spaces/EP/pages/123/Titre)` | `<ri:page>` si la page est accessible |
+| Ancre de la page courante | `[plus bas](#installation)` | ancre |
+| Lien externe | `[Atlassian](https://www.atlassian.com)` | `<a>` |
+| URL nue | `https://www.atlassian.com` | lien |
+| Carte de lien (smart link) | `<https://www.atlassian.com>` | carte en ligne |
+
+:::tip
+Les `<…>` autour d'un lien de page autorisent espaces, crochets et parenthèses dans le titre.
+:::
+
+## Exemple
+
+<Compare>
+
+```markdown
+Voir [la spécification](<confluence-page://EP/SOLU [DEP-7] Spécification (v2)>),
+la [page du même espace](<confluence-page:Glossaire>),
+la [section Installation](<confluence-page://EP/Guide de démarrage#Installation>)
+et le [fichier voisin](./architecture.md).
+
+Documentation : https://www.atlassian.com/software/confluence
+
+Carte : <https://www.atlassian.com/software/confluence>
+```
+
+<Confluence>
+
+Voir <a href="#">la spécification</a>, la <a href="#">page du même espace</a>, la <a href="#">section Installation</a> et le <a href="#">fichier voisin</a>.
+
+Documentation : <a href="#">{"https://www.atlassian.com/software/confluence"}</a>
+
+Carte : <span style={{display: 'inline-block', border: '1px solid #dfe1e6', borderRadius: 3, padding: '2px 8px', background: '#f4f5f7'}}>Confluence | Atlassian</span>
+
+</Confluence>
+
+</Compare>

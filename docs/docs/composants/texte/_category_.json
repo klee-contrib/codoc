@@ -1,0 +1,10 @@
+{
+  "label": "Texte",
+  "position": 2,
+  "collapsed": false,
+  "link": {
+    "type": "generated-index",
+    "slug": "/composants/texte",
+    "description": "Mise en forme du texte : Markdown standard, couleurs, liens, émoticônes et listes de tâches."
+  }
+}

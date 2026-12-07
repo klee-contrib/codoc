@@ -1,0 +1,57 @@
+---
+title: Rapport eazyBI
+sidebar_position: 3
+description: Bloc eazybi-report contenant du JSON, publié comme rapport eazyBI dynamique (macro jira-report-gadget).
+---
+
+import { Compare } from "@site/src/components/Compare";
+import { Confluence } from "@site/src/components/Confluence";
+
+Intégrer un rapport eazyBI dynamique (macro `jira-report-gadget`) avec un bloc ```` ```eazybi-report ```` contenant du JSON.
+
+## Exemple
+
+<Compare>
+
+````markdown
+<!-- eazybi-preview -->
+![Rapport vélocité](img/eazybi.png)
+
+```eazybi-report
+{
+  "accountId": "12345",
+  "reportId": "67890",
+  "height": 600,
+  "selectedPages": ["[Project].[Dépositaires]"],
+  "showHeader": false,
+  "enableExport": true
+}
+```
+````
+
+<Confluence>
+
+<div style={{border: '1px dashed #c1c7d0', padding: '2rem', textAlign: 'center'}}>Rapport eazyBI 67890<br /><small>hauteur 600, sans en-tête, export activé</small></div>
+
+</Confluence>
+
+</Compare>
+
+## Clés JSON
+
+| Clé | Obligatoire | Défaut |
+| --- | --- | --- |
+| `accountId` | oui | — |
+| `reportId` | oui | — |
+| `height` | non | `450` |
+| `selectedPages` | non | `[]` (ex. `["[Project].[Dépositaires]"]`) |
+| `showHeader` | non | `true` |
+| `showBorder` | non | `true` |
+| `enableExport` | non | `false` |
+| `collapsed` | non | `false` |
+| `disableActions` | non | `false` |
+| `allowedActions` | non | `""` |
+
+:::info[Aperçu local]
+`<!-- eazybi-preview -->` suivi d'une image juste **avant** le bloc est facultatif.
+:::

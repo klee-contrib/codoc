@@ -1,0 +1,64 @@
+---
+title: codoc.yaml
+sidebar_label: Vue d'ensemble
+sidebar_position: 1
+description: Structure complète de codoc.yaml, avec un exemple annoté.
+---
+
+import { Cards, Card } from "@site/src/components/Cards";
+
+Fichier à la racine du projet, généré commenté par [`codoc init`](/commandes/preparer/init). L'extension [VS Code / Kiro](/editeurs/vscode/codoc-yaml) le complète et le documentent au survol.
+
+## Exemple complet
+
+```yaml title="codoc.yaml"
+atlassian:                       # où publier
+  environments:
+    prod:                        # clé libre → CONFLUENCE_PROD_USERNAME / _API_TOKEN
+      baseUrl: https://exemple.atlassian.net
+      spaceKey: DA
+      defaultParentPageId: "123456"
+
+docs:                            # quoi synchroniser
+  - codocId: a1b2c3d4            # généré, ne jamais modifier
+    path: doc/guide.md
+    maintainedIn: both           # both (défaut) | code | confluence
+    keywords: ["installation", "démarrage"]
+
+  - codocId: e5f6a7b8
+    path: doc/architecture/**    # un dossier → une page par fichier
+    imagesDir: doc/img
+    confluence:
+      titlePrefix: "[ARCHI] "
+
+jira:                            # optionnel : macros Jira natives
+  serverId: 1a2b3c4d-0000-0000-0000-000000000000
+  server: System Jira
+
+gitlab:                          # optionnel : liens vers le code
+  baseUrl: https://gitlab.exemple.fr/groupe/repo
+
+autoUpdate: true                 # optionnel
+```
+
+## Sections
+
+<Cards cols={2}>
+  <Card title="atlassian" to="/configuration/codoc-yaml/atlassian">
+    **Obligatoire.** Un ou plusieurs environnements Confluence.
+  </Card>
+  <Card title="docs" to="/configuration/codoc-yaml/docs">
+    **Obligatoire.** Les fichiers ou dossiers synchronisés, et leurs réglages.
+  </Card>
+  <Card title="jira · gitlab" to="/configuration/codoc-yaml/jira-gitlab">
+    Optionnels. Tickets en macro Jira, liens relatifs vers GitLab.
+  </Card>
+  <Card title="autoUpdate" to="/configuration/codoc-yaml/options">
+    Optionnel. Mise à jour automatique de codoc.
+  </Card>
+</Cards>
+
+:::note[Ce qui n'est plus dans codoc.yaml]
+- L'outil de merge est une préférence personnelle : variable [`CODOC_MERGE_TOOL`](/configuration/identifiants#outil-de-merge).
+- La section `drawio` a été retirée.
+:::

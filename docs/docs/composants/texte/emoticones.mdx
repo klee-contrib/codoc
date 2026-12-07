@@ -1,0 +1,43 @@
+---
+title: Émoticônes
+sidebar_position: 4
+description: Codes courts Atlassian entre deux-points et emoji Unicode.
+---
+
+import { Compare } from "@site/src/components/Compare";
+import { Confluence } from "@site/src/components/Confluence";
+
+Insérer une émoticône Confluence (`<ac:emoticon>`) avec un code court entre `:`. La liste est fermée : **14 codes**.
+
+<Compare>
+
+```markdown
+:info: :check_mark: :cross_mark: :warning: :question_mark: :note: :plus: :minus:
+:light_bulb_on: :light_bulb_off:
+:yellow_star: :red_star: :green_star: :blue_star:
+🙂 👍 ❤️
+```
+
+<Confluence>
+
+<p style={{fontSize: '1.3rem'}}>ℹ️ ✅ ❌ ⚠️ ❓ 📝 ➕ ➖<br />💡 🔌<br />⭐ 🌟 💚 💙<br />🙂 👍 ❤️</p>
+
+</Confluence>
+
+</Compare>
+
+| Code | Code | Code |
+| --- | --- | --- |
+| `:info:` | `:check_mark:` | `:cross_mark:` |
+| `:warning:` | `:question_mark:` | `:note:` |
+| `:plus:` | `:minus:` | `:light_bulb_on:` |
+| `:light_bulb_off:` | `:yellow_star:` | `:red_star:` |
+| `:green_star:` | `:blue_star:` | |
+
+:::info
+Les emoji Unicode (✅, 🚀, 🙂, 👍…) passent tels quels.
+:::
+
+:::warning
+Tout autre code (`:tick:`, `:smile:`…) reste du texte. Au `pull`, les anciens emoticons Confluence (`tick`, `smile`…) sont convertis vers ces codes ou vers l'emoji Unicode.
+:::

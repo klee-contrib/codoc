@@ -1,0 +1,10 @@
+{
+  "label": "Mise en page",
+  "position": 5,
+  "collapsed": false,
+  "link": {
+    "type": "generated-index",
+    "slug": "/composants/mise-en-page",
+    "description": "Structurer la page : colonnes, sommaire et extraits réutilisables."
+  }
+}

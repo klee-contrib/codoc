@@ -1,0 +1,30 @@
+---
+title: Ticket Jira
+sidebar_position: 1
+description: Un lien vers /browse/CLE devient une pastille de ticket Jira (macro jira).
+---
+
+import { Compare } from "@site/src/components/Compare";
+import { Confluence, JiraIssue } from "@site/src/components/Confluence";
+
+Afficher un ticket Jira sous forme de pastille (macro `jira`).
+
+<Compare>
+
+```markdown
+Corrigé par [DEP-918](https://jira.example.com/browse/DEP-918).
+```
+
+<Confluence>
+
+Corrigé par <JiraIssue keyId="DEP-918" summary="Ticket Jira" status="Terminé" />.
+
+</Confluence>
+
+</Compare>
+
+:::warning[Conditions]
+- Le texte du lien doit être **exactement** la clé du ticket.
+- L'URL doit contenir `/browse/`.
+- `jira.serverId` (ou `jira.server`) doit être défini dans [`codoc.yaml`](/configuration), sinon le résultat est un **simple lien**.
+:::

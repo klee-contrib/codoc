@@ -1,0 +1,10 @@
+{
+  "label": "Médias",
+  "position": 6,
+  "collapsed": false,
+  "link": {
+    "type": "generated-index",
+    "slug": "/composants/medias",
+    "description": "Images, diagrammes draw.io, pièces jointes, vidéos et diagrammes Mermaid."
+  }
+}

@@ -1,0 +1,57 @@
+---
+title: atlassian
+sidebar_label: atlassian
+sidebar_position: 2
+description: Déclarer les environnements Confluence cibles.
+---
+
+```yaml
+atlassian:
+  environments:
+    <clé>:
+      baseUrl: …
+      spaceKey: …
+      defaultParentPageId: …
+```
+
+Au moins un environnement, chacun désigné par une **clé libre** (`prod`, `recette`…). Cette clé sert dans `docs[].env`, dans l'option `--env` des commandes, et dans le nom des variables d'identifiants.
+
+## Champs d'un environnement
+
+| Champ | Obligatoire | Rôle | Défaut |
+|---|:-:|---|---|
+| `baseUrl` | ✓ | URL de l'instance Confluence Cloud, sans chemin | — |
+| `spaceKey` | ✓ | Clé de l'espace (visible dans `…/spaces/<CLÉ>/…`) | — |
+| `defaultParentPageId` | | ID de la page parente des nouvelles pages (le nombre de `…/pages/<ID>/…`) | demandé à la première publication |
+
+## Une clé → deux variables
+
+```mermaid
+flowchart LR
+  K["environments:<br/>  <b>recette</b>:"] --> U["CONFLUENCE_<b>RECETTE</b>_USERNAME"]
+  K --> T["CONFLUENCE_<b>RECETTE</b>_API_TOKEN"]
+```
+
+La clé est passée en majuscules, même avec un seul environnement (ex. `CONFLUENCE_DEFAULT_USERNAME`). → [Identifiants](/configuration/identifiants)
+
+## Plusieurs environnements
+
+```yaml
+atlassian:
+  environments:
+    prod:
+      baseUrl: https://client.atlassian.net
+      spaceKey: DOC
+    interne:
+      baseUrl: https://interne.atlassian.net
+      spaceKey: EQUIPE
+
+docs:
+  - codocId: a1b2c3d4
+    path: doc/guide.md
+    env: prod          # obligatoire dès qu'il y a plusieurs environnements
+```
+
+:::tip
+Un `baseUrl` ou `spaceKey` manquant est demandé en console, mais **jamais écrit** : codoc affiche le bloc à copier dans `codoc.yaml`.
+:::

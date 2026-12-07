@@ -1,0 +1,86 @@
+---
+title: Bloc de code
+sidebar_position: 4
+description: Blocs de code convertis en macro code Confluence, avec alias de langages et largeur.
+---
+
+import { Compare } from "@site/src/components/Compare";
+import { Confluence } from "@site/src/components/Confluence";
+
+Un bloc de code Markdown devient une macro `code` Confluence (avec numéros de ligne).
+
+<Compare>
+
+````markdown
+```bash
+npm install
+npm run build
+```
+
+```ts
+export function hello(name: string): string {
+  return `Bonjour ${name}`;
+}
+```
+
+```sql
+SELECT id, nom FROM depositaire WHERE actif = true;
+```
+
+```
+Texte brut sans coloration.
+```
+````
+
+<Confluence>
+
+```bash
+npm install
+npm run build
+```
+
+```ts
+export function hello(name: string): string {
+  return `Bonjour ${name}`;
+}
+```
+
+```sql
+SELECT id, nom FROM depositaire WHERE actif = true;
+```
+
+```text
+Texte brut sans coloration.
+```
+
+</Confluence>
+
+</Compare>
+
+## Langages Confluence
+
+`actionscript3`, `bash`, `csharp`, `coldfusion`, `cpp`, `css`, `delphi`, `diff`, `erlang`, `groovy`, `html`, `java`, `javafx`, `javascript`, `json`, `lua`, `none`, `perl`, `php`, `powershell`, `python`, `ruby`, `scala`, `sql`, `typescript`, `vbnet`, `xml`, `yaml`.
+
+## Alias acceptés
+
+| Alias | Langage Confluence |
+| --- | --- |
+| `ts`, `tsx` | `typescript` |
+| `js`, `jsx`, `mjs`, `cjs` | `javascript` |
+| `sh`, `shell`, `zsh`, `fish`, `console`, `terminal` | `bash` |
+| `yml` | `yaml` |
+| `htm` | `html` |
+| `svg` | `xml` |
+| `cs`, `c#` | `csharp` |
+| `c`, `c++` | `cpp` |
+| `vb` | `vbnet` |
+| `jsonc` | `json` |
+| `text`, `txt`, `plaintext` | `none` |
+
+:::info
+Langage absent ou inconnu : `none`.
+:::
+
+## Largeur
+
+Le bloc accepte un suffixe de largeur après le langage : ` ```bash {wide 760} `. Voir [Largeur des blocs](/composants/blocs/panneaux#largeur-des-blocs).

@@ -1,0 +1,89 @@
+---
+title: Écrire
+sidebar_position: 3
+description: Insérer des composants, mettre en forme, générer un sommaire et prévisualiser dans VS Code / Kiro.
+---
+
+# Écrire dans un `.md`
+
+## Insérer des composants
+
+| Moyen | Détail |
+|---|---|
+| Clic droit › **Codoc** | Liste des composants, insérés au curseur. Avec du texte sélectionné, il devient le contenu (panneau, extrait, code, statut…) |
+| `/` en début de ligne | Même liste dans l'autocomplétion |
+| Palette | `Codoc: Insérer un composant…` |
+| Snippets | Préfixe `codoc-` (ex. `codoc-panel-warning`), via <kbd>Ctrl</kbd>+<kbd>Espace</kbd> |
+| Survol | Ce que devient l'élément dans Confluence, avec un avertissement si codoc ne le reconnaît pas |
+
+Autocomplétion contextuelle :
+
+| Saisie | Propose |
+|---|---|
+| `> [` | Types de panneau |
+| `:` | Émoticônes Atlassian |
+| ```` ``` ```` | Langages |
+| `<!-- ` | Colonnes, extraits |
+| `<!-- layout ` | Types et largeurs |
+| `data-confluence-status="` | Couleurs |
+
+Voir aussi la [syntaxe des composants](/composants).
+
+## Sommaire
+
+`Codoc: Générer / mettre à jour le sommaire` (palette ou clic droit › Codoc) insère un bloc `<!-- toc maxLevel=3 -->` … `<!-- /toc -->` et le remplit avec la liste des titres.
+
+- Mise à jour à chaque enregistrement (réglage `codoc.toc.updateOnSave`, activé par défaut).
+- Au publish, le bloc devient la macro Confluence « Table des matières » avec les paramètres du marqueur (`maxLevel`, `minLevel`, `style`, `exclude`…).
+
+:::info
+La liste locale n'est pas publiée.
+:::
+
+## Mettre en forme la sélection
+
+Sélectionner du texte, puis clic droit › **Codoc : mise en forme**, l'ampoule (<kbd>Ctrl</kbd>+<kbd>.</kbd>) ou la palette `Codoc: Mettre en forme la sélection…`. Sans sélection, le style porte sur le mot sous le curseur.
+
+| Groupe | Transformations |
+|---|---|
+| Texte | Gras, italique, souligné, barré, code en ligne, couleur du texte (palette Confluence), effacer la mise en forme |
+| Liens et éléments | Lien (adresse reprise du presse-papiers ; une URL sélectionnée devient un smart link), lien vers une page Confluence par son titre, ticket Jira, date `AAAA-MM-JJ` (depuis `15/12/2026`, `15 décembre 2026`…), statut coloré |
+| Paragraphe | Titre 1 à 6 ou paragraphe, liste à puces, numérotée, de tâches |
+| Blocs | Panneau Info/Réussite/Avertissement/Erreur/Note, bloc dépliable, citation, bloc de code, extrait |
+
+- Les styles **basculent** : réappliquer le gras sur `**mot**` le retire ; idem pour les listes.
+- Sur plusieurs lignes, le style s'applique ligne par ligne, après la puce, le numéro, la case ou le `>`.
+- La clé d'espace des liens de page et l'adresse Jira sont retenues pour l'espace de travail.
+
+### Raccourcis
+
+| Action | Raccourci |
+|---|---|
+| Gras `**x**` | <kbd>Ctrl</kbd>+<kbd>B</kbd> |
+| Italique `_x_` | <kbd>Ctrl</kbd>+<kbd>I</kbd> |
+| Souligné `<u>x</u>` | <kbd>Ctrl</kbd>+<kbd>U</kbd> |
+| Barré `~~x~~` | <kbd>Alt</kbd>+<kbd>S</kbd> |
+| Menu de mise en forme (ampoule) | <kbd>Ctrl</kbd>+<kbd>.</kbd> |
+| Aperçu Markdown | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> ou <kbd>Ctrl</kbd>+<kbd>K</kbd> <kbd>V</kbd> |
+
+:::tip[Réglages]
+`codoc.format.shortcuts` (raccourcis, remplacent ceux de VS Code dans les `.md`) et `codoc.format.codeActions` (ampoule).
+:::
+
+## Aperçu des composants
+
+L'aperçu Markdown intégré affiche les composants comme dans Confluence, sans modifier le fichier.
+
+| Syntaxe | Aperçu |
+|---|---|
+| `> [info Titre]`, `> [success]`, `> [warning]`, `> [error]`, `> [note]` | Panneau coloré avec icône et titre |
+| `>` sans marqueur | Panneau Info en pointillés (c'est ainsi qu'il sera publié) |
+| `> [expand Titre]` / `> [quote]` | Bloc dépliable / citation |
+| `<!-- layout … -->` … `<!-- column -->` … `<!-- /layout -->` | Colonnes côte à côte (type inconnu encadré en rouge) |
+| `<!-- toc -->`, `<!-- excerpt:nom -->` | Encadrés « Sommaire », « Extrait » |
+| `data-confluence-status`, `AAAA-MM-JJ` | Pastille de statut, pastille de date |
+| `:check_mark:`… | Emoji (codes Atlassian seulement ; un code inconnu reste en texte) |
+| `[@Nom](user:…)`, `confluence-page:`, `/browse/KEY`, `<url>`, `img/fichier.pdf` | Mention, lien de page, ticket Jira, smart link, pièce jointe |
+| `jira-chart`, `eazybi-report` (blocs de code) | Carte listant les paramètres (JSON invalide signalé) |
+| `<div data-confluence-macro="…">` | Nom de la macro Confluence conservée |
+| `- [ ]`, `- [x]` | Cases à cocher |

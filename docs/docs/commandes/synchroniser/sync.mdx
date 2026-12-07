@@ -1,0 +1,72 @@
+---
+title: codoc sync
+sidebar_position: 1
+description: Synchronise chaque doc de codoc.yaml dans le sens donné par son maintainedIn, en fusionnant si besoin.
+---
+
+import { Cards, Card } from "@site/src/components/Cards";
+
+```bash
+codoc sync [--env <clé>] [--confirm | --no-confirm]
+```
+
+Synchronise **toutes** les docs de `codoc.yaml` : publie, rapatrie ou fusionne selon le côté qui fait foi.
+
+## Qui fait foi ? (`maintainedIn`)
+
+Chaque doc déclare **où elle est modifiée** :
+
+<Cards cols={3}>
+  <Card title="both (défaut)">Modifiable des deux côtés. codoc fusionne.</Card>
+  <Card title="code">Le `.md` fait foi. codoc publie, les modifs Confluence sont écrasées.</Card>
+  <Card title="confluence">La page fait foi. codoc rapatrie, les modifs locales sont écrasées.</Card>
+</Cards>
+
+```yaml
+docs:
+  - codocId: a1b2c3d4
+    path: doc/api/**
+    maintainedIn: code
+```
+
+En `both`, codoc regarde qui a bougé depuis le dernier sync : le local seul → publie ; Confluence seul → rapatrie ; les deux → fusionne puis publie.
+
+## Déroulé
+
+Deux phases : **d'abord les conflits, ensuite l'écriture**.
+
+```mermaid
+flowchart LR
+  S(["codoc sync"]) --> P1
+  subgraph P1["1 · Conflits (rien n'est encore modifié)"]
+    C1["merge des docs en conflit"]
+  end
+  P1 -->|abandon| X(["rien n'est modifié"])
+  P1 --> P2
+  subgraph P2["2 · Mise à jour, doc par doc"]
+    U1["publie / rapatrie"] --> U2["codoc.lock enregistré"]
+  end
+```
+
+- Abandonner un merge annule tout le sync.
+- `codoc.lock` est enregistré après chaque doc : un sync interrompu garde ce qui est déjà fait. → [codoc.lock](/configuration/codoc-lock)
+
+## Conflits
+
+Un conflit n'arrive qu'en `both`, quand le `.md` **et** la page ont changé **au même endroit**. Sinon, la fusion est automatique.
+
+codoc ouvre alors l'éditeur de merge de ton IDE (local, Confluence, résultat) : tu choisis, tu valides, et le sync reprend. Au premier conflit, codoc demande quel éditeur utiliser. → [Outil de merge](/configuration/identifiants#outil-de-merge)
+
+Une image modifiée des deux côtés : les deux versions sont gardées (`flux.png` et `flux.confluence.png`), à toi de garder la bonne ligne.
+
+## Options
+
+| Flag | Rôle |
+|---|---|
+| `--env <clé>` | Ne synchronise que cet environnement |
+| `--confirm` / `--no-confirm` | Accepte / refuse sans question les suppressions de pages et adoptions de pages existantes (en CI, sans flag : refus) |
+
+```bash
+codoc sync --env prod
+codoc sync --no-confirm      # en CI
+```

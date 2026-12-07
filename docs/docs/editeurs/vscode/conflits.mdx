@@ -1,0 +1,35 @@
+---
+title: Conflits
+sidebar_position: 5
+description: Résoudre un conflit de codoc sync avec l'éditeur de merge de VS Code / Kiro et l'aperçu local / Confluence.
+---
+
+# Résoudre un conflit
+
+Quand `codoc sync` trouve un conflit sur une doc `maintainedIn: both`, il ouvre l'éditeur de merge natif de l'IDE qui l'a lancé (`kiro --merge` / `code --merge`). → [Conflits](/commandes/synchroniser/sync#conflits)
+
+| Position | Fichier |
+|---|---|
+| Gauche | `nom.local.md` |
+| Droite | `nom.confluence.md` |
+| Dessous | Résultat : `nom.merge.md` |
+
+:::info[Médias]
+Un média modifié des deux côtés apparaît comme une ligne en conflit (`flux.png` / `flux.confluence.png`).
+:::
+
+<div className="steps">
+
+### Comparer visuellement
+
+Cliquer sur **Aperçu local / Confluence** (icône d'aperçu dans la barre de titre, aussi proposé par une notification à l'ouverture) : les deux versions s'ouvrent dans l'aperçu Markdown à droite, avec le rendu des composants codoc et les images.
+
+### Éditer le résultat
+
+Régler les différences dans `nom.merge.md`.
+
+### Terminer
+
+**Complete Merge** enregistre le résultat et ferme l'onglet : le sync passe au conflit suivant, puis met à jour les docs une fois tous les conflits réglés.
+
+</div>

@@ -1,0 +1,45 @@
+---
+title: Bloc dépliable (expand)
+sidebar_position: 2
+description: Contenu replié par défaut, écrit comme un panneau avec le marqueur expand.
+---
+
+import { Compare } from "@site/src/components/Compare";
+import { Confluence, Expand, Panel } from "@site/src/components/Confluence";
+
+Masquer un contenu détaillé derrière un libellé cliquable (macro `expand`). Même syntaxe qu'un [panneau](/composants/blocs/panneaux) ; le titre est le libellé cliquable.
+
+<Compare>
+
+```markdown
+> [expand Voir le détail technique]
+> Contenu replié par défaut.
+>
+> > [warning Point d'attention]
+> > Panneau imbriqué dans le bloc dépliable.
+>
+> - liste
+> - dans le bloc
+```
+
+<Confluence>
+
+<Expand title="Voir le détail technique">
+
+Contenu replié par défaut.
+
+<Panel type="warning" title="Point d'attention">Panneau imbriqué dans le bloc dépliable.</Panel>
+
+- liste
+- dans le bloc
+
+</Expand>
+
+</Confluence>
+
+</Compare>
+
+:::tip
+- Un bloc dépliable peut contenir d'autres panneaux (préfixe `> > `).
+- Il accepte le suffixe de largeur : `> [expand Détail] {full-width}` (voir [Largeur des blocs](/composants/blocs/panneaux#largeur-des-blocs)).
+:::

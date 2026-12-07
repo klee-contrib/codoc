@@ -1,0 +1,20 @@
+---
+title: Résolution des valeurs
+sidebar_position: 5
+description: D'où codoc tire chaque information, et comment pull/publish fonctionnent hors projet.
+---
+
+```mermaid
+flowchart LR
+  F["Option CLI"] -->|absente| V["Variable d'env.<br/>ou codoc.yaml"]
+  V -->|absente| P["Question en console"]
+  P -. "en CI" .-> D["valeur par défaut,<br/>sinon échec"]
+```
+
+En CI, codoc échoue dès le départ en listant tout ce qui manque. → [Intégration continue](/guide/ci)
+
+## Hors projet
+
+`pull` et `publish` marchent aussi **sans `codoc.yaml`**, ou vers un Confluence qui n'y est pas déclaré : c'est alors une commande ponctuelle, qui ne modifie ni `codoc.yaml` ni `codoc.lock`. Si `codoc.yaml` existe, codoc propose d'y ajouter l'environnement.
+
+Même chose avec `--no-in-config` : le fichier et la page existent, mais la doc n'est pas suivie.
