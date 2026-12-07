@@ -7,6 +7,8 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et ce p
 
 ## [Non publié]
 
+## [0.4.0] - 2026-12-07
+
 ### Ajouté
 
 - Éditeur visuel des `.md` (extension VS Code / Kiro, et nouveau plugin IntelliJ) : rendu Confluence modifiable en
