@@ -80,13 +80,13 @@ En fin de `sync` (ainsi que de `publish` et `pull` quand ils mettent à jour `co
 
 ### `codoc pull [url]`
 
-Importe une page Confluence existante en local (interactif). L'environnement est déduit du domaine de l'URL fournie (comparé au `baseUrl` de chaque environnement configuré) ; si aucun ne correspond, l'unique environnement configuré est utilisé, sinon la page est recherchée dans tous (prompt si trouvée dans plusieurs).
+Importe une page Confluence existante en local (interactif). L'environnement est déduit du domaine de l'URL passée à `--parent-page` ; sans parent, un choix est demandé parmi les environnements configurés (silencieux s'il n'y en a qu'un). Domaine absent de `codoc.yaml` : voir [`pull`/`publish` hors scope de projet](#pullpublish-hors-scope-de-projet).
 
-| Flag | Rôle |
+| Flag (optionnels) | Rôle |
 |---|---|
 | `--as-folder` / `--no-as-folder` | Si la page a des sous-éléments : importe tout le dossier, ou seulement la page. Non fourni : demande le cas échéant |
 | `--keep-existing` / `--no-keep-existing` | Si un import précédent est détecté : le remplace (valeurs existantes comme défauts), ou en crée un séparé. Non fourni : demande le cas échéant |
-| `--in-config` / `--no-in-config` | Ajoute (ou met à jour) l'entrée `codoc.yaml`. `--no-in-config` : import ponctuel, sans toucher ni à `codoc.yaml` ni à `codoc.lock`. Non fourni : demande en fin de commande |
+| `--in-config` / `--no-in-config` | Ajoute (ou met à jour) l'entrée `codoc.yaml`. `--no-in-config` : import ponctuel, sans toucher ni à `codoc.yaml` ni à `codoc.lock`. Non fourni : demande en fin de commande. Ignoré si l'environnement est absent de `codoc.yaml` et non ajouté  |
 | `--local-path <chemin>` | Chemin local du fichier `.md` (page unique) ou dossier de destination (import dossier) |
 | `--title <titre>` | Titre de la page Confluence (page unique). Défaut : config existante, sinon le titre Confluence |
 | `--maintained-in <both\|code\|confluence>` | `both` → modifiable des deux côtés ; `code` → le `.md` local fait foi ; `confluence` → la page fait foi. Défaut : `both` |
@@ -94,11 +94,11 @@ Importe une page Confluence existante en local (interactif). L'environnement est
 
 ### `codoc publish <chemin>`
 
-Publie un `.md` local vers Confluence (interactif). La page est en pleine largeur, sauf marqueur `<!-- page-width: fixed -->` sous le H1 (écrit par le pull quand la page Confluence a une autre largeur). L'environnement est déduit du domaine de l'URL passée à `--parent-page` ; sans parent, ou si le domaine ne correspond à aucun environnement configuré, un choix est demandé (silencieux s'il n'y en a qu'un).
+Publie un `.md` local vers Confluence (interactif). L'environnement est déduit du domaine de l'URL passée à `--parent-page` ; sans parent, un choix est demandé parmi les environnements configurés (silencieux s'il n'y en a qu'un). Domaine absent de `codoc.yaml` : voir [`pull`/`publish` hors scope de projet](#pullpublish-hors-scope-de-projet).
 
-| Flag | Rôle |
+| Flag (optionnels) | Rôle |
 |---|---|
-| `--in-config` / `--no-in-config` | Ajoute (ou met à jour) l'entrée `codoc.yaml`. `--no-in-config` : publication ponctuelle, sans toucher ni à `codoc.yaml` ni à `codoc.lock`. Non fourni : demande en fin de commande |
+| `--in-config` / `--no-in-config` | Ajoute (ou met à jour) l'entrée `codoc.yaml`. `--no-in-config` : publication ponctuelle, sans toucher ni à `codoc.yaml` ni à `codoc.lock`. Non fourni : demande en fin de commande. Ignoré si l'environnement est absent de `codoc.yaml` et non ajouté |
 | `--keep-existing` / `--no-keep-existing` | Si une entrée `codoc.yaml` existe déjà pour ce chemin : la met à jour en place (valeurs existantes comme défauts), ou en crée une séparée. Non fourni : demande le cas échéant |
 | `--parent-page <url>` | URL de la page Confluence parente cible (`""` pour aucun parent). Défaut : celle de la config existante, sinon prompt |
 | `--title <titre>` | Titre de la page Confluence (fichier unique), utilisé si le .md n'a pas de `# Titre` en tête (sinon c'est ce H1 qui fait le titre) |
@@ -107,7 +107,7 @@ Publie un `.md` local vers Confluence (interactif). La page est en pleine largeu
 
 ### `codoc tree`
 
-Affiche l'arborescence des documents déployés.
+Affiche l'arborescence des documents déployés du `codoc.yaml`.
 
 | Flag | Rôle |
 |---|---|
@@ -115,14 +115,12 @@ Affiche l'arborescence des documents déployés.
 
 ### `codoc get-url-from <chemin>`
 
-Affiche l'URL Confluence de la page publiée pour une doc locale (fichier `.md` ou dossier), d'après `codoc.lock` - sans appel réseau. Le chemin est relatif au projet ou absolu (`\`, `/**` et `/` final acceptés). Une URL par ligne, préfixée de l'environnement s'il y en a plusieurs ; code de sortie 1 si la doc n'a jamais été publiée. Utilisé par les outils tiers (ex. comutls) pour retrouver la page d'un fichier local.
+Affiche l'URL Confluence de la page publiée pour une doc locale (fichier `.md` ou dossier), d'après `codoc.lock` - sans appel réseau. Le chemin est relatif au projet ou absolu (`\`, `/**` et `/` final acceptés). Une URL par ligne, préfixée de l'environnement s'il y en a plusieurs ; code de sortie 1 si la doc n'a jamais été publiée. Utilisé par les outils tiers pour retrouver la page d'un fichier local.
 
 | Flag | Rôle |
 |---|---|
 | `--env <clé>` | Ne renvoie que la page de cet environnement. Défaut : tous |
 | `--json` | Sortie JSON : `{sourceFile, pages: [{environment, title, confluenceUrl}]}` |
-
-`pull` et `publish` demandent en fin de commande si le document importé/publié doit être ajouté à `codoc.yaml` (par défaut : oui). Répondre non (ou `--no-in-config`) laisse le fichier local et la page Confluence bien réels, mais ni `codoc.yaml` ni `codoc.lock` ne sont modifiés : usage volontairement "utilitaire", hors suivi - un futur `pull`/`publish` sur le même document ne le reconnaîtra pas via son ID (seul un rapprochement par titre peut s'appliquer), exactement comme pour quelqu'un qui n'utilise jamais la config.
 
 ### `codoc audit-conversion [url]`
 
@@ -143,25 +141,29 @@ L'audit vérifie aussi la stabilité du markdown : la page republiée est re-tir
 
 ### `pull`/`publish` hors scope de projet
 
-`pull` et `publish` n'exigent pas de `codoc.yaml` : sans lui (ou si aucun environnement n'y est
-déclaré), ils demandent directement l'URL de base Confluence (déduite de l'URL fournie pour `pull`,
-ou de `--parent-page` pour `publish`, sinon demandée). Le `spaceKey` est déduit de cette même URL
-si elle est au format Confluence Cloud standard (`/spaces/<clé>/pages|folder/...`) ; sinon demandé -
-obligatoire pour `publish`, optionnel pour un `pull` isolé (il ne sert alors qu'à l'URL affichée en
-fin de commande). Puis les identifiants (mêmes conventions que `.env-codoc` ci-dessous, avec la même
-offre de sauvegarde).
+Quand le domaine de l'URL (page pour `pull`, `--parent-page` pour `publish`) ne correspond à aucun
+environnement de `codoc.yaml`, codoc le signale dès le début de la commande, avant toute saisie
+d'identifiants :
 
-En fin de commande, une sauvegarde des identifiants seule ne suffit pas à les rendre réutilisables :
-codoc propose donc aussi d'ajouter l'environnement à `codoc.yaml` (le crée si besoin). Sur refus, il
-rappelle précisément quoi ajouter à la main - et saute alors la question habituelle d'ajout du
-document à `codoc.yaml` (une entrée `docs:` référençant un environnement absent de la config n'aurait
-aucun sens).
+- **`codoc.yaml` présent** (avec ou sans environnements) : codoc propose d'y ajouter l'environnement.
+  Sur oui, il l'ajoute (`spaceKey` déduit de l'URL ou demandé), puis demande ses identifiants avec
+  l'offre de sauvegarde habituelle dans `.env-codoc` ; la commande se poursuit normalement. Sur non,
+  la commande est ponctuelle.
+- **Pas de `codoc.yaml`** dans le dossier courant : rien n'est configuré, la commande est ponctuelle.
+
+Une commande ponctuelle demande les identifiants sans proposer de les sauvegarder, et ne modifie ni
+`codoc.yaml`, ni `codoc.lock`, ni `.env-codoc` (`--in-config` est ignoré). Le `spaceKey` est déduit de
+l'URL au format Confluence Cloud standard (`/spaces/<clé>/pages|folder/...`), sinon demandé -
+obligatoire pour `publish`, optionnel pour `pull` (il ne sert qu'à l'URL affichée en fin de commande).
+Sans `--parent-page` ni environnement déclaré, `publish` demande la page parente, puis l'URL de base
+Confluence si elle est laissée vide.
 
 ### Usage en CI
 
 Chaque commande rassemble au démarrage ce dont elle a besoin (identifiants et `codoc.yaml` de chaque environnement, argument), le reste étant résolu au moment où il dépend des données (config existante, sous-pages, environnement ambigu, confirmations de `sync`). Chaque information est résolue dans cet ordre : **flag CLI** (`--xxx`, cf. tableaux ci-dessus) → **variable d'environnement** ou **valeur déjà présente dans `codoc.yaml`** → **prompt console**.
 
-Le prompt n'a lieu que dans un terminal interactif. Hors TTY (CI), une question qui a une valeur par défaut prend cette valeur (ex. `sync` sans `--confirm` refuse suppressions et adoptions, `publish`/`pull` sans `--in-config` ajoutent la doc à `codoc.yaml`) ; sinon la commande échoue d'emblée en listant toutes les valeurs manquantes et où les renseigner.
+Le prompt n'a lieu que dans un terminal interactif. Hors CI, une question qui a une valeur par défaut prend cette valeur (ex. `sync` sans `--confirm` refuse suppressions et adoptions, `publish`/`pull` sans `--in-config` ajoutent la doc à `codoc.yaml`, mais n'y ajoutent pas un environnement inconnu : la commande est alors ponctuelle) ; sinon la commande échoue d'emblée en listant toutes les valeurs manquantes et où les renseigner.
+
 
 ## Syntaxe Markdown des composants
 
@@ -217,11 +219,9 @@ Pour garder un aperçu lisible **hors Confluence** (dépôt Git, éditeur), plac
 | Champ | Rôle |
 |---|---|
 | `atlassian.environments.<clé>.baseUrl` / `.spaceKey` / `.defaultParentPageId` | Environnement(s) Confluence cible(s) |
-| `drawio.*` | Réglages des diagrammes générés depuis les blocs ` ```mermaid ` (un seul jeu de valeurs, partagé par tous les environnements) |
 | `gitlab.baseUrl` / `gitlab.defaultBranch` | Réécrit les liens vers du code en URLs GitLab dans les pages publiées (optionnel) |
 | `jira.serverId` / `jira.server` | Rend les liens de tickets Jira sous forme de macro Confluence native (optionnel) |
 | `docs[]` | Liste des documents synchronisés : `path`, `env`, `maintainedIn` (`code`, `confluence`, `both` - défaut), `imagesDir` (dossier des images et pièces jointes tirées), `confluence.title` / `parentPageId` / `titlePrefix`, mots-clés de routage… |
-| `mergeTool` | Outil de résolution des conflits de `sync` : `vscode`, `kiro`, `idea`, `none` ou commande avec `$BASE $LOCAL $REMOTE $MERGED` (aussi `CODOC_MERGE_TOOL`). Défaut : l'IDE dont le terminal lance codoc |
 | `autoUpdate` | `false` désactive la mise à jour automatique de codoc. Défaut : `true` |
 
 `codoc init` génère un `codoc.yaml` commenté avec tous les champs disponibles.
