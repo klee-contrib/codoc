@@ -21,11 +21,6 @@ export interface RawJira {
   server?: string | number;
 }
 
-export interface RawDrawio {
-  macroName?: string;
-  width?: number;
-}
-
 export interface RawGitLab {
   baseUrl?: string;
   defaultBranch?: string;
@@ -60,12 +55,9 @@ export interface RawDocEntry {
 export interface RawCodocConfig {
   atlassian?: {environments?: Record<string, RawAtlassianEnv>};
   jira?: RawJira;
-  drawio?: RawDrawio;
   gitlab?: RawGitLab;
   docs?: RawDocEntry[];
   autoUpdate?: boolean;
-  /** Outil de résolution des conflits du sync (`vscode`, `idea`, `none` ou commande avec $BASE $LOCAL $REMOTE $MERGED). */
-  mergeTool?: string;
 }
 
 let cache: RawCodocConfig | undefined;

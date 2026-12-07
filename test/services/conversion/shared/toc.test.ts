@@ -12,7 +12,7 @@ import {
 } from '../../../../src/services/conversion/shared/toc.js'
 
 const publish = (markdown: string) =>
-  renderConfluencePage(markdown, {diagramBaseName: 'p', drawio: {macroName: 'drawio'}, sourceFile: 'doc/p.md'}).xml
+  renderConfluencePage(markdown, {diagramBaseName: 'p', sourceFile: 'doc/p.md'}).xml
 
 describe('sommaire : marqueurs', () => {
   it('paramètres lus et réécrits (guillemets si espaces)', () => {

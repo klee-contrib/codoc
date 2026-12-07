@@ -36,6 +36,7 @@ import {
   applyMediaChoices,
   discardStaged,
   drawioConflict,
+  MediaConflict,
   markMediaConflicts,
   mediaMergeInputs,
   mediaVersionCheck,
@@ -147,6 +148,8 @@ async function reconcileFile(
     !prev.sourceHash ||
     hashDocSource(local, imagesDir, relPath) !== prev.sourceHash ||
     mediaDiffers(readMedia(referencedMedia(local, imagesDir, relPath)), prev.mediaHashes)
+  // Pré-passe : seule une doc modifiée des deux côtés peut avoir des conflits à résoudre.
+  if (ctx.resolveOnly && !localChanged) return {kind: 'skip'}
   // Version de page inchangée : un diagramme ou un média peut tout de même avoir été modifié sur Confluence (pièce
   // jointe seule). Seuls les médias connus du lock dont la version de pièce jointe a bougé sont téléchargés (une
   // fois, réutilisés par le pull).
@@ -166,6 +169,7 @@ async function reconcileFile(
       fetchAttachmentText(client.attachments, remote.id, name),
     )) ||
     mediaDiffers(await knownRemoteMedia(), prev.mediaHashes)
+  if (ctx.resolveOnly && !remoteChanged) return {kind: 'skip'}
 
   if (!localChanged && !remoteChanged) {
     log.itemKept(`Inchangée : ${relPath}`)
@@ -210,7 +214,7 @@ async function mergeBothSides(
   const abs = path.resolve(PROJECT_ROOT, relPath)
   const theirsDir = path.join(work, 'theirs')
   const theirs = await renderRemotePageMarkdown(client, remote, relPath, imagesDir, theirsDir)
-  if (baseVersion === undefined) {
+  if (baseVersion === undefined && !ctx.resolveOnly) {
     log.warning2(`${relPath} : version de référence Confluence introuvable - merge sans ancêtre commun.`)
   }
   // Même version de page : seules des pièces jointes ont bougé sur Confluence, le .md local est gardé tel quel.
@@ -248,27 +252,17 @@ async function mergeBothSides(
     return {kind: 'skip'}
   }
 
+  // Pré-passe : seuls les conflits sont à résoudre, rien n'est écrit.
+  if (ctx.resolveOnly && conflicts === 0) return {kind: 'skip'}
+
   let text = marked.text
   // Médias en conflit pour lesquels la version locale reste (seule ou avec la version Confluence) : à publier.
   let keptMedia = 0
   if (conflicts > 0) {
-    stageConflicts(marked.marked)
-    writeFile(abs, text)
     const inputs = mediaMergeInputs(base, theirs, marked.marked)
-    const resolved = await resolveConflicts({
-      tool: await resolveMergeTool(ctx.config.mergeTool),
-      absMerged: abs,
-      relPath,
-      localText: local,
-      baseText: inputs.base,
-      remoteText: inputs.theirs,
-      conflicts,
-    })
-    if (resolved === undefined) {
-      discardStaged(marked.marked)
-      log.itemKept(`Merge abandonné : ${relPath} (local et Confluence inchangés)`)
-      return {kind: 'skip'}
-    }
+    const resolved = await resolvedText(ctx, {abs, relPath, local, ...inputs, marked, conflicts})
+    if (resolved === undefined || ctx.resolveOnly) return {kind: 'skip'}
+    stageConflicts(marked.marked)
     const applied = applyMediaChoices(resolved, marked.marked)
     text = applied.text
     keptMedia = marked.marked.length - applied.taken.length
@@ -287,6 +281,113 @@ async function mergeBothSides(
     return {kind: 'synced', version: remote.version ?? 0, marks: {...docSourceMarks(text, imagesDir, relPath), mediaVersions: undefined}, title: remote.title}
   }
   return {kind: 'publish'}
+}
+
+/** Un merge a été abandonné pendant la pré-passe : le sync est annulé, aucune doc n'a été modifiée. */
+export class MergeAborted extends Error {
+  constructor(relPath: string) {
+    super(`Merge abandonné : ${relPath}`)
+  }
+}
+
+/**
+ * Texte résolu d'une doc en conflit. Application (après la pré-passe) : résolution mémorisée, valable si le merge
+ * donne toujours le même texte à marqueurs (sinon doc ignorée). Pré-passe : outil de merge sur un fichier de travail
+ * (le .md n'est pas touché), copies Confluence des médias posées le temps de la résolution ; abandon → MergeAborted.
+ */
+async function resolvedText(
+  ctx: SyncCtx,
+  p: {
+    abs: string
+    relPath: string
+    local: string
+    base: string
+    theirs: string
+    marked: {text: string; marked: MediaConflict[]}
+    conflicts: number
+  },
+): Promise<string | undefined> {
+  const stored = ctx.resolutions?.get(p.relPath)
+  if (stored && !ctx.resolveOnly) {
+    if (stored.marked === p.marked.text) {
+      log.success4(`[MERGE] ${p.relPath} : conflits résolus appliqués.`)
+      return stored.resolved
+    }
+    log.warning2(`[CONFLIT] ${p.relPath} : la doc ou la page a changé depuis la résolution - ignorée (relance \`codoc sync\`).`)
+    return undefined
+  }
+  stageConflicts(p.marked.marked)
+  ctx.mergeTool ??= await resolveMergeTool()
+  let resolved: string | undefined
+  try {
+    resolved = await resolveConflicts({
+      tool: ctx.mergeTool,
+      absDoc: p.abs,
+      relPath: p.relPath,
+      markedText: p.marked.text,
+      localText: p.local,
+      baseText: p.base,
+      remoteText: p.theirs,
+      conflicts: p.conflicts,
+      onInterrupt: () => discardStaged(p.marked.marked),
+    })
+  } finally {
+    // Copies Confluence reposées au moment d'appliquer la résolution.
+    discardStaged(p.marked.marked)
+  }
+  if (resolved === undefined) {
+    if (ctx.resolveOnly) throw new MergeAborted(p.relPath)
+    log.itemKept(`Merge abandonné : ${p.relPath} (local et Confluence inchangés)`)
+    return undefined
+  }
+  ctx.resolutions?.set(p.relPath, {marked: p.marked.text, resolved})
+  return resolved
+}
+
+/**
+ * Pré-passe du sync interactif : les conflits de toutes les docs `both` suivies (pages et pages des dossiers) sont
+ * résolus avant toute modification, puis appliqués doc par doc. Retourne false si un merge a été abandonné (sync à
+ * annuler : rien n'a été modifié).
+ */
+export async function resolveAllConflicts(
+  ctx: SyncCtx,
+  matched: Array<{entry: SyncEntry; lock: PageState}>,
+): Promise<boolean> {
+  ctx.resolutions = new Map()
+  ctx.resolveOnly = true
+  try {
+    for (const {entry, lock} of matched) {
+      if (entry.maintainedIn !== 'both') continue
+      const client = await ctx.registry.connect(entry.env)
+      const docs =
+        entry.kind === 'page'
+          ? [{relPath: entry.relPath, imagesDir: entry.imagesDir, base: lock, pageId: lock.confluencePageId}]
+          : (lock.children ?? [])
+              .filter((c) => !c.isFolder)
+              .map((c) => ({
+                relPath: c.sourceFile,
+                imagesDir: entry.imagesDir ? imagesDirForPage(entry.imagesDir, entry.relPath, c.sourceFile) : undefined,
+                base: c,
+                pageId: c.confluencePageId,
+              }))
+      for (const d of docs) {
+        if (!fileExists(path.resolve(PROJECT_ROOT, d.relPath))) continue
+        const remote = await fetchPageOrUndefined(client, d.pageId)
+        if (!remote) continue
+        await reconcileFile(ctx, client, entry.env.key, remote, d.relPath, d.imagesDir, d.base, lock.publishedAt)
+      }
+    }
+    if (ctx.resolutions.size) {
+      log.blank()
+      log.info0(`Conflits résolus (${ctx.resolutions.size} doc(s)) : mise à jour des docs.`)
+    }
+    return true
+  } catch (error) {
+    if (error instanceof MergeAborted) return false
+    throw error
+  } finally {
+    ctx.resolveOnly = false
+  }
 }
 
 /** Recalcule les cibles de l'entrée depuis le disque (après pull / merge). */

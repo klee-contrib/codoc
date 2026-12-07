@@ -6,6 +6,7 @@ import * as path from "node:path";
 import * as vscode from "vscode";
 
 import { AssistContext, completionsAt, hoverAt, validate } from "./config-assist.js";
+import { configHighlights, TextSpan } from "./config-highlight.js";
 
 const CONFIG: vscode.DocumentSelector = { pattern: "**/codoc.yaml" };
 const isConfig = (doc: vscode.TextDocument) => path.basename(doc.uri.fsPath) === "codoc.yaml" && doc.uri.scheme === "file";
@@ -59,6 +60,29 @@ const hoverProvider: vscode.HoverProvider = {
   },
 };
 
+// ─── Mise en valeur (config-highlight.ts) ────────────────────────────────────
+
+const color = (id: string) => new vscode.ThemeColor(id);
+const DECORATIONS = {
+  keywords: vscode.window.createTextEditorDecorationType({
+    color: color("codoc.keywordForeground"),
+    backgroundColor: color("codoc.keywordBackground"),
+    borderRadius: "3px",
+  }),
+  keywordKeys: vscode.window.createTextEditorDecorationType({ color: color("codoc.keywordForeground"), fontStyle: "italic" }),
+  codocIds: vscode.window.createTextEditorDecorationType({ color: color("codoc.codocIdForeground") }),
+  paths: vscode.window.createTextEditorDecorationType({ color: color("codoc.docPathForeground"), fontWeight: "bold" }),
+};
+
+const highlightEnabled = () => vscode.workspace.getConfiguration("codoc").get<boolean>("config.highlight", true);
+
+function decorate(editor: vscode.TextEditor): void {
+  if (!isConfig(editor.document)) return;
+  const spans = highlightEnabled() ? configHighlights(editor.document.getText()) : undefined;
+  const ranges = (list: TextSpan[] = []) => list.map((s) => new vscode.Range(s.line, s.start, s.line, s.end));
+  for (const [key, type] of Object.entries(DECORATIONS)) editor.setDecorations(type, ranges(spans?.[key as keyof typeof DECORATIONS]));
+}
+
 export function registerConfigSupport(): vscode.Disposable[] {
   const diagnostics = vscode.languages.createDiagnosticCollection("codoc");
   const timers = new Map<string, NodeJS.Timeout>();
@@ -86,8 +110,17 @@ export function registerConfigSupport(): vscode.Disposable[] {
   };
 
   vscode.workspace.textDocuments.forEach(refresh);
+  vscode.window.visibleTextEditors.forEach(decorate);
   return [
     diagnostics,
+    ...Object.values(DECORATIONS),
+    vscode.window.onDidChangeVisibleTextEditors((editors) => editors.forEach(decorate)),
+    vscode.workspace.onDidChangeTextDocument((e) =>
+      vscode.window.visibleTextEditors.filter((ed) => ed.document === e.document).forEach(decorate),
+    ),
+    vscode.workspace.onDidChangeConfiguration((e) => {
+      if (e.affectsConfiguration("codoc.config.highlight")) vscode.window.visibleTextEditors.forEach(decorate);
+    }),
     vscode.languages.registerCompletionItemProvider(CONFIG, completionProvider, ":", " ", "-"),
     vscode.languages.registerHoverProvider(CONFIG, hoverProvider),
     vscode.workspace.onDidOpenTextDocument(refresh),

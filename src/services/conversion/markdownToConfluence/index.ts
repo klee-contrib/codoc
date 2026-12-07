@@ -1,6 +1,6 @@
 import {marked} from 'marked'
 
-import {DrawioConfig, JiraLinkConfig} from '../../../types/codoc-types.js'
+import {JiraLinkConfig} from '../../../types/codoc-types.js'
 import {structuredMacro} from '../shared/confluence-macro-builder.js'
 import {escapeXml} from '../shared/xml-escaping.js'
 import {restoreEmoticons} from '../shared/emoticons.js'
@@ -73,7 +73,6 @@ export function convertMarkdownToConfluence(markdown: string, options?: Conversi
 export interface ConfluencePageOptions {
   /** Nom de base des pièces jointes .drawio générées (typiquement le nom du fichier sans extension). */
   diagramBaseName: string
-  drawio: DrawioConfig
   /** Chemin relatif du .md source (réécriture des liens relatifs en URLs GitLab). */
   sourceFile: string
   jira?: JiraLinkConfig
@@ -98,7 +97,6 @@ export function renderConfluencePage(
   const {markdown: withDrawio, attachments} = manageMermaidsInMarkdownFile(
     stripPageWidth(markdown),
     options.diagramBaseName,
-    options.drawio,
     options.sourceFile,
     options.gitlab,
     options.resolveMdLink,
@@ -113,7 +111,7 @@ export function renderConfluencePage(
     imgRelPath: options.imgRelPath,
   })
   const local = options.readLocalDrawio
-    ? restoreLocalDrawioDiagrams(body, options.readLocalDrawio, options.drawio)
+    ? restoreLocalDrawioDiagrams(body, options.readLocalDrawio)
     : {xml: body, attachments: []}
   return {
     xml: buildConfluencePage(local.xml),

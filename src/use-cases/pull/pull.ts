@@ -3,7 +3,7 @@ import path from 'path'
 import {ConfluencePage} from '../../clients/confluence/clients/pages-client.js'
 import {ConfluenceClient} from '../../clients/confluence/confluence-client.js'
 import {pageUrl} from '../../clients/confluence/utils/confluence-url.js'
-import {getCodocConfigOrEmpty, onlySingleEnv, parseMaintainedIn} from '../../config/codoc-config.js'
+import {getCodocConfig, parseMaintainedIn} from '../../config/codoc-config.js'
 import {INPUTS, inConfigInputs} from '../../config/codoc-inputs.js'
 import {PROJECT_ROOT} from '../../config/codoc-paths.js'
 import {generateRandomCodocId} from '../../services/codoc-id.js'
@@ -14,11 +14,10 @@ import {log} from '../../services/log/logger.js'
 import {dirName, slugify} from '../../services/slugify.js'
 import {toPosixPath} from '../../services/files-service.js'
 import {resolveInputs} from '../../services/resolve-inputs.js'
-import {AppConfig, ConfluenceConfig, MaintainedIn} from '../../types/codoc-types.js'
+import {AppConfig, MaintainedIn} from '../../types/codoc-types.js'
 import {EnvRegistry} from '../shared/confluence-client-registry.js'
 import {appendToDocsConfig, buildYamlEntry, removeDocsConfigEntries} from '../shared/codoc-yaml.js'
-import {matchEnvByDomain} from '../shared/env-select.js'
-import {AdHocEnv, confirmPersistAdHocEnvOrSkip, resolveAdHocEnv} from '../shared/ad-hoc-env.js'
+import {resolveEnvForDomain} from '../shared/ad-hoc-env.js'
 import {closeDrawioRenderer} from '../../services/conversion/confluenceToMarkdown/diagrams/drawio-to-image.js'
 import {fetchPageOrUndefined} from '../shared/fetch-page.js'
 import {docSourceMarks} from '../shared/local-drawio-files.js'
@@ -97,6 +96,7 @@ async function collectImportAnswers(
   existing: ExistingImport | undefined,
   replaceExisting: boolean,
   flags: PullFlags,
+  adHoc: boolean,
 ): Promise<ImportAnswers> {
   // En remplacement, la config existante (yaml) fait foi pour les défauts - pas seulement le chemin.
   const kept = replaceExisting ? existing : undefined
@@ -113,9 +113,16 @@ async function collectImportAnswers(
       existing: kept?.parentPageId,
       suggested: page.parentId ?? confluence.defaultParentPageId,
       optional: true,
+      // Parent et maintien ne servent qu'à l'entrée codoc.yaml : sans objet pour un import ponctuel.
+      when: !adHoc,
     },
     // both (défaut) → merge 3-way au sync ; code → le .md local fait foi ; confluence → la page fait foi.
-    maintainedIn: {flag: flags.maintainedIn, existing: kept?.maintainedIn, suggested: 'both'},
+    maintainedIn: {
+      flag: flags.maintainedIn,
+      existing: kept?.maintainedIn,
+      default: adHoc ? 'both' : undefined,
+      suggested: 'both',
+    },
     // Toujours résolu (vide → ignore) : le téléchargeur ne fait rien si le XML n'en référence aucune.
     imagesDir: {flag: flags.imagesDir, existing: kept?.imagesDir, suggested: 'doc/img', optional: true},
   })
@@ -130,70 +137,15 @@ async function collectImportAnswers(
   }
 }
 
-/** Détermine l'environnement où se trouve la page (URL → env unique → sonde chaque env). */
-async function resolveEnvAndPage(
-  config: AppConfig,
-  registry: EnvRegistry,
-  domain: string,
-  pageId: string,
-  adHocEnv?: ConfluenceConfig,
-): Promise<{env: ConfluenceConfig; page: ConfluencePage}> {
-  const envs = config.atlassian.environments
-
-  const fromEnv = async (e: ConfluenceConfig) => {
-    const page = await fetchPageOrUndefined(registry.raw(e), pageId)
-    if (!page) {
-      throw new Error(`Page ${pageId} introuvable sur l'environnement "${e.key}" (${e.baseUrl}).`)
-    }
-    return {env: e, page}
-  }
-
-  if (adHocEnv) return fromEnv(adHocEnv)
-
-  // 1. URL : l'environnement est donné par le domaine.
-  const match = matchEnvByDomain(envs, domain)
-  if (match) return fromEnv(match)
-  log.blank()
-  log.warning1(`Le domaine "${domain}" ne correspond à aucun environnement - détection automatique…`)
-
-  // 2. Un seul environnement → pas d'ambiguïté.
-  const onlyEnv = onlySingleEnv(envs)
-  if (onlyEnv) return fromEnv(onlyEnv)
-
-  // 3. Multi-env : on cherche où la page existe réellement.
-  log.info0(`Recherche de la page dans : ${envs.map((e) => e.key).join(', ')}…`)
-  const found: Array<{env: ConfluenceConfig; page: ConfluencePage}> = []
-  for (const e of envs) {
-    // Environnement inaccessible (droits, réseau) : ignoré ici, la page est cherchée sur les autres.
-    const page = await fetchPageOrUndefined(registry.raw(e), pageId).catch((error: unknown) => {
-      log.warning1(`Environnement "${e.key}" inaccessible : ${error instanceof Error ? error.message : String(error)}`)
-      return undefined
-    })
-    if (page) found.push({env: e, page})
-  }
-
-  if (found.length === 0) {
-    throw new Error(`Page ${pageId} introuvable dans aucun environnement (${envs.map((e) => e.key).join(', ')}).`)
-  }
-  if (found.length === 1) {
-    log.success1(`Trouvée dans l'environnement "${found[0].env.key}".`)
-    return found[0]
-  }
-
-  // Même ID présent dans plusieurs instances → on tranche par un prompt.
-  log.warning1(`Page présente dans plusieurs environnements : ${found.map((f) => f.env.key).join(', ')}.`)
-  const {pageEnv} = await resolveInputs(INPUTS, {
-    pageEnv: {choices: found.map((f) => f.env.key), suggested: found[0].env.key},
-  })
-  return found.find((f) => f.env.key === pageEnv) ?? found[0]
-}
-
 async function resolveInConfigDecision(
-  adHoc: AdHocEnv | undefined,
+  adHoc: boolean,
   inConfigFlag: boolean | undefined,
   target: 'page' | 'replacement' | 'folder',
 ): Promise<boolean> {
-  if (!(await confirmPersistAdHocEnvOrSkip(adHoc))) return false
+  if (adHoc) {
+    if (inConfigFlag) log.warning1('--in-config ignoré : import ponctuel (environnement absent de codoc.yaml).')
+    return false
+  }
   const {inConfig} = await resolveInputs(inConfigInputs(target), {inConfig: {flag: inConfigFlag, suggested: true}})
   return inConfig
 }
@@ -204,12 +156,16 @@ async function pullFolder(
   rootPage: ConfluencePage,
   rootType: 'folder' | 'page',
   flags: PullFlags,
-  adHoc?: AdHocEnv,
+  adHoc: boolean,
 ): Promise<void> {
   const answers = await resolveInputs(INPUTS, {
     localFolder: {flag: flags.localPath, suggested: `doc/${dirName(rootPage.title)}/`},
-    folderParentPageId: {suggested: rootPage.parentId ?? client.configuration.defaultParentPageId, optional: true},
-    maintainedIn: {flag: flags.maintainedIn, suggested: 'both'},
+    folderParentPageId: {
+      suggested: rootPage.parentId ?? client.configuration.defaultParentPageId,
+      optional: true,
+      when: !adHoc,
+    },
+    maintainedIn: {flag: flags.maintainedIn, default: adHoc ? 'both' : undefined, suggested: 'both'},
     imagesDir: {flag: flags.imagesDir, suggested: 'doc/img', optional: true},
   })
   const localFolder = toPosixPath(answers.localFolder).replace(/\/?$/, '/')
@@ -300,29 +256,25 @@ async function pullFolder(
 }
 
 export async function pull(flags: PullFlags): Promise<void> {
-  // 1. Config + state (chargés une seule fois)
-  const config = getCodocConfigOrEmpty()
+  // 1. Environnement : celui de codoc.yaml pour le domaine de l'URL, sinon ajout proposé ou import ponctuel.
+  const parsed = parsePageUrl(flags.page)
+  const pageId = parsed.pageId
+  const {env, adHoc} = await resolveEnvForDomain(parsed.domain, {requireSpaceKey: false, knownSpaceKey: parsed.spaceKey})
+
+  // 2. Config + state (chargés une seule fois ; sans objet pour un import ponctuel)
+  const config: AppConfig | undefined = adHoc ? undefined : getCodocConfig()
   const state = loadPublishState()
   const registry = new EnvRegistry()
-
-  let adHoc: AdHocEnv | undefined
-  if (config.atlassian.environments.length === 0) {
-    const {domain, spaceKey} = parsePageUrl(flags.page)
-    adHoc = await resolveAdHocEnv(domain, [], false, spaceKey)
-  }
 
   try {
     log.startProcess('Import Confluence → local')
 
-    // 2. URL Confluence
-    const parsed = parsePageUrl(flags.page)
-    const pageId = parsed.pageId
-
-    // 3. Résolution env + récupération page (client testé une fois)
+    // 3. Récupération de la page (client testé une fois)
     log.blank()
     log.step1('Récupération de la page')
 
-    const {env, page} = await resolveEnvAndPage(config, registry, parsed.domain, pageId, adHoc?.env)
+    const page = await fetchPageOrUndefined(registry.raw(env), pageId)
+    if (!page) throw new Error(`Page ${pageId} introuvable sur l'environnement "${env.key}" (${env.baseUrl}).`)
     const client = await registry.connect(env)
 
     log.field('Environnement', `${env.key} (${env.baseUrl})`)
@@ -357,7 +309,7 @@ export async function pull(flags: PullFlags): Promise<void> {
     }
 
     // 5. Détection doublon (même ID/titre dans le lock, ou déjà configuré dans le yaml) → propose de garder la config existante
-    const existing = findExistingImport(config, state, pageId, page.title)
+    const existing = config && findExistingImport(config, state, pageId, page.title)
     let replaceExisting = false
     if (existing) {
       const matchLabel =
@@ -385,6 +337,7 @@ export async function pull(flags: PullFlags): Promise<void> {
       existing,
       replaceExisting,
       flags,
+      adHoc,
     )
 
     // 7. Conversion + écriture .md

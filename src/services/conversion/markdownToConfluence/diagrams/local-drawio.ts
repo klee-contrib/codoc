@@ -1,4 +1,3 @@
-import {DrawioConfig} from '../../../../types/codoc-types.js'
 import {decodeAttachmentFilename} from '../../shared/image-attachments.js'
 import {buildDrawioMacro, DrawioAttachment} from './mermaid-diagrams.js'
 
@@ -19,7 +18,6 @@ const LOCAL_PNG_IMAGE_RE =
 export function restoreLocalDrawioDiagrams(
   xml: string,
   readLocalDrawio: LocalDrawioReader,
-  cfg: DrawioConfig,
 ): {xml: string; attachments: DrawioAttachment[]} {
   const attachments: DrawioAttachment[] = []
   const restored = xml.replace(
@@ -30,7 +28,7 @@ export function restoreLocalDrawioDiagrams(
       if (content === undefined) return full
       const filename = png.replace(/\.png$/i, '.drawio')
       if (!attachments.some((a) => a.filename === filename)) attachments.push({filename, content})
-      const macro = buildDrawioMacro(filename, cfg)
+      const macro = buildDrawioMacro(filename)
       // Seule dans son paragraphe : la macro (bloc) remplace le paragraphe entier, comme dans la page d'origine.
       return open && close ? macro : `${open ?? ''}${macro}${close ?? ''}`
     },

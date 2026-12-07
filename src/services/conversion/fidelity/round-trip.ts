@@ -3,7 +3,7 @@
 
 import path from 'path'
 
-import {DrawioConfig, JiraLinkConfig} from '../../../types/codoc-types.js'
+import {JiraLinkConfig} from '../../../types/codoc-types.js'
 import {confluenceStorageToMarkdown} from '../confluenceToMarkdown/index.js'
 import {drawioPngFilenames, simulateDrawioBlocksAsImages} from '../confluenceToMarkdown/diagrams/drawio-diagrams.js'
 import {ConfluencePageOptions, renderConfluencePage} from '../markdownToConfluence/index.js'
@@ -17,7 +17,6 @@ export interface RoundTripOptions {
   imgRelPath?: string
   /** Domaine Confluence (liens Jira). */
   baseUrl?: string
-  drawio: DrawioConfig
   jira?: JiraLinkConfig
   gitlab?: {baseUrl?: string; branch?: string}
   resolveMdLink?: ConfluencePageOptions['resolveMdLink']
@@ -55,7 +54,6 @@ export function auditStorageRoundTrip(storageXml: string, opts: RoundTripOptions
   const drawioPngs = new Set(opts.imgRelPath === undefined ? [] : drawioPngFilenames(storageXml))
   const {xml: rendered} = renderConfluencePage(markdown, {
     diagramBaseName: path.posix.basename(opts.sourceFile, '.md'),
-    drawio: opts.drawio,
     sourceFile: opts.sourceFile,
     jira: opts.jira,
     siteUrl: opts.baseUrl,

@@ -1,0 +1,5 @@
+<idea-plugin>
+    <extensions defaultExtensionNs="com.intellij">
+        <annotator language="yaml" implementationClass="com.kleegroup.codoc.config.CodocYamlAnnotator"/>
+    </extensions>
+</idea-plugin>

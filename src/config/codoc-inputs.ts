@@ -35,7 +35,7 @@ export const INPUTS = {
   adHocBaseUrl: {
     kind: 'text',
     label: 'URL de base Confluence',
-    message: 'Aucun environnement configuré : URL de base Confluence cible (ex. https://votreorg.atlassian.net) :',
+    message: 'URL de base Confluence cible (ex. https://votreorg.atlassian.net) :',
     fix: '--parent-page <url>, ou atlassian.environments dans codoc.yaml',
     parse: checkUrl,
   },
@@ -51,12 +51,6 @@ export const INPUTS = {
     label: 'Environnement Confluence cible',
     message: 'Environnement Confluence cible :',
     fix: '--parent-page <url>',
-  },
-  pageEnv: {
-    kind: 'select',
-    label: 'Environnement de la page',
-    message: 'Lequel ?',
-    fix: 'codoc pull <url>',
   },
   keepExisting: {
     kind: 'confirm',
@@ -180,12 +174,15 @@ export function confluenceAccessInputs(envs: Record<string, RawAtlassianEnv> | u
   )
 }
 
-export function adHocEnvInputs(envKey: string, baseUrl: string) {
-  const envNote =
-    `Environnement "${envKey}" (${baseUrl}) absent de codoc.yaml : sauvegardé (.env-codoc ou ~/.env-codoc) si tu confirmes, ` +
-    `mais restera inutilisable tant que \`atlassian.environments.${envKey}\` n'est pas aussi déclaré (on te le proposera après).`
+export function unknownEnvInputs(envKey: string, baseUrl: string) {
   const spaceKeyFix = '--parent-page au format https://…/wiki/spaces/<clé>/pages/<id>'
   return {
+    addEnv: {
+      kind: 'confirm',
+      label: `atlassian.environments.${envKey}`,
+      message: `Ajouter l'environnement "${envKey}" (${baseUrl}) à codoc.yaml ? (Non : commande ponctuelle, rien n'est enregistré)`,
+      fix: 'codoc.yaml',
+    },
     spaceKey: {
       kind: 'text',
       label: 'spaceKey',
@@ -195,20 +192,14 @@ export function adHocEnvInputs(envKey: string, baseUrl: string) {
     isolatedSpaceKey: {
       kind: 'text',
       label: 'spaceKey',
-      message: "Clé de l'espace Confluence (spaceKey) - optionnel pour un import isolé, Entrée pour ignorer :",
+      message: "Clé de l'espace Confluence (spaceKey) - optionnel pour un import, Entrée pour ignorer :",
       fix: spaceKeyFix,
     },
     ...credentialInputs(
       envKey,
-      `Identifiant Atlassian (email) pour "${baseUrl}". ${envNote}`,
-      `Token API Atlassian pour "${baseUrl}". ${envNote}`,
+      `Identifiant Atlassian (email) pour "${baseUrl}".`,
+      `Token API Atlassian pour "${baseUrl}".`,
     ),
-    persist: {
-      kind: 'confirm',
-      label: `atlassian.environments.${envKey}`,
-      message: `Ajouter l'environnement "${envKey}" (${baseUrl}) à codoc.yaml, pour réutiliser ces identifiants la prochaine fois ?`,
-      fix: 'codoc.yaml',
-    },
   } satisfies Record<string, InputSpec>
 }
 

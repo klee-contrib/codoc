@@ -20,6 +20,9 @@ dependencies {
         val localIde = providers.gradleProperty("localIde").orNull
         if (localIde != null) local(localIde) else intellijIdea(providers.gradleProperty("platformVersion"))
         bundledPlugin("com.intellij.modules.jcef") // JCEF est un plugin à part depuis 2026.x
+        // codoc.yaml : schéma JSON (complétion, doc, validation) et coloration ; dépendances optionnelles.
+        bundledPlugin("com.intellij.modules.json")
+        bundledPlugin("org.jetbrains.plugins.yaml")
     }
 }
 
@@ -66,13 +69,18 @@ val npmBuild by tasks.registering(Exec::class) {
     // La page importe aussi du code du CLI (conversion, config) : tout `src/` du CLI.
     inputs.dir(layout.projectDirectory.dir("../src"))
     outputs.file(extensionDir.file("dist/jetbrains/webview.js"))
+    outputs.file(extensionDir.file("dist/jetbrains/codoc.schema.json"))
 }
 
 val webview by tasks.registering(Copy::class) {
     dependsOn(npmBuild)
-    from(extensionDir.file("dist/jetbrains/webview.js"))
-    from(extensionDir.dir("media")) { include("codoc-preview.css", "codoc-editor.css") }
-    into(webviewOut.map { it.dir("codoc-webview") })
+    into(webviewOut)
+    into("codoc-webview") {
+        from(extensionDir.file("dist/jetbrains/webview.js"))
+        from(extensionDir.dir("media")) { include("codoc-preview.css", "codoc-editor.css") }
+    }
+    // Schéma JSON de codoc.yaml (scripts/generate-schema.ts), servi par CodocSchemaProviderFactory.
+    into("schemas") { from(extensionDir.file("dist/jetbrains/codoc.schema.json")) }
 }
 
 sourceSets.main { resources.srcDir(webview.map { webviewOut.get() }) }

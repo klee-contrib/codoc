@@ -12,13 +12,6 @@ atlassian:
       spaceKey: TODO                            # Clé de l'espace Confluence cible (ex. DA)
       defaultParentPageId: "TODO"               # ID de la page parente par défaut (optionnel)
 
-# Configuration draw.io (optionnel - blocs \`\`\`mermaid convertis en diagrammes, mis en page
-# automatiquement, rien à régler pour un rendu correct). Un seul jeu de réglages, partagé par tous
-# les environnements Atlassian ci-dessus.
-# drawio:
-#   macroName: drawio
-#   width: 900
-
 # Configuration GitLab (optionnel - réécrit les liens vers du code en URLs GitLab dans les pages publiées)
 # gitlab:
 #   baseUrl: https://TODO/mon-groupe/mon-repo
@@ -34,10 +27,6 @@ atlassian:
 # npm et propose de mettre à jour automatiquement (jamais en CI, ni en sortie non-interactive).
 # Désactive complètement cette vérification.
 # autoUpdate: false
-
-# Outil de résolution des conflits du sync (docs maintainedIn both) : vscode, idea, none, ou une
-# commande avec $BASE $LOCAL $REMOTE $MERGED. Surchargé par CODOC_MERGE_TOOL. Défaut : VS Code s'il est dans le PATH.
-# mergeTool: idea
 
 docs:
   - codocId: ${codocId}        # identifiant stable (lien yaml ↔ codoc.lock) - unique, ne pas réutiliser

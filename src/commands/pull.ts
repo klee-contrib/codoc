@@ -1,8 +1,7 @@
 import {Args, Command, Flags} from '@oclif/core'
 
-import {loadRawConfig} from '../config/codoc-config-raw.js'
-import {confluenceAccessInputs, INPUTS} from '../config/codoc-inputs.js'
-import {requestAll, resolveInputs} from '../services/resolve-inputs.js'
+import {INPUTS} from '../config/codoc-inputs.js'
+import {resolveInputs} from '../services/resolve-inputs.js'
 import {pull} from '../use-cases/pull/pull.js'
 
 export default class Pull extends Command {
@@ -36,7 +35,7 @@ export default class Pull extends Command {
       description:
         "Ajoute l'entrée codoc.yaml de cette doc. --no-in-config importe sans toucher ni à " +
         'codoc.yaml ni à codoc.lock (import ponctuel, non suivi par `codoc sync`). ' +
-        'Non fourni : demande en fin de commande.',
+        'Non fourni : demande en fin de commande. Ignoré si le domaine est absent de codoc.yaml et non ajouté.',
     }),
     'local-path': Flags.string({
       description: 'Chemin local du fichier .md (page unique) ou du dossier de destination (import dossier).',
@@ -59,8 +58,8 @@ export default class Pull extends Command {
   async run() {
     const {args, flags} = await this.parse(Pull)
 
-    const access = confluenceAccessInputs(loadRawConfig().atlassian?.environments)
-    const {pageUrl} = await resolveInputs({...access, ...INPUTS}, {...requestAll(access), pageUrl: {flag: args.page}})
+    // Identifiants résolus par le use-case, une fois l'environnement cible connu.
+    const {pageUrl} = await resolveInputs(INPUTS, {pageUrl: {flag: args.page}})
 
     await pull({
       page: pageUrl,

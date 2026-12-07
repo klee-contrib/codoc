@@ -63,8 +63,38 @@ const contributes = {
         default: true,
         description: "Propose les mises en forme dans l'ampoule (Ctrl+.) quand du texte est sélectionné.",
       },
+      "codoc.config.highlight": {
+        type: "boolean",
+        default: true,
+        markdownDescription:
+          "Mise en valeur de `codoc.yaml` : mots-clés de routage (`keywords`) en étiquettes discrètes, `codocId` estompés, " +
+          "chemins des docs en relief. Couleurs modifiables dans `workbench.colorCustomizations` (`codoc.*`).",
+      },
     },
   },
+  // Couleurs de codoc.yaml (config-highlight.ts), surchargeables par thème dans `workbench.colorCustomizations`.
+  colors: [
+    {
+      id: "codoc.keywordForeground",
+      description: "codoc.yaml : texte des mots-clés de routage (keywords) et de leurs clés.",
+      defaults: { dark: "#a99bd6", light: "#6a5aa3", highContrast: "#c5b8f0", highContrastLight: "#4b3d85" },
+    },
+    {
+      id: "codoc.keywordBackground",
+      description: "codoc.yaml : fond des étiquettes de mots-clés de routage (keywords).",
+      defaults: { dark: "#a99bd61f", light: "#6a5aa314", highContrast: null, highContrastLight: null },
+    },
+    {
+      id: "codoc.codocIdForeground",
+      description: "codoc.yaml : valeurs de codocId (identifiants techniques, estompés).",
+      defaults: { dark: "#80808099", light: "#80808099", highContrast: "disabledForeground", highContrastLight: "disabledForeground" },
+    },
+    {
+      id: "codoc.docPathForeground",
+      description: "codoc.yaml : chemins des docs (path).",
+      defaults: { dark: "textLink.foreground", light: "textLink.foreground", highContrast: "textLink.foreground", highContrastLight: "textLink.foreground" },
+    },
+  ],
   submenus: [
     { id: SUBMENU, label: "Codoc" },
     { id: FORMAT_SUBMENU, label: "Codoc : mise en forme" },

@@ -31,7 +31,6 @@ export interface ConfluenceConfig {
   spaceKey: string
   defaultParentPageId?: string
   jira: JiraLinkConfig
-  drawio: DrawioConfig
 }
 
 /** Sous-ensemble utilisé par codoc (macro Jira dans les pages Confluence) - un seul jeu de valeurs, partagé par tous les environnements. Le reste de la config Jira (transitions, roster, BL…) est hors périmètre de codoc. */
@@ -45,15 +44,8 @@ export interface GitLabConfig {
   defaultBranch?: string
 }
 
-export interface DrawioConfig {
-  macroName: string
-  width?: number
-}
-
 export interface AppConfig {
   atlassian: {environments: ConfluenceConfig[]}
   gitlab: GitLabConfig
   docs: DocEntryConfig[]
-  /** Outil de merge des conflits du sync (`mergeTool` yaml, surchargé par `CODOC_MERGE_TOOL`). */
-  mergeTool?: string
 }

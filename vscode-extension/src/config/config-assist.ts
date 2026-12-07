@@ -54,6 +54,8 @@ function typeLabel(field: ConfigField): string {
 export function fieldDoc(path: Segment[], field: ConfigField): string {
   const parts = [`**${displayPath(path)}** · ${typeLabel(field)}${field.required ? " · **obligatoire**" : ""}`, field.doc];
   if (field.enum) parts.push(field.enum.map((e) => `- \`${e.value}\` : ${e.doc}`).join("\n"));
+  if (field.default) parts.push(`*Absent :* ${field.default}.`);
+  if (field.example) parts.push(`*Exemple :*\n\n\`\`\`yaml\n${field.example}\n\`\`\``);
   return parts.join("\n\n");
 }
 

@@ -118,7 +118,7 @@ describe("complétion", () => {
 describe("survol", () => {
   it("documente clés et valeurs", () => {
     assert.match(hoverAt(VALID, 6, 5)!.markdown, /docs\[\]\.codocId.*obligatoire/);
-    assert.match(hoverAt(VALID, 8, 20)!.markdown, /`code` : Source dans le dépôt/);
+    assert.match(hoverAt(VALID, 8, 20)!.markdown, /`code` : Le `.md` du dépôt fait foi/);
     assert.match(hoverAt(VALID, 2, 5)!.markdown, /atlassian\.environments\.<clé>/);
     assert.match(hoverAt(`${VALID}    env: prod`, 9, 10)!.markdown, /Environnement \*\*prod\*\*[\s\S]*spaceKey/);
   });

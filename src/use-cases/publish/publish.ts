@@ -3,7 +3,13 @@
 import path from 'path'
 
 import {pageUrl} from '../../clients/confluence/utils/confluence-url.js'
-import {getCodocConfigOrEmpty, onlySingleEnv, parseMaintainedIn} from '../../config/codoc-config.js'
+import {
+  getCodocConfigOrEmpty,
+  getCodocConfigWithoutEnvs,
+  onlySingleEnv,
+  parseMaintainedIn,
+} from '../../config/codoc-config.js'
+import {loadRawConfig} from '../../config/codoc-config-raw.js'
 import {INPUTS, inConfigInputs} from '../../config/codoc-inputs.js'
 import {PROJECT_ROOT} from '../../config/codoc-paths.js'
 import {generateRandomCodocId} from '../../services/codoc-id.js'
@@ -20,7 +26,7 @@ import {expandDocEntry} from '../shared/list-documents.js'
 import {EnvRegistry} from '../shared/confluence-client-registry.js'
 import {appendToDocsConfig, buildYamlEntry, removeDocsConfigEntries} from '../shared/codoc-yaml.js'
 import {matchEnvByDomain, pickEnvInteractive, selectEnvs} from '../shared/env-select.js'
-import {AdHocEnv, confirmPersistAdHocEnvOrSkip, resolveAdHocEnv} from '../shared/ad-hoc-env.js'
+import {resolveConfiguredAccess, resolveEnvForDomain, resolveUnknownEnv, TargetEnv} from '../shared/ad-hoc-env.js'
 import {SyncCtx} from '../sync/sync-actions.js'
 import {cleanDocPath, SyncEntry} from '../sync/sync-entries.js'
 import {syncMatched, syncNew} from '../sync/sync-handlers.js'
@@ -48,6 +54,8 @@ export interface PublishFlags {
 
 interface PublishInput {
   env: ConfluenceConfig
+  /** Publication ponctuelle : environnement absent de codoc.yaml, rien n'est enregistré. */
+  adHoc: boolean
   codocId: string
   existingDoc?: DocEntryConfig
   keepExisting: boolean
@@ -64,22 +72,21 @@ interface PublishInput {
   syntheticDoc: DocEntryConfig
 }
 
-interface ParentAndEnv {
-  env: ConfluenceConfig
+interface ParentAndEnv extends TargetEnv {
   parentPageId: string
 }
 
 /** Depuis une URL brute (ou "" = aucun parent) : extrait le pageId et déduit l'env de son domaine. */
 async function envAndParentFromRaw(config: AppConfig, raw: string): Promise<ParentAndEnv> {
-  if (!raw) return {env: await pickEnvInteractive(config), parentPageId: ''}
+  if (!raw) return {env: await pickEnvInteractive(config), adHoc: false, parentPageId: ''}
 
-  const {pageId, domain} = parsePageUrl(raw)
+  const {pageId, domain, spaceKey} = parsePageUrl(raw)
   const match = matchEnvByDomain(config.atlassian.environments, domain)
-  if (match) return {env: match, parentPageId: pageId}
+  if (match) return {env: match, adHoc: false, parentPageId: pageId}
 
-  log.blank()
-  log.warning1(`Le domaine "${domain}" ne correspond à aucun environnement - sélection manuelle…`)
-  return {env: await pickEnvInteractive(config), parentPageId: pageId}
+  // Domaine absent de codoc.yaml : ajout de l'environnement proposé, sinon publication ponctuelle.
+  const target = await resolveUnknownEnv(domain, {requireSpaceKey: true, knownSpaceKey: spaceKey})
+  return {...target, parentPageId: pageId}
 }
 
 /**
@@ -92,16 +99,10 @@ async function resolveParentAndEnv(
   config: AppConfig,
   flagParentPage: string | undefined,
   kept: DocEntryConfig | undefined,
-  adHocEnv: ConfluenceConfig | undefined,
+  target: TargetEnv | undefined,
 ): Promise<ParentAndEnv> {
-  if (adHocEnv) {
-    if (flagParentPage !== undefined) {
-      return {env: adHocEnv, parentPageId: flagParentPage ? parsePageUrl(flagParentPage).pageId : ''}
-    }
-    if (kept?.confluence.parentPageId !== undefined) return {env: adHocEnv, parentPageId: kept.confluence.parentPageId}
-    const raw = await askParentPage(adHocEnv)
-    return {env: adHocEnv, parentPageId: raw ? parsePageUrl(raw).pageId : ''}
-  }
+  // Environnement déjà résolu depuis la page parente (flag, ou saisie en début de commande).
+  if (target) return {...target, parentPageId: flagParentPage ? parsePageUrl(flagParentPage).pageId : ''}
 
   // 1. Flag explicite : priorité absolue.
   if (flagParentPage !== undefined) return envAndParentFromRaw(config, flagParentPage)
@@ -110,10 +111,10 @@ async function resolveParentAndEnv(
   if (kept) {
     const env = kept.env ? selectEnvs(config, kept.env)[0] : await pickEnvInteractive(config)
     const keptParentPageId = kept.confluence.parentPageId
-    if (keptParentPageId !== undefined) return {env, parentPageId: keptParentPageId}
+    if (keptParentPageId !== undefined) return {env, adHoc: false, parentPageId: keptParentPageId}
 
     const raw = await askParentPage(env)
-    return {env, parentPageId: raw ? parsePageUrl(raw).pageId : raw}
+    return {env, adHoc: false, parentPageId: raw ? parsePageUrl(raw).pageId : raw}
   }
 
   // 3. Ni flag ni config conservée : prompt, pré-rempli seulement si un unique environnement existe.
@@ -126,7 +127,7 @@ async function collectPublishInput(
   config: AppConfig,
   inputPath: string,
   flags: PublishFlags,
-  adHocEnv: ConfluenceConfig | undefined,
+  target: TargetEnv | undefined,
 ): Promise<PublishInput> {
   const raw = inputPath.trim()
   if (!raw) throw new Error('Chemin local requis.')
@@ -160,7 +161,11 @@ async function collectPublishInput(
 
   const codocId = kept?.codocId ?? generateRandomCodocId()
 
-  const {env, parentPageId: rawParentPageId} = await resolveParentAndEnv(config, flags.parentPage, kept, adHocEnv)
+  const {
+    env,
+    adHoc,
+    parentPageId: rawParentPageId,
+  } = await resolveParentAndEnv(config, flags.parentPage, kept, target)
   const parentPageId = rawParentPageId || undefined
 
   const h1 = isDir ? undefined : extractH1(readFile(abs))
@@ -215,6 +220,7 @@ async function collectPublishInput(
 
   return {
     env,
+    adHoc,
     codocId,
     existingDoc,
     keepExisting,
@@ -268,9 +274,12 @@ async function persistYamlEntry(input: PublishInput, isReplacement: boolean): Pr
 async function maybePersistYamlEntry(
   input: PublishInput,
   inConfigFlag: boolean | undefined,
-  adHoc: AdHocEnv | undefined,
 ): Promise<boolean> {
-  if (!(await confirmPersistAdHocEnvOrSkip(adHoc))) return false
+  if (input.adHoc) {
+    if (inConfigFlag) log.warning1('--in-config ignoré : publication ponctuelle (environnement absent de codoc.yaml).')
+    log.warning1('[SKIPPED] codoc.yaml et codoc.lock non modifiés - publication ponctuelle, hors suivi.')
+    return false
+  }
 
   const isReplacement = input.keepExisting && Boolean(input.existingDoc)
   const {inConfig: addToConfig} = await resolveInputs(inConfigInputs(isReplacement ? 'replacement' : 'page'), {
@@ -288,32 +297,39 @@ async function maybePersistYamlEntry(
 }
 
 export async function publish(inputPath: string, flags: PublishFlags = {}): Promise<void> {
-  // 1. Config
-  const config = getCodocConfigOrEmpty()
-
-  let adHoc: AdHocEnv | undefined
-  if (config.atlassian.environments.length === 0) {
-    const parsedParent = flags.parentPage ? parsePageUrl(flags.parentPage) : undefined
-    const domain = parsedParent?.domain ?? (await askAdHocBaseUrl())
-    adHoc = await resolveAdHocEnv(domain, [], true, parsedParent?.spaceKey)
+  // 1. Environnement cible : déduit de la page parente quand elle est connue d'emblée (flag, ou saisie si codoc.yaml
+  // ne déclare aucun environnement) - un domaine absent de codoc.yaml est traité avant toute saisie d'identifiants.
+  const hasEnvs = Object.keys(loadRawConfig().atlassian?.environments ?? {}).length > 0
+  const parentPage = flags.parentPage ?? (hasEnvs ? undefined : await askParentPage(undefined))
+  let target: TargetEnv | undefined
+  if (parentPage || (parentPage === '' && !hasEnvs)) {
+    const parsed = parentPage ? parsePageUrl(parentPage) : undefined
+    const domain = parsed?.domain ?? (await askAdHocBaseUrl())
+    target = await resolveEnvForDomain(domain, {requireSpaceKey: true, knownSpaceKey: parsed?.spaceKey})
+  } else {
+    await resolveConfiguredAccess()
   }
+
+  // 2. Config (sans les docs suivies pour une publication ponctuelle : rien ne doit s'y rattacher)
+  const config = target?.adHoc ? {...getCodocConfigWithoutEnvs(), docs: []} : getCodocConfigOrEmpty()
 
   log.startProcess('Publication local → Confluence')
 
-  // 2. Validation + résolution des informations (flag → config → prompt)
-  const input = await collectPublishInput(config, inputPath, flags, adHoc?.env)
+  // 3. Validation + résolution des informations (flag → config → prompt)
+  const input = await collectPublishInput(config, inputPath, {...flags, parentPage}, target)
 
-  // 3. Expansion des cibles (fichier unique, ou dossiers + pages pour un glob).
+  // 4. Expansion des cibles (fichier unique, ou dossiers + pages pour un glob).
   const targets = await expandDocEntry(input.syntheticDoc, input.env)
   if (!targets.length) throw new Error(`Aucun fichier .md à publier sous "${input.relPath}".`)
 
-  // 4. State + registry (clients par env)
+  // 5. State + registry (clients par env)
   const state = loadPublishState()
   const now = new Date().toISOString()
   const ctx: SyncCtx = {
     config,
     registry: new EnvRegistry(),
-    envByKey: new Map(config.atlassian.environments.map((e) => [e.key, e])),
+    // input.env peut être absent de la config (ponctuel, ou ajouté à codoc.yaml en cours de commande).
+    envByKey: new Map([...config.atlassian.environments, input.env].map((e) => [e.key, e])),
     now,
     confirm: () => Promise.resolve(true),
     codeTargetsByCodocId: new Map([[input.codocId, targets]]),
@@ -321,15 +337,15 @@ export async function publish(inputPath: string, flags: PublishFlags = {}): Prom
     lock: state,
   }
 
-  // 5. Publication (throw explicite si titre déjà pris ailleurs ; sinon màj/création).
+  // 6. Publication (throw explicite si titre déjà pris ailleurs ; sinon màj/création).
   log.blank()
   log.step1('Publication')
   const lockHit = state.pages[input.codocId]
   const published = lockHit ? await syncMatched(ctx, input.entry, lockHit) : await syncNew(ctx, input.entry)
   if (!published) throw new Error(`Aucun fichier .md à publier sous "${input.relPath}".`)
 
-  // 6. Persistance yaml (résolue via --in-config) + lock, uniquement si on garde une trace de cette doc.
-  const addToConfig = await maybePersistYamlEntry(input, flags.inConfig, adHoc)
+  // 7. Persistance yaml (résolue via --in-config) + lock, uniquement si on garde une trace de cette doc.
+  const addToConfig = await maybePersistYamlEntry(input, flags.inConfig)
   if (addToConfig) {
     state.pages[input.codocId] = {...published, maintainedIn: input.maintainedIn}
     state.lastPublished = state.lastPublished || now

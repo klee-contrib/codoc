@@ -60,6 +60,7 @@ describe('parseMergeTool', () => {
     assert.deepStrictEqual(parseMergeTool('VSCode'), {kind: 'vscode', cli: 'code'})
     assert.deepStrictEqual(parseMergeTool('Kiro'), {kind: 'vscode', cli: 'kiro'})
     assert.deepStrictEqual(parseMergeTool('intellij'), {kind: 'idea', cli: 'idea'})
+    assert.deepStrictEqual(parseMergeTool('idea64'), {kind: 'idea', cli: 'idea64'})
     assert.deepStrictEqual(parseMergeTool('none'), {kind: 'none'})
   })
 
@@ -82,6 +83,7 @@ describe('mergeSideFiles', () => {
     try {
       const md = path.join(dir, 'x.md')
       assert.strictEqual(mergeSideFiles(md).local, path.join(dir, 'x.local.md'))
+      assert.strictEqual(mergeSideFiles(md).merged, path.join(dir, 'x.merge.md'))
       fs.writeFileSync(path.join(dir, 'x.confluence.md'), 'doc réelle')
       const files = mergeSideFiles(md)
       assert.deepStrictEqual(

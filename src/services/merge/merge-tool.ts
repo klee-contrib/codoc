@@ -6,6 +6,8 @@ import path from 'node:path'
 
 import {execa, execaCommand} from 'execa'
 
+import {USER_ENV_FILE} from '../../config/codoc-paths.js'
+import {upsertEnvLine} from '../env-files.js'
 import {log} from '../log/logger.js'
 import {hasConflictMarkers, MERGE_LABELS} from './three-way.js'
 
@@ -16,7 +18,7 @@ export type MergeTool =
   | {kind: 'none'}
   | {kind: 'custom'; command: string}
 
-// Valeur de config (`CODOC_MERGE_TOOL` > `mergeTool` yaml) → outil ; vide → undefined (auto-détection).
+// Valeur de `CODOC_MERGE_TOOL` → outil ; vide → undefined (choix demandé).
 // Ex. `parseMergeTool("kiro")` → `{kind: "vscode", cli: "kiro"}` ; `parseMergeTool("idea")` → `{kind: "idea"}` ; `parseMergeTool("meld $LOCAL $BASE $REMOTE -o $MERGED")` → `{kind: "custom", command: "meld ..."}`
 export function parseMergeTool(raw: string | undefined): MergeTool | undefined {
   const v = raw?.trim()
@@ -25,6 +27,7 @@ export function parseMergeTool(raw: string | undefined): MergeTool | undefined {
   if (lower === 'vscode' || lower === 'code') return {kind: 'vscode', cli: 'code'}
   if (lower === 'kiro') return {kind: 'vscode', cli: 'kiro'}
   if (lower === 'idea' || lower === 'intellij') return {kind: 'idea', cli: 'idea'}
+  if (lower === 'idea64') return {kind: 'idea', cli: 'idea64'}
   if (lower === 'none' || lower === 'manual') return {kind: 'none'}
   return {kind: 'custom', command: v}
 }
@@ -46,24 +49,44 @@ export function hostEditorCli(env: NodeJS.ProcessEnv = process.env): 'code' | 'i
   return undefined
 }
 
-const toolFor = (cli: string): MergeTool => (cli.startsWith('idea') ? {kind: 'idea', cli} : {kind: 'vscode', cli})
+const TOOL_NAMES: Record<string, string> = {code: 'VS Code', kiro: 'Kiro', idea: 'IntelliJ', idea64: 'IntelliJ'}
 
-/**
- * Outil configuré, sinon l'IDE hôte du terminal (Kiro, VS Code ou IntelliJ), sinon VS Code / Kiro / IntelliJ s'ils
- * sont dans le PATH, sinon résolution manuelle.
- */
-export async function resolveMergeTool(configured: string | undefined): Promise<MergeTool> {
-  const parsed = parseMergeTool(process.env.CODOC_MERGE_TOOL ?? configured)
-  if (parsed) return parsed
+/** Éditeurs de merge installés (CLI dans le PATH), l'IDE hôte du terminal en tête ; un seul lanceur IntelliJ. */
+export async function detectMergeTools(): Promise<string[]> {
   const host = hostEditorCli()
   const hostClis = host === 'idea' ? ['idea', 'idea64'] : host ? [host] : []
-  for (const cli of new Set([...hostClis, 'code', 'kiro', 'idea'])) {
-    if (await onPath(cli)) return toolFor(cli)
+  const found: string[] = []
+  for (const cli of new Set([...hostClis, 'code', 'kiro', 'idea', 'idea64'])) {
+    if (TOOL_NAMES[cli] === 'IntelliJ' && found.some((f) => TOOL_NAMES[f] === 'IntelliJ')) continue
+    if (await onPath(cli)) found.push(cli)
   }
-  return {kind: 'none'}
+  return found
 }
 
-const TOOL_NAMES: Record<string, string> = {code: 'VS Code', kiro: 'Kiro', idea: 'IntelliJ', idea64: 'IntelliJ'}
+/**
+ * Outil de `CODOC_MERGE_TOOL` (variable ou `~/.env-codoc`), sinon choix parmi les éditeurs détectés sur le poste
+ * (l'IDE hôte présélectionné), mémorisable dans `~/.env-codoc`. Aucun éditeur détecté : résolution manuelle.
+ */
+export async function resolveMergeTool(): Promise<MergeTool> {
+  const parsed = parseMergeTool(process.env.CODOC_MERGE_TOOL)
+  if (parsed) return parsed
+  const available = await detectMergeTools()
+  if (available.length === 0) return {kind: 'none'}
+  const {confirm, select} = await import('@inquirer/prompts')
+  const value = await select({
+    message: 'Outil de résolution des conflits',
+    choices: [
+      ...available.map((cli) => ({name: `${TOOL_NAMES[cli]} (${cli})`, value: cli})),
+      {name: 'Résolution manuelle (marqueurs dans le fichier)', value: 'none'},
+    ],
+    default: available[0],
+  })
+  process.env.CODOC_MERGE_TOOL = value
+  if (await confirm({message: `Mémoriser ce choix dans ${USER_ENV_FILE} (CODOC_MERGE_TOOL) ?`, default: true})) {
+    upsertEnvLine(USER_ENV_FILE, 'CODOC_MERGE_TOOL', value)
+  }
+  return parseMergeTool(value)!
+}
 
 export interface MergeFiles {
   base: string
@@ -93,34 +116,39 @@ async function launch(tool: MergeTool, f: MergeFiles): Promise<void> {
 }
 
 /**
- * Ouvre la résolution des conflits de `absMerged` (déjà écrit avec les marqueurs). Retourne le texte
- * résolu, ou `undefined` si l'utilisateur abandonne (le fichier est alors restauré à `localText`).
+ * Ouvre la résolution des conflits de la doc `absDoc` dans un fichier de travail posé à côté (le .md n'est pas
+ * touché), initialisé à `markedText` (texte fusionné avec marqueurs). Retourne le texte résolu, ou `undefined` si
+ * l'utilisateur abandonne. `onInterrupt` : nettoyage supplémentaire sur Ctrl-C.
  */
 export async function resolveConflicts(params: {
   tool: MergeTool
-  absMerged: string
+  absDoc: string
   relPath: string
+  markedText: string
   localText: string
   baseText: string
   remoteText: string
   conflicts: number
+  onInterrupt?: () => void
 }): Promise<string | undefined> {
-  const {tool, absMerged, relPath} = params
+  const {tool, relPath} = params
   const {input, select} = await import('@inquirer/prompts')
   // Versions à comparer posées à côté du .md : chemins d'images relatifs valides, donc aperçu codoc fidèle.
-  const files = mergeSideFiles(absMerged)
-  const sides = [files.local, files.base, files.remote]
+  const files = mergeSideFiles(params.absDoc)
+  const absMerged = files.merged
+  const temp = [files.local, files.base, files.remote, files.merged]
   const cleanup = () => {
-    for (const f of sides) fs.rmSync(f, {force: true})
+    for (const f of temp) fs.rmSync(f, {force: true})
   }
-  // Ctrl-C pendant l'outil de merge : le `finally` ne s'exécute pas. Fichiers temporaires retirés et .md remis à la
-  // version locale (le lock n'a pas bougé : le prochain sync refait le merge).
+  // Ctrl-C pendant l'outil de merge : le `finally` ne s'exécute pas. Fichiers de travail retirés ; aucune doc n'a été
+  // modifiée et le lock n'a pas bougé : le prochain sync refait le merge.
   const onSigint = () => {
     cleanup()
-    fs.writeFileSync(absMerged, params.localText, 'utf8')
+    params.onInterrupt?.()
     process.exit(130)
   }
   process.once('SIGINT', onSigint)
+  fs.writeFileSync(absMerged, params.markedText, 'utf8')
   fs.writeFileSync(files.local, params.localText, 'utf8')
   fs.writeFileSync(files.base, params.baseText, 'utf8')
   fs.writeFileSync(files.remote, params.remoteText, 'utf8')
@@ -157,13 +185,10 @@ export async function resolveConflicts(params: {
         choices: [
           ...(tool.kind === 'none' ? [] : [{name: "Rouvrir l'outil de merge", value: 'tool'}]),
           {name: 'Résoudre à la main dans le fichier', value: 'manual'},
-          {name: 'Abandonner cette doc pour ce sync', value: 'abort'},
+          {name: 'Abandonner le sync (aucune doc modifiée)', value: 'abort'},
         ],
       })
-      if (choice === 'abort') {
-        fs.writeFileSync(absMerged, params.localText, 'utf8')
-        return undefined
-      }
+      if (choice === 'abort') return undefined
       useTool = choice === 'tool'
     }
   } finally {
@@ -173,21 +198,21 @@ export async function resolveConflicts(params: {
 }
 
 /**
- * Chemins des versions local / base / Confluence posées à côté de `absMerged`, sans écraser un fichier existant
- * (une doc peut s'appeler `x.local.md`) : `x.local.md`, sinon `x.2.local.md`, `x.3.local.md`…
+ * Chemins des versions local / base / Confluence et du résultat (`x.merge.md`) posés à côté de la doc `absDoc`, sans
+ * écraser un fichier existant (une doc peut s'appeler `x.local.md`) : `x.local.md`, sinon `x.2.local.md`…
  * L'extension reconnaît le merge codoc au suffixe `.local.md`.
  */
-export function mergeSideFiles(absMerged: string): MergeFiles {
-  const dir = path.dirname(absMerged)
-  const name = path.basename(absMerged, '.md')
+export function mergeSideFiles(absDoc: string): MergeFiles {
+  const dir = path.dirname(absDoc)
+  const name = path.basename(absDoc, '.md')
   for (let i = 1; ; i++) {
     const stem = i === 1 ? name : `${name}.${i}`
     const files: MergeFiles = {
       local: path.join(dir, `${stem}.${MERGE_LABELS.local}.md`),
       base: path.join(dir, `${stem}.${MERGE_LABELS.base}.md`),
       remote: path.join(dir, `${stem}.${MERGE_LABELS.remote}.md`),
-      merged: absMerged,
+      merged: path.join(dir, `${stem}.merge.md`),
     }
-    if (![files.local, files.base, files.remote].some((f) => fs.existsSync(f))) return files
+    if (![files.local, files.base, files.remote, files.merged].some((f) => fs.existsSync(f))) return files
   }
 }

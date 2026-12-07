@@ -1,5 +1,5 @@
-import {AppConfig, ConfluenceConfig, DocEntryConfig, DrawioConfig, JiraLinkConfig} from '../types/codoc-types.js'
-import {RawAtlassianEnv, RawCodocConfig, RawDrawio, RawJira} from './codoc-config-raw.js'
+import {AppConfig, ConfluenceConfig, DocEntryConfig, JiraLinkConfig} from '../types/codoc-types.js'
+import {RawAtlassianEnv, RawCodocConfig, RawJira} from './codoc-config-raw.js'
 
 export function confluenceEnvVarNames(key: string): {tokenVar: string; userVar: string} {
   const suffix = key.toUpperCase().replace(/[^A-Z0-9]/g, '_')
@@ -16,19 +16,11 @@ function parseJiraLink(raw: RawJira | undefined): JiraLinkConfig {
   return {serverId: raw?.serverId?.toString(), server: raw?.server?.toString()}
 }
 
-function parseDrawio(raw: RawDrawio | undefined): DrawioConfig {
-  return {
-    macroName: raw?.macroName ?? 'drawio',
-    width: raw?.width,
-  }
-}
-
 function resolveAtlassianEnvironment(
   key: string,
   envYaml: RawAtlassianEnv | undefined,
   missing: string[],
   jira: JiraLinkConfig,
-  drawio: DrawioConfig,
 ): ConfluenceConfig {
   const baseUrl = envYaml?.baseUrl
   const spaceKey = envYaml?.spaceKey
@@ -51,7 +43,6 @@ function resolveAtlassianEnvironment(
     spaceKey: spaceKey!,
     defaultParentPageId: envYaml?.defaultParentPageId?.toString(),
     jira,
-    drawio,
   }
 }
 
@@ -64,7 +55,6 @@ export function hasNoAtlassianEnvironments(raw: RawCodocConfig): boolean {
 export function parseAtlassianEnvironments(raw: RawCodocConfig): ConfluenceConfig[] {
   const missing: string[] = []
   const jira = parseJiraLink(raw.jira)
-  const drawio = parseDrawio(raw.drawio)
 
   if (hasNoAtlassianEnvironments(raw)) {
     throw new Error(
@@ -74,7 +64,7 @@ export function parseAtlassianEnvironments(raw: RawCodocConfig): ConfluenceConfi
   const envs = raw.atlassian!.environments!
 
   const resolved = Object.entries(envs).map(([key, envYaml]) =>
-    resolveAtlassianEnvironment(key, envYaml, missing, jira, drawio),
+    resolveAtlassianEnvironment(key, envYaml, missing, jira),
   )
 
   if (missing.length) {

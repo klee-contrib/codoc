@@ -45,7 +45,6 @@ describe('page-width', () => {
   it("n'est pas publié dans le contenu", () => {
     const {xml} = renderConfluencePage('<!-- page-width: fixed -->\n\nBonjour', {
       diagramBaseName: 'p',
-      drawio: {macroName: 'drawio'},
       sourceFile: 'doc/p.md',
       imgRelPath: 'img',
     })

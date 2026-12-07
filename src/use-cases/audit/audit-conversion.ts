@@ -176,7 +176,6 @@ export async function auditConversion(opts: AuditConversionOptions): Promise<Aud
         sourceFile: t.sourceFile,
         imgRelPath: imgRelPathFor(t.sourceFile, t.imagesDir),
         baseUrl: t.env.baseUrl,
-        drawio: t.env.drawio,
         jira: t.env.jira.serverId || t.env.jira.server ? t.env.jira : undefined,
         gitlab: {baseUrl: config.gitlab.baseUrl, branch},
         resolveMdLink: (sourceFile) => findLockedRef(lock, t.env.key, sourceFile)?.confluenceUrl,

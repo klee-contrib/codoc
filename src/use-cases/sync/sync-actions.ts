@@ -28,6 +28,7 @@ import {parentNum, urlOf} from './sync-helpers.js'
 import {SyncEntry} from './sync-entries.js'
 import {ConfluenceClient} from '../../clients/confluence/confluence-client.js'
 import {createOrUpdatePage} from '../../services/confluence/pages.js'
+import {MergeTool} from '../../services/merge/merge-tool.js'
 import {pushKeywordLabels} from '../../services/confluence/labels.js'
 import {createOrEnsureFolder} from '../../services/confluence/folders.js'
 
@@ -51,6 +52,12 @@ export interface SyncCtx {
   lock: PublishState
   /** Faux en mode non interactif (CI) : un conflit de merge (maintainedIn both) est alors ignoré, pas résolu. */
   interactive?: boolean
+  /** Pré-passe du sync interactif : les conflits sont résolus et mémorisés (`resolutions`), aucune doc n'est modifiée. */
+  resolveOnly?: boolean
+  /** Conflits résolus en pré-passe, par chemin de doc : texte fusionné à marqueurs et texte résolu. */
+  resolutions?: Map<string, {marked: string; resolved: string}>
+  /** Outil de merge, choisi une fois par sync (au premier conflit). */
+  mergeTool?: MergeTool
 }
 
 // ─────────────────────────────── Helpers ───────────────────────────────
@@ -73,11 +80,10 @@ async function renderTarget(
   if (hasConflictMarkers(t.markdown)) {
     throw new Error(`${t.sourceFile} contient des marqueurs de conflit (<<<<<<< / >>>>>>>) : résous-les avant de publier.`)
   }
-  const {jira, drawio} = t.env
+  const {jira} = t.env
   // H1 de tête = titre de la page (t.title), pas répété dans le corps.
   const rendered = renderConfluencePage(stripH1(t.markdown), {
     diagramBaseName: path.basename(t.sourceFile, '.md'),
-    drawio,
     sourceFile: t.sourceFile,
     jira: jira.serverId || jira.server ? jira : undefined,
     siteUrl: t.env.baseUrl,
@@ -158,7 +164,7 @@ async function publishPage(
   const published = await createOrUpdatePage(client, t.title, body, parentId, existingId, onTitleConflict)
   const revisions = await uploadPageAttachments(client, published.id, body, t.imagesDir, attachments, t)
   // Macros draw.io rattachées à leurs pièces jointes (id de page et version connus seulement maintenant).
-  const linked = linkDrawioMacros(body, t.env.drawio.macroName, {
+  const linked = linkDrawioMacros(body, {
     pageId: published.id,
     baseUrl: wikiBase(t.env.baseUrl),
     revisions,

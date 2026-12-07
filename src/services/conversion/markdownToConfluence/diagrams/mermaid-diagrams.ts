@@ -1,4 +1,3 @@
-import {DrawioConfig} from '../../../../types/codoc-types.js'
 import {log} from '../../../log/logger.js'
 import {preserveAsSentinel} from '../../shared/preserved-macros.js'
 import {structuredMacro} from '../../shared/confluence-macro-builder.js'
@@ -8,14 +7,13 @@ import {decodeHtmlEntities, escapeXml} from '../../shared/xml-escaping.js'
 import {mermaidToDrawio} from './mermaid-to-drawio.js'
 
 /** Macro draw.io référençant `filename` - diagramName ET attachment doivent porter le nom exact, sinon « fichier introuvable ». */
-export function buildDrawioMacro(filename: string, cfg: DrawioConfig): string {
+export function buildDrawioMacro(filename: string): string {
   const params: Array<[string, string]> = [
     ['diagramName', escapeXml(filename)],
     ['attachment', escapeXml(filename)],
     ['pageSize', 'false'],
   ]
-  if (cfg.width) params.push(['width', String(cfg.width)])
-  return structuredMacro(cfg.macroName, {schemaVersion: true, params})
+  return structuredMacro('drawio', {schemaVersion: true, params})
 }
 
 /**
@@ -27,13 +25,9 @@ export function buildDrawioMacro(filename: string, cfg: DrawioConfig): string {
  */
 export function linkDrawioMacros(
   xml: string,
-  macroName: string,
   ref: {pageId: string; baseUrl: string; revisions: ReadonlyMap<string, number>},
 ): string {
-  const macroRe = new RegExp(
-    `(<ac:structured-macro ac:name="${macroName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"[^>]*>)([\\s\\S]*?)(</ac:structured-macro>)`,
-    'g',
-  )
+  const macroRe = /(<ac:structured-macro ac:name="drawio"[^>]*>)([\s\S]*?)(<\/ac:structured-macro>)/g
   return xml.replace(macroRe, (full, open: string, inner: string, close: string) => {
     if (/ac:name="pageId"/.test(inner)) return full
     const name = inner.match(/<ac:parameter ac:name="diagramName">([^<]*)<\/ac:parameter>/)?.[1]
@@ -60,7 +54,6 @@ export interface DrawioAttachment {
 export function manageMermaidsInMarkdownFile(
   markdown: string,
   diagramBaseName: string,
-  cfg: DrawioConfig,
   sourceFile: string,
   gitlab?: {baseUrl?: string; branch?: string},
   resolveMdLink?: MdLinkResolver,
@@ -86,7 +79,7 @@ export function manageMermaidsInMarkdownFile(
     for (const w of warnings) log.warning2(`${sourceFile} (${diagramName}) : ${w}`)
     attachments.push({filename, content})
 
-    return `\n\n${preserveAsSentinel(buildDrawioMacro(filename, cfg))}\n\n`
+    return `\n\n${preserveAsSentinel(buildDrawioMacro(filename))}\n\n`
   })
 
   return {markdown: result, attachments}

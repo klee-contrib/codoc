@@ -1,0 +1,25 @@
+<list>
+    <option name="CODOC_KEYWORD">
+        <value>
+            <option name="FOREGROUND" value="a99bd6"/>
+            <option name="BACKGROUND" value="3a3548"/>
+        </value>
+    </option>
+    <option name="CODOC_KEYWORD_KEY">
+        <value>
+            <option name="FOREGROUND" value="a99bd6"/>
+            <option name="FONT_TYPE" value="2"/>
+        </value>
+    </option>
+    <option name="CODOC_ID">
+        <value>
+            <option name="FOREGROUND" value="6f737a"/>
+        </value>
+    </option>
+    <option name="CODOC_DOC_PATH">
+        <value>
+            <option name="FOREGROUND" value="589df6"/>
+            <option name="FONT_TYPE" value="1"/>
+        </value>
+    </option>
+</list>

@@ -1,101 +1,130 @@
-import {adHocEnvInputs} from '../../config/codoc-inputs.js'
+import {getCodocConfig, resetCodocConfigCache} from '../../config/codoc-config.js'
+import {loadRawConfig} from '../../config/codoc-config-raw.js'
+import {confluenceAccessInputs, unknownEnvInputs} from '../../config/codoc-inputs.js'
+import {CONFIG_PATH} from '../../config/codoc-paths.js'
+import {fileExists} from '../../services/files-service.js'
 import {log} from '../../services/log/logger.js'
-import {resolveInputs} from '../../services/resolve-inputs.js'
+import {consoleContext, InputsContext, requestAll, resolveInputs} from '../../services/resolve-inputs.js'
 import {ConfluenceConfig} from '../../types/codoc-types.js'
 import {addAtlassianEnvironment} from './codoc-yaml.js'
-import {envKeyFromDomain} from './env-select.js'
+import {envKeyFromDomain, matchEnvByDomain} from './env-select.js'
 
-export interface AdHocEnv {
+export interface TargetEnv {
   env: ConfluenceConfig
-  key: string
-  spaceKey: string
+  /** Commande ponctuelle : ni codoc.yaml, ni codoc.lock, ni .env-codoc ne sont modifiés. */
+  adHoc: boolean
 }
 
-export async function resolveAdHocEnv(
-  domain: string,
-  existingKeys: string[],
-  requireSpaceKey: boolean,
-  knownSpaceKey?: string,
-): Promise<AdHocEnv> {
-  const key = envKeyFromDomain(domain, existingKeys)
+interface UnknownEnvOptions {
+  /** spaceKey indispensable même en ponctuel (publish). */
+  requireSpaceKey: boolean
+  /** spaceKey lu dans l'URL, s'il y figure. */
+  knownSpaceKey?: string
+}
+
+/** Identifiants des environnements de codoc.yaml : variables d'environnement, sinon saisie (sauvegarde proposée). */
+export async function resolveConfiguredAccess(): Promise<void> {
+  const access = confluenceAccessInputs(loadRawConfig().atlassian?.environments)
+  await resolveInputs(access, requestAll(access))
+}
+
+export function isConfiguredDomain(domain: string): boolean {
+  return Object.values(loadRawConfig().atlassian?.environments ?? {}).some(
+    (env) => URL.canParse(env?.baseUrl ?? '') && new URL(env!.baseUrl!).hostname === domain,
+  )
+}
+
+/** Environnement de codoc.yaml correspondant au domaine (identifiants résolus), sinon `resolveUnknownEnv`. */
+export async function resolveEnvForDomain(domain: string, options: UnknownEnvOptions): Promise<TargetEnv> {
+  if (!isConfiguredDomain(domain)) return resolveUnknownEnv(domain, options)
+  await resolveConfiguredAccess()
+  return {env: matchEnvByDomain(getCodocConfig().atlassian.environments, domain)!, adHoc: false}
+}
+
+/**
+ * Domaine Atlassian absent de codoc.yaml. Si codoc.yaml existe, propose d'y ajouter l'environnement AVANT toute
+ * saisie d'identifiants (pour qu'ils puissent être sauvegardés dans .env-codoc sous la clé de cet environnement).
+ * Sans codoc.yaml, ou sur refus, la commande est ponctuelle.
+ */
+export async function resolveUnknownEnv(domain: string, options: UnknownEnvOptions): Promise<TargetEnv> {
+  const key = envKeyFromDomain(domain, Object.keys(loadRawConfig().atlassian?.environments ?? {}))
   const baseUrl = `https://${domain}`
+  const knownSpaceKey = options.knownSpaceKey?.trim() || undefined
+  const context = consoleContext()
 
   log.blank()
-  log.warning1(`Environnement "${key}" (${baseUrl}) absent de codoc.yaml - saisie ponctuelle pour cette commande.`)
+  if (fileExists(CONFIG_PATH)) {
+    log.warning1(`Environnement ${baseUrl} non défini dans codoc.yaml.`)
+    const {addEnv} = await resolveInputs(
+      unknownEnvInputs(key, baseUrl),
+      {addEnv: {suggested: context.interactive}},
+      context,
+    )
+    if (addEnv) {
+      const env = await addEnvToConfig(key, baseUrl, knownSpaceKey)
+      if (env) return {env, adHoc: false}
+    }
+  } else {
+    log.warning1(`Pas de codoc.yaml dans le dossier courant : ${baseUrl} est utilisé sans configuration.`)
+  }
 
-  const urlSpaceKey = knownSpaceKey?.trim() || undefined
-  if (urlSpaceKey) log.info1(`spaceKey "${urlSpaceKey}" déduit de l'URL.`)
+  log.info1('Commande ponctuelle : ni codoc.yaml, ni codoc.lock, ni .env-codoc ne seront modifiés.')
+  return {env: await askAdHocEnv(key, baseUrl, options.requireSpaceKey, knownSpaceKey, context), adHoc: true}
+}
 
-  const answers = await resolveInputs(adHocEnvInputs(key, baseUrl), {
-    spaceKey: {flag: urlSpaceKey, when: requireSpaceKey},
-    isolatedSpaceKey: {flag: urlSpaceKey, optional: true, when: !requireSpaceKey},
-    username: {},
-    apiToken: {},
-  })
-  const spaceKey = answers.spaceKey ?? answers.isolatedSpaceKey ?? ''
+/** Ajoute l'environnement à codoc.yaml, puis demande ses identifiants (sauvegarde proposée dans .env-codoc).
+ * Renvoie undefined si codoc.yaml n'a pas pu être modifié (la commande devient alors ponctuelle). */
+async function addEnvToConfig(
+  key: string,
+  baseUrl: string,
+  knownSpaceKey: string | undefined,
+): Promise<ConfluenceConfig | undefined> {
+  if (knownSpaceKey) log.info1(`spaceKey "${knownSpaceKey}" déduit de l'URL.`)
+  const {spaceKey} = await resolveInputs(unknownEnvInputs(key, baseUrl), {spaceKey: {flag: knownSpaceKey}})
 
+  const result = await addAtlassianEnvironment(key, baseUrl, spaceKey)
+  if (result === 'manual' || result === 'exists') {
+    log.warning1(
+      result === 'manual'
+        ? `Structure de codoc.yaml non reconnue automatiquement - ajoute toi-même : ` +
+            `atlassian.environments.${key} : baseUrl: ${baseUrl}, spaceKey: ${spaceKey}.`
+        : `Un environnement "${key}" existe déjà dans codoc.yaml - rien n'a été modifié.`,
+    )
+    return undefined
+  }
+  log.success1(`[UPDATED] codoc.yaml : environnement "${key}" ajouté.`)
+  resetCodocConfigCache()
+
+  // getCodocConfig exige les identifiants de tous les environnements, dont le nouveau.
+  await resolveConfiguredAccess()
+  return getCodocConfig().atlassian.environments.find((e) => e.key === key)
+}
+
+async function askAdHocEnv(
+  key: string,
+  baseUrl: string,
+  requireSpaceKey: boolean,
+  knownSpaceKey: string | undefined,
+  context: InputsContext,
+): Promise<ConfluenceConfig> {
+  if (knownSpaceKey) log.info1(`spaceKey "${knownSpaceKey}" déduit de l'URL.`)
+  const silent: InputsContext = {...context, remember: () => Promise.resolve()}
+  const answers = await resolveInputs(
+    unknownEnvInputs(key, baseUrl),
+    {
+      spaceKey: {flag: knownSpaceKey, when: requireSpaceKey},
+      isolatedSpaceKey: {flag: knownSpaceKey, optional: true, when: !requireSpaceKey},
+      username: {},
+      apiToken: {},
+    },
+    silent,
+  )
   return {
     key,
-    spaceKey,
-    env: {
-      key,
-      baseUrl,
-      username: answers.username,
-      apiToken: answers.apiToken,
-      spaceKey,
-      jira: {},
-      drawio: {macroName: 'drawio'},
-    },
+    baseUrl,
+    username: answers.username,
+    apiToken: answers.apiToken,
+    spaceKey: answers.spaceKey ?? answers.isolatedSpaceKey ?? '',
+    jira: {},
   }
-}
-
-export async function offerPersistAdHocEnv(adHoc: AdHocEnv): Promise<boolean> {
-  const {key, env, spaceKey} = adHoc
-
-  const {persist: add} = await resolveInputs(adHocEnvInputs(key, env.baseUrl), {persist: {suggested: true}})
-
-  const manualHint =
-    `atlassian.environments.${key} : baseUrl: ${env.baseUrl}` +
-    (spaceKey ? `, spaceKey: ${spaceKey}` : ', spaceKey: <à renseigner>')
-
-  if (!add) {
-    log.warning1(
-      `[SKIPPED] codoc.yaml non modifié - les identifiants restent dans .env-codoc mais sont inutilisables tant que ` +
-        `tu n'ajoutes pas toi-même : ${manualHint}.`,
-    )
-    return false
-  }
-
-  const result = await addAtlassianEnvironment(key, env.baseUrl, spaceKey)
-  if (result === 'manual') {
-    log.warning1(`Structure de codoc.yaml non reconnue automatiquement - ajoute toi-même : ${manualHint}.`)
-    return false
-  }
-  if (result === 'exists') {
-    log.warning1(
-      `Un environnement "${key}" existe déjà dans codoc.yaml - rien n'a été modifié. Vérifie qu'il correspond bien à ${env.baseUrl}.`,
-    )
-    return false
-  }
-
-  log.success1(`[${result === 'created' ? 'CRÉÉ' : 'UPDATED'}] codoc.yaml : environnement "${key}" ajouté.`)
-  if (!spaceKey) {
-    log.warning2(
-      'spaceKey non renseigné - complète-le dans codoc.yaml avant un futur `codoc publish`/`codoc sync` sur cet environnement.',
-    )
-  }
-  return true
-}
-
-/** Si un environnement ad-hoc est en jeu, propose de le persister ; renvoie false (à propager comme
- * un skip de l'intégration codoc.yaml) s'il n'a pas été persisté. */
-export async function confirmPersistAdHocEnvOrSkip(adHoc: AdHocEnv | undefined): Promise<boolean> {
-  if (!adHoc) return true
-
-  const persisted = await offerPersistAdHocEnv(adHoc)
-  if (!persisted) {
-    log.warning1("[SKIPPED] Doc non ajoutée à codoc.yaml : son environnement n'y est pas déclaré.")
-    return false
-  }
-  return true
 }

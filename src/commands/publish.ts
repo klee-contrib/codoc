@@ -1,8 +1,7 @@
 import {Args, Command, Flags} from '@oclif/core'
 
-import {loadRawConfig} from '../config/codoc-config-raw.js'
-import {confluenceAccessInputs, INPUTS} from '../config/codoc-inputs.js'
-import {requestAll, resolveInputs} from '../services/resolve-inputs.js'
+import {INPUTS} from '../config/codoc-inputs.js'
+import {resolveInputs} from '../services/resolve-inputs.js'
 import {publish} from '../use-cases/publish/publish.js'
 
 export default class Publish extends Command {
@@ -24,7 +23,7 @@ export default class Publish extends Command {
       description:
         "Ajoute l'entrée codoc.yaml de cette doc. --no-in-config publie sans toucher ni à " +
         'codoc.yaml ni à codoc.lock (publication ponctuelle, non suivie par `codoc sync`). ' +
-        'Non fourni : demande en fin de commande.',
+        'Non fourni : demande en fin de commande. Ignoré si le domaine est absent de codoc.yaml et non ajouté.',
     }),
     'keep-existing': Flags.boolean({
       allowNo: true,
@@ -36,7 +35,8 @@ export default class Publish extends Command {
     'parent-page': Flags.string({
       description:
         'URL de la page Confluence parente cible ("" pour aucun parent). Par défaut : celle de la config ' +
-        'existante, sinon prompt. L’environnement est déduit de son domaine.',
+        'existante, sinon prompt. L’environnement est déduit de son domaine (absent de codoc.yaml : ajout proposé, ' +
+        'sinon publication ponctuelle).',
     }),
     title: Flags.string({
       description:
@@ -59,8 +59,8 @@ export default class Publish extends Command {
   async run() {
     const {args, flags} = await this.parse(Publish)
 
-    const access = confluenceAccessInputs(loadRawConfig().atlassian?.environments)
-    const {docPath} = await resolveInputs({...access, ...INPUTS}, {...requestAll(access), docPath: {flag: args.path}})
+    // Identifiants résolus par le use-case, une fois l'environnement cible connu.
+    const {docPath} = await resolveInputs(INPUTS, {docPath: {flag: args.path}})
 
     await publish(docPath, {
       inConfig: flags['in-config'],

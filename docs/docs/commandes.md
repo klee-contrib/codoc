@@ -43,13 +43,18 @@ Synchronise chaque doc dans les deux sens selon son `maintainedIn` :
   `<<<<<<< local` / `=======` / `>>>>>>> confluence`. Garder la ligne Confluence remplace le fichier local, garder
   les deux conserve les deux fichiers, garder la ligne locale supprime la copie.
 
-  En cas de conflit, le sync se met en pause et l'outil de merge s'ouvre (`mergeTool` dans `codoc.yaml` ou
-  `CODOC_MERGE_TOOL` : `vscode`, `kiro`, `idea`, `none` ou commande avec `$BASE $LOCAL $REMOTE $MERGED` ; par défaut
-  l'IDE dont le terminal lance codoc — Kiro, VS Code ou IntelliJ —, sinon le premier trouvé dans le PATH, sinon
-  résolution manuelle des marqueurs). C'est l'éditeur de merge natif de l'IDE qui s'ouvre (local, Confluence, résultat) ; dans
-  Kiro / VS Code, l'extension Codoc Klee propose l'aperçu codoc des deux versions. Valider le merge reprend le sync,
-  qui publie. Un `.md` qui contient encore des marqueurs n'est jamais publié.
-  Hors terminal interactif (CI), une doc en conflit est ignorée.
+  Le sync résout d'abord les conflits de **toutes** les docs, sans rien modifier : chaque merge se fait dans un
+  fichier de travail posé à côté du `.md` (`nom.merge.md`, avec `nom.local.md` / `nom.confluence.md`). Une fois tous
+  les conflits réglés, les docs sont mises à jour une par une (local, Confluence, `codoc.lock` après chaque doc).
+  Abandonner un merge annule tout le sync : aucune doc n'est modifiée, ni en local, ni sur Confluence, ni dans le lock.
+
+  Outil de merge : au premier conflit, codoc propose les éditeurs détectés sur le poste (Kiro, VS Code, IntelliJ ;
+  l'IDE dont le terminal lance codoc présélectionné) ou la résolution manuelle des marqueurs, puis propose de
+  mémoriser le choix dans `~/.env-codoc` (`CODOC_MERGE_TOOL` : `vscode`, `kiro`, `idea`, `none` ou commande avec
+  `$BASE $LOCAL $REMOTE $MERGED`). Aucun éditeur détecté : résolution manuelle. C'est l'éditeur de merge natif de
+  l'IDE qui s'ouvre (local, Confluence, résultat) ; dans Kiro / VS Code, l'extension Codoc Klee propose l'aperçu
+  codoc des deux versions. Un `.md` qui contient encore des marqueurs n'est jamais publié.
+  Hors terminal interactif (CI), une doc en conflit est ignorée, les autres sont synchronisées.
 
 En fin de `sync` (ainsi que de `publish` et `pull` quand ils mettent à jour `codoc.lock`), les contextes agent déjà générés (fichiers dédiés présents, ou bloc codoc dans `CLAUDE.md` / `copilot-instructions.md`) sont regénérés pour reporter les URL Confluence de `codoc.lock`. Aucune cible n'est créée.
 

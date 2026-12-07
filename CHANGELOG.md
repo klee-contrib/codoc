@@ -29,6 +29,11 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et ce p
 - Extension VS Code : aide à la saisie de `codoc.yaml` — complétion (Ctrl+Espace, dont une entrée `docs` complète
   pour chaque `.md` non déclaré), survol explicatif de chaque attribut et diagnostics (YAML invalide, champs
   obligatoires manquants, types et valeurs incorrects, `env` inconnu, `codocId` en double, clés inconnues).
+  Documentation de chaque champ enrichie (comportement quand il est absent, exemple YAML) ; mots-clés de routage
+  (`keywords`) en étiquettes discrètes, `codocId` estompés, chemins en gras (couleurs `codoc.*` surchargeables,
+  réglage `codoc.config.highlight`).
+- Plugin IntelliJ : aide à la saisie de `codoc.yaml` par schéma JSON (complétion, documentation au survol / Ctrl+Q,
+  validation) et mêmes couleurs, modifiables dans *Color Scheme › Codoc*.
 - Largeur des blocs : suffixe `{mode [px]}` (`default`, `wide`, `full-width`) sur les panneaux
   (`> [info T] {wide 1800}`), blocs dépliables, blocs de code (```` ```bash {wide 760} ````) et séparateurs
   (`--- {wide 760}`) ; conservé au pull et au publish.
@@ -38,7 +43,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et ce p
   modifications des deux côtés depuis le dernier sync (`codoc.lock` mémorise la version Confluence et une
   empreinte du `.md`, sans copie de la doc) ; si les deux ont bougé, merge 3-way (base : version Confluence
   du dernier sync) et publication d'une seule version fusionnée. Conflits résolus dans un outil de merge
-  externe (`mergeTool` / `CODOC_MERGE_TOOL` : `vscode`, `idea`, `none` ou commande perso) ; ignorés en CI.
+  externe (choisi au premier conflit ou `CODOC_MERGE_TOOL` : `vscode`, `kiro`, `idea`, `none` ou commande perso) ; ignorés en CI.
 - `codoc audit-conversion [url]` : mesure, sans rien modifier, ce qu'un aller-retour pull → publish ferait
   perdre à chaque page Confluence (macros, attributs, mentions, texte) : score de fidélité par page, pertes
   les plus fréquentes et rapport markdown détaillé avec les diffs du Storage Format (`codoc-audit.md`).
@@ -167,6 +172,20 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et ce p
     retrouvait collée au texte au re-pull.
 
 ### Modifié
+
+- `codoc sync` : les conflits de toutes les docs sont résolus avant la moindre modification (merge dans un fichier
+  de travail `nom.merge.md`, le `.md` n'est pas touché), puis les docs sont mises à jour une par une, `codoc.lock`
+  enregistré après chaque doc. Abandonner un merge annule tout le sync (rien n'est modifié). Hors terminal
+  interactif, inchangé : docs en conflit ignorées, les autres synchronisées.
+- Outil de merge choisi au premier conflit parmi les éditeurs détectés sur le poste (ou résolution manuelle),
+  mémorisable dans `~/.env-codoc` (`CODOC_MERGE_TOOL`). Clé `mergeTool` de `codoc.yaml` retirée.
+- Clé `drawio` de `codoc.yaml` retirée : macro toujours `drawio`, sans largeur imposée.
+
+- `pull` / `publish` sur un domaine Atlassian absent de `codoc.yaml` : signalé dès le début de la commande. Si
+  `codoc.yaml` existe, codoc propose d'y ajouter l'environnement avant de demander ses identifiants (sauvegardables
+  dans `.env-codoc`) ; sinon, ou sur refus, la commande est ponctuelle et ne modifie ni `codoc.yaml`, ni
+  `codoc.lock`, ni `.env-codoc`. `pull` ne se rabat plus sur l'unique environnement configuré et ne cherche plus
+  la page dans tous les environnements.
 
 - Réseau : délai de 120 s par requête Confluence (au lieu de 30 s, et 10 s pour le téléchargement v2
   des pièces jointes), jusqu'à 4 nouvelles tentatives avec attente croissante sur délai dépassé, coupure

@@ -13,7 +13,7 @@ Chaque doc déclarée dans \`codoc.yaml\` a une "source de vérité" mentionnée
 |---|---|---|
 | \`code\` | Le \`.md\` local | Publie / met à jour la page Confluence |
 | \`confluence\` | La page Confluence | Régénère le \`.md\` local |
-| \`both\` (défaut si absent) | Les deux | Reprend les modifs des deux côtés depuis le dernier sync (\`codoc.lock\`) ; si les deux ont bougé, merge 3-way puis publie une seule version fusionnée. Conflit → outil de merge (\`mergeTool\`) ; hors terminal interactif, la doc est ignorée |
+| \`both\` (défaut si absent) | Les deux | Reprend les modifs des deux côtés depuis le dernier sync (\`codoc.lock\`) ; si les deux ont bougé, merge 3-way puis publie une seule version fusionnée. Conflits de toutes les docs résolus d'abord (outil de merge choisi au premier conflit, mémorisable dans \`~/.env-codoc\` : \`CODOC_MERGE_TOOL\`), puis docs mises à jour une par une ; abandon d'un merge → sync annulé, rien n'est modifié. Hors terminal interactif, les docs en conflit sont ignorées |
 
 ## Commandes
 
@@ -39,7 +39,7 @@ Synchronise chaque doc dans les deux sens selon son \`maintainedIn\`.
 
 ### \`codoc pull [url]\`
 
-Importe une page Confluence existante en local (interactif). L'environnement est déduit du domaine de l'URL (comparé au \`baseUrl\` de chaque environnement configuré), avec repli sur l'environnement unique ou une recherche dans tous si besoin.
+Importe une page Confluence existante en local (interactif). L'environnement est déduit du domaine de l'URL (comparé au \`baseUrl\` de chaque environnement configuré), Domaine absent de \`codoc.yaml\` : ajout de l'environnement proposé en début de commande, sinon import ponctuel.
 
 | Flag | Rôle |
 |---|---|
@@ -53,7 +53,7 @@ Importe une page Confluence existante en local (interactif). L'environnement est
 
 ### \`codoc publish <chemin>\`
 
-Publie un \`.md\` local vers Confluence (interactif). L'environnement est déduit du domaine de l'URL passée à \`--parent-page\`, avec prompt si absente ou non reconnue.
+Publie un \`.md\` local vers Confluence (interactif). L'environnement est déduit du domaine de l'URL passée à \`--parent-page\`, avec prompt parmi les environnements configurés si absente. Domaine absent de \`codoc.yaml\` : ajout de l'environnement proposé en début de commande, sinon publication ponctuelle.
 
 | Flag | Rôle |
 |---|---|
@@ -82,7 +82,7 @@ Simule pull puis publish de chaque page (sans rien modifier) et mesure ce que la
 | \`--images-dir <dossier>\` | Dossier d'images supposé hors \`codoc.yaml\` (\`""\` : draw.io conservés en macro). Défaut : \`doc/img\` |
 | \`-o\`, \`--output <fichier>\` | Rapport détaillé markdown. Défaut : \`codoc-audit.md\` |
 
-\`pull\` et \`publish\` demandent en fin de commande s'il faut ajouter le document à \`codoc.yaml\` (défaut : oui) - répondre non (ou \`--no-in-config\`) permet un import/publication ponctuel, sans toucher ni à \`codoc.yaml\` ni à \`codoc.lock\`, non suivi par les prochains \`sync\`.
+\`pull\` et \`publish\` demandent en fin de commande s'il faut ajouter le document à \`codoc.yaml\` (défaut : oui) - répondre non (ou \`--no-in-config\`) permet un import/publication ponctuel, sans toucher ni à \`codoc.yaml\` ni à \`codoc.lock\`, non suivi par les prochains \`sync\`. Sans \`codoc.yaml\`, ou si l'ajout d'un environnement inconnu est refusé, la commande est ponctuelle d'office : rien n'est écrit (ni \`codoc.yaml\`, ni \`codoc.lock\`, ni \`.env-codoc\`).
 
 ## Configuration - \`codoc.yaml\`
 
@@ -91,13 +91,11 @@ Simule pull puis publish de chaque page (sans rien modifier) et mesure ce que la
 | \`atlassian.environments.<clé>.baseUrl\` | URL Confluence |
 | \`atlassian.environments.<clé>.spaceKey\` | Clé de l'espace |
 | \`atlassian.environments.<clé>.defaultParentPageId\` | Page parente par défaut |
-| \`drawio.*\` | Réglages des diagrammes générés depuis les blocs \`\`\`mermaid (un seul jeu de valeurs, partagé par tous les environnements) |
 | \`gitlab.baseUrl\` / \`gitlab.defaultBranch\` | Réécrit les liens vers du code en URLs GitLab dans les pages publiées (optionnel) |
 | \`jira.serverId\` / \`jira.server\` | Rend les liens de tickets Jira sous forme de macro Confluence native (optionnel) |
 | \`docs[].codocId\` | Lien stable yaml ↔ lock |
 | \`docs[].path\` | Chemin du \`.md\` (ou glob \`/**\`) |
 | \`docs[].maintainedIn\` | \`both\` (défaut si absent), \`code\` ou \`confluence\` |
-| \`mergeTool\` | Outil de résolution des conflits du \`sync\` (\`both\`) : \`vscode\`, \`idea\`, \`none\` (édition manuelle des marqueurs) ou commande avec \`$BASE $LOCAL $REMOTE $MERGED\`. Surchargé par \`CODOC_MERGE_TOOL\`. Défaut : VS Code s'il est dans le PATH, sinon \`none\` |
 | \`docs[].confluence.title\` | Titre de la page si le .md n'a pas de \`# Titre\` en tête (le H1 de tête prime) |
 
 ## Identifiants - \`.env-codoc\`

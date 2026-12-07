@@ -125,7 +125,7 @@ describe('rendu Confluence des syntaxes produites', () => {
       statusBadge('OK', 'Green'),
       toConfluenceDate('15/12/2026'),
     ].join(' ')
-    const {xml} = renderConfluencePage(md, {diagramBaseName: 'p', drawio: {macroName: 'drawio'}, sourceFile: 'doc/p.md', imgRelPath: 'img', jira: {serverId: 'srv'}})
+    const {xml} = renderConfluencePage(md, {diagramBaseName: 'p', sourceFile: 'doc/p.md', imgRelPath: 'img', jira: {serverId: 'srv'}})
     for (const fragment of ['<strong>gras</strong>', '<u>souligné</u>', '<del>barré</del>', 'color: #de350b', 'ac:name="status"', '<time datetime="2026-12-15"'])
       assert.ok(xml.includes(fragment), `${fragment} absent de :\n${xml}`)
   })

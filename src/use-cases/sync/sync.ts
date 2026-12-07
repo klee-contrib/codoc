@@ -1,5 +1,6 @@
-// Sync piloté par `codocId` (lien stable yaml ↔ lock) : passe 1 traite les entrées du lock
-// (orphelines → suppression, appariées → publish/pull), passe 2 traite les nouvelles entrées yaml.
+// Sync piloté par `codocId` (lien stable yaml ↔ lock). En interactif, les conflits de merge de toutes les docs sont
+// d'abord résolus sans rien modifier (abandon → sync annulé). Puis passe 1 : entrées du lock (orphelines →
+// suppression, appariées → publish/pull), passe 2 : nouvelles entrées yaml. Le lock est enregistré après chaque doc.
 
 import {getCodocConfig} from '../../config/codoc-config.js'
 import {closeDrawioRenderer} from '../../services/conversion/confluenceToMarkdown/diagrams/drawio-to-image.js'
@@ -15,6 +16,7 @@ import {selectEnvs} from '../shared/env-select.js'
 import {SyncCtx} from './sync-actions.js'
 import {associateByCodocId, validateCodocIds} from './sync-associate.js'
 import {buildSyncEntries} from './sync-entries.js'
+import {resolveAllConflicts} from './sync-both.js'
 import {handleLockOrphan, syncMatched, syncNew} from './sync-handlers.js'
 
 export interface SyncOptions {
@@ -85,17 +87,31 @@ export async function sync(opts: SyncOptions = {}): Promise<void> {
   const newPages: Record<string, PageState> = {...keptOutOfScope}
   // codocId déjà traités : en cas d'erreur, les autres gardent leur état précédent du lock.
   const handled = new Set<string>()
+  // Lock enregistré après chaque doc : une doc mise à jour l'est aussi dans le lock (base du prochain merge 3-way).
+  const saveProgress = () => {
+    const untouched = Object.entries(scopedLock).filter(([codocId]) => !handled.has(codocId))
+    savePublishState({...previousState, pages: {...Object.fromEntries(untouched), ...newPages}})
+  }
+  const done = (codocId: string, state: PageState | null | undefined) => {
+    handled.add(codocId)
+    if (state) newPages[codocId] = state
+    saveProgress()
+  }
 
   try {
+    // Conflits de toutes les docs résolus avant la moindre modification.
+    if (ctx.interactive && !(await resolveAllConflicts(ctx, assoc.matched))) {
+      log.endProcess('Sync annulé : aucune doc modifiée (ni en local, ni sur Confluence, ni dans codoc.lock).')
+      return
+    }
+
     // Passe 1 - orphelins du lock.
     if (assoc.lockOrphans.length) {
       log.info0(`${assoc.lockOrphans.length} entrée(s) de lock sans config :`)
       log.blank()
     }
     for (const {codocId, lock} of assoc.lockOrphans) {
-      const kept = await handleLockOrphan(ctx, lock)
-      handled.add(codocId)
-      if (kept) newPages[codocId] = kept
+      done(codocId, await handleLockOrphan(ctx, lock))
     }
 
     // Passe 1 - appariés.
@@ -105,9 +121,7 @@ export async function sync(opts: SyncOptions = {}): Promise<void> {
       log.blank()
     }
     for (const {entry, lock} of assoc.matched) {
-      const state = await syncMatched(ctx, entry, lock)
-      handled.add(entry.codocId!)
-      if (state) newPages[entry.codocId!] = state
+      done(entry.codocId!, await syncMatched(ctx, entry, lock))
     }
 
     // Passe 2 - nouvelles entrées yaml.
@@ -117,14 +131,11 @@ export async function sync(opts: SyncOptions = {}): Promise<void> {
       log.blank()
     }
     for (const entry of assoc.yamlNew) {
-      const state = await syncNew(ctx, entry)
-      handled.add(entry.codocId!)
-      if (state) newPages[entry.codocId!] = state
+      done(entry.codocId!, await syncNew(ctx, entry))
     }
   } catch (error) {
     // Les pages déjà publiées/tirées restent connues du lock (base du prochain merge 3-way).
-    const untouched = Object.entries(scopedLock).filter(([codocId]) => !handled.has(codocId))
-    savePublishState({...previousState, pages: {...Object.fromEntries(untouched), ...newPages}})
+    if (handled.size) saveProgress()
     log.warning1(`Synchronisation interrompue : codoc.lock enregistré pour les ${handled.size} doc(s) déjà traitée(s).`)
     throw error
   } finally {

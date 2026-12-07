@@ -48,9 +48,9 @@ L'aperçu Markdown intégré (**Ctrl+Shift+V**, **Ctrl+K V**) affiche les compos
 
 ### Conflits `codoc sync`
 
-Quand `codoc sync` trouve un conflit sur une doc `maintainedIn: both`, il ouvre l'éditeur de merge natif de l'IDE qui l'a lancé (`kiro --merge` / `code --merge`) : `nom.local.md` à gauche, `nom.confluence.md` à droite, le `.md` résultat en dessous. Un média modifié des deux côtés y apparaît comme une ligne en conflit (`flux.png` / `flux.confluence.png`).
+Quand `codoc sync` trouve un conflit sur une doc `maintainedIn: both`, il ouvre l'éditeur de merge natif de l'IDE qui l'a lancé (`kiro --merge` / `code --merge`) : `nom.local.md` à gauche, `nom.confluence.md` à droite, le résultat (`nom.merge.md`) en dessous. Un média modifié des deux côtés y apparaît comme une ligne en conflit (`flux.png` / `flux.confluence.png`).
 
-L'extension ajoute à cet éditeur le bouton **Aperçu local / Confluence** (icône d'aperçu dans la barre de titre, aussi proposé par une notification à l'ouverture) : les deux versions s'ouvrent dans l'aperçu Markdown à droite, avec le rendu des composants codoc et les images. **Complete Merge** enregistre le résultat et ferme l'onglet : le sync reprend et publie.
+L'extension ajoute à cet éditeur le bouton **Aperçu local / Confluence** (icône d'aperçu dans la barre de titre, aussi proposé par une notification à l'ouverture) : les deux versions s'ouvrent dans l'aperçu Markdown à droite, avec le rendu des composants codoc et les images. **Complete Merge** enregistre le résultat et ferme l'onglet : le sync passe au conflit suivant, puis met à jour les docs une fois tous les conflits réglés.
 
 ## Éditeur visuel
 
@@ -75,11 +75,22 @@ Le même éditeur existe pour IntelliJ : voir [intellij-plugin](../intellij-plug
 ## Configuration (`codoc.yaml`)
 
 - **Complétion** (**Ctrl+Espace**) : clés possibles à l'endroit du curseur (les clés déjà présentes sont exclues, squelettes
-  pour `atlassian`, `docs`, `environments`…), valeurs (`maintainedIn`, `mergeTool`, `true`/`false`, environnements
+  pour `atlassian`, `docs`, `environments`…), valeurs (`maintainedIn`, `true`/`false`, environnements
   déclarés pour `env`, fichiers `.md` pour `path`). Après `- ` sous `docs:`, chaque `.md` non déclaré propose une
   entrée complète avec un `codocId` généré.
-- **Survol** : rôle, type et caractère obligatoire de chaque attribut ; sens des valeurs ; détail de l'environnement
-  pointé par `env`.
+- **Survol** (et détail des propositions de complétion) : rôle, type et caractère obligatoire de chaque attribut,
+  comportement quand il est absent, exemple YAML ; sens des valeurs ; détail de l'environnement pointé par `env`.
+- **Mise en valeur** : mots-clés de routage (`keywords`) en étiquettes discrètes, `codocId` estompés, chemins `path`
+  en gras, pour garder la config lisible. Désactivable (`codoc.config.highlight`) ; couleurs modifiables par thème :
+
+  ```json
+  "workbench.colorCustomizations": {
+    "codoc.keywordForeground": "#c08a3e",
+    "codoc.keywordBackground": "#c08a3e1a"
+  }
+  ```
+
+  Couleurs : `codoc.keywordForeground`, `codoc.keywordBackground`, `codoc.codocIdForeground`, `codoc.docPathForeground`.
 - **Diagnostics** : en rouge, YAML invalide, champ obligatoire manquant, type ou valeur incorrects, `env` inconnu ou
   manquant (plusieurs environnements), `codocId` en double ; en jaune, champ inconnu (avec suggestion), chemin en
   double, fichier introuvable pour une doc `maintainedIn: code`.

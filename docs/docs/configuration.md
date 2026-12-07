@@ -9,11 +9,9 @@ sidebar_position: 5
 | Champ | Rôle |
 |---|---|
 | `atlassian.environments.<clé>.baseUrl` / `.spaceKey` / `.defaultParentPageId` | Environnement(s) Confluence cible(s) |
-| `drawio.*` | Réglages des diagrammes générés depuis les blocs ` ```mermaid ` (un seul jeu de valeurs, partagé par tous les environnements) |
 | `gitlab.baseUrl` / `gitlab.defaultBranch` | Réécrit les liens vers du code en URLs GitLab dans les pages publiées (optionnel) |
 | `jira.serverId` / `jira.server` | Rend les liens de tickets Jira sous forme de macro Confluence native (optionnel) |
 | `docs[]` | Liste des documents synchronisés : `path`, `env`, `maintainedIn` (`code`, `confluence`, `both` - défaut), `imagesDir` (dossier des images et pièces jointes tirées), `confluence.title` / `parentPageId` / `titlePrefix`, mots-clés de routage… |
-| `mergeTool` | Outil de résolution des conflits de `sync` : `vscode`, `kiro`, `idea`, `none` ou commande avec `$BASE $LOCAL $REMOTE $MERGED` (aussi `CODOC_MERGE_TOOL`). Défaut : l'IDE dont le terminal lance codoc |
 | `autoUpdate` | `false` désactive la mise à jour automatique de codoc. Défaut : `true` |
 
 `codoc init` génère un `codoc.yaml` commenté avec tous les champs disponibles.
@@ -37,6 +35,7 @@ Les identifiants peuvent aussi être enregistrés une fois pour tous les projets
 |---|---|
 | `CONFLUENCE_<CLÉ>_USERNAME` | Email de compte Atlassian pour l'environnement `<clé>` |
 | `CONFLUENCE_<CLÉ>_API_TOKEN` | Token Atlassian pour l'environnement `<clé>` |
+| `CODOC_MERGE_TOOL` | Outil de merge des conflits de `sync` (préférence personnelle, plutôt dans `~/.env-codoc`) : `vscode`, `kiro`, `idea`, `none` ou commande avec `$BASE $LOCAL $REMOTE $MERGED`. Absent : choix proposé au premier conflit |
 
 Toujours préfixées par la clé de l'environnement (`atlassian.environments.<clé>` dans `codoc.yaml`) - même s'il n'y en a qu'un seul, ex. `CONFLUENCE_DEFAULT_USERNAME`. Pas de variable générique partagée entre environnements.
 

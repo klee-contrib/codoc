@@ -6,6 +6,11 @@ tableaux, images…) et permet de la modifier en place. C'est le même éditeur 
 (voir [son README](../vscode-extension/README.md#éditeur-visuel) pour les interactions) ; le fichier `.md` reste la
 source, chaque modification passe par l'annulation d'IntelliJ.
 
+`codoc.yaml` : complétion (**Ctrl+Espace**), documentation de chaque champ au survol et avec **Ctrl+Q** (rôle,
+comportement quand il est absent, exemple), validation (champs obligatoires, valeurs, clés inconnues) via un schéma
+JSON généré depuis la description des champs du CLI. Mots-clés de routage (`keywords`), `codocId` et chemins mis en
+valeur ; couleurs dans *Settings → Editor → Color Scheme → Codoc*.
+
 Les conflits de `codoc sync` s'ouvrent dans l'éditeur de merge d'IntelliJ (`idea merge`) quand codoc est lancé
 depuis son terminal.
 

@@ -122,7 +122,7 @@ describe('aller-retour pull → publish sur le corpus', () => {
         sourceFile: 'doc/golden.md',
         imgRelPath: c.imgRelPath,
         baseUrl: c.baseUrl,
-        drawio: {macroName: 'drawio'},
+       
       })
       t.assert.snapshot({
         verdict: r.verdict,
@@ -141,11 +141,11 @@ describe('aller-retour pull → publish sur le corpus', () => {
 
   it('draw.io classique converti en PNG quand un dossier d’images est défini', () => {
     const c = XML_CASES.find((x) => x.name === 'drawio-classic')!
-    const kept = auditStorageRoundTrip(c.xml, {sourceFile: 'doc/p.md', drawio: {macroName: 'drawio'}})
+    const kept = auditStorageRoundTrip(c.xml, {sourceFile: 'doc/p.md'})
     const png = auditStorageRoundTrip(c.xml, {
       sourceFile: 'doc/p.md',
       imgRelPath: 'img',
-      drawio: {macroName: 'drawio'},
+     
     })
     assert.equal(kept.verdict, 'identical')
     // Le .drawio écrit à côté du PNG est republié : la macro revient (paramètres réduits), le diagramme n'est pas perdu.
@@ -155,7 +155,7 @@ describe('aller-retour pull → publish sur le corpus', () => {
   })
 
   it('aucun sommaire ajouté à une page qui n’en a pas', () => {
-    const r = auditStorageRoundTrip('<p>Texte</p>', {sourceFile: 'doc/p.md', drawio: {macroName: 'drawio'}})
+    const r = auditStorageRoundTrip('<p>Texte</p>', {sourceFile: 'doc/p.md'})
     assert.deepEqual(r.toc, {before: 0, after: 0})
     assert.equal(r.verdict, 'identical')
     assert.doesNotMatch(r.republished, /Généré le/)
@@ -163,7 +163,7 @@ describe('aller-retour pull → publish sur le corpus', () => {
 
   it('sommaire d’origine conservé (bloc `<!-- toc -->`), paramètres compris', () => {
     const toc = '<ac:layout><ac:layout-section><ac:layout-cell><ac:structured-macro ac:name="toc"><ac:parameter ac:name="maxLevel">2</ac:parameter></ac:structured-macro></ac:layout-cell></ac:layout-section></ac:layout>'
-    const r = auditStorageRoundTrip(`${toc}<h2>Partie</h2><p>Texte</p>`, {sourceFile: 'doc/p.md', drawio: {macroName: 'drawio'}})
+    const r = auditStorageRoundTrip(`${toc}<h2>Partie</h2><p>Texte</p>`, {sourceFile: 'doc/p.md'})
     assert.match(r.markdown, /^<!-- toc maxLevel=2 -->\n<!-- \/toc -->/)
     assert.ok(r.markdownStable)
     assert.match(r.republished, /<ac:structured-macro ac:name="toc"[^>]*>\s*<ac:parameter ac:name="maxLevel">2<\/ac:parameter>/)
@@ -173,7 +173,7 @@ describe('aller-retour pull → publish sur le corpus', () => {
 
   it('bandeau codoc stocké en entités : retiré au pull, markdown stable', () => {
     const banner = '<ac:structured-macro ac:name="info"><ac:rich-text-body><p><strong>G&eacute;n&eacute;r&eacute; le :</strong> 2026-11-27</p></ac:rich-text-body></ac:structured-macro>'
-    const r = auditStorageRoundTrip(`${banner}<h1>Titre</h1>`, {sourceFile: 'doc/p.md', drawio: {macroName: 'drawio'}})
+    const r = auditStorageRoundTrip(`${banner}<h1>Titre</h1>`, {sourceFile: 'doc/p.md'})
     assert.equal(r.markdown, '# Titre')
     assert.ok(r.markdownStable)
   })

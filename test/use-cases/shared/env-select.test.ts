@@ -5,7 +5,7 @@ import {envKeyFromDomain, matchEnvByDomain} from '../../../src/use-cases/shared/
 import {ConfluenceConfig} from '../../../src/types/codoc-types.js'
 
 function fakeEnv(key: string, baseUrl: string): ConfluenceConfig {
-  return {key, baseUrl, username: 'u', apiToken: 't', spaceKey: 'SP', jira: {}, drawio: {macroName: 'drawio'}}
+  return {key, baseUrl, username: 'u', apiToken: 't', spaceKey: 'SP', jira: {}}
 }
 
 describe('matchEnvByDomain', () => {

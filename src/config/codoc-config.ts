@@ -70,23 +70,23 @@ export function getCodocConfig(): AppConfig {
     atlassian: {environments: parseAtlassianEnvironments(raw)},
     gitlab: parseGitlab(raw.gitlab),
     docs: parseDocs(raw.docs),
-    mergeTool: raw.mergeTool,
   }
 
   return cache
 }
 
 export function getCodocConfigOrEmpty(): AppConfig {
+  return hasNoAtlassianEnvironments(loadRawConfig()) ? getCodocConfigWithoutEnvs() : getCodocConfig()
+}
+
+/** Config sans aucun environnement Atlassian : n'exige pas leurs identifiants (commande ponctuelle). */
+export function getCodocConfigWithoutEnvs(): AppConfig {
   const raw = loadRawConfig()
-  if (hasNoAtlassianEnvironments(raw)) {
-    return {
-      atlassian: {environments: []},
-      gitlab: parseGitlab(raw.gitlab),
-      docs: parseDocs(raw.docs),
-      mergeTool: raw.mergeTool,
-    }
+  return {
+    atlassian: {environments: []},
+    gitlab: parseGitlab(raw.gitlab),
+    docs: parseDocs(raw.docs),
   }
-  return getCodocConfig()
 }
 
 /** À appeler après toute écriture de codoc.yaml en cours de process (ex. ajout d'un environnement ad-hoc),

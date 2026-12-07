@@ -14,7 +14,6 @@ const VARIABLES = {CURRENT_YEAR: '2024', CURRENT_MONTH: '01', CURRENT_DATE: '15'
 function publish(markdown: string): string {
   return renderConfluencePage(markdown, {
     diagramBaseName: 'p',
-    drawio: {macroName: 'drawio'},
     sourceFile: 'doc/p.md',
     imgRelPath: 'img',
     jira: {serverId: 'srv'},

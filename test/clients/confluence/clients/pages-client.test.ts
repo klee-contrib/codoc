@@ -54,7 +54,6 @@ const config: ConfluenceConfig = {
   apiToken: 't',
   spaceKey: 'DA',
   jira: {},
-  drawio: {macroName: 'drawio'},
 }
 
 describe('ConfluencePagesClient.fetchChildren', () => {
