@@ -2,7 +2,7 @@
   "name": "codoc-klee",
   "displayName": "Codoc Klee",
   "description": "Composants Confluence en Markdown pour codoc : snippets, menu contextuel, autocomplétion et survol",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "publisher": "klee-contrib",
   "license": "MIT",
   "repository": {
