@@ -1,0 +1,29 @@
+---
+title: Vue Jira
+sidebar_position: 6
+description: Lire les tickets importés par codoc jira pull, présentés comme dans Jira, dans VS Code / Kiro et IntelliJ.
+---
+
+# Vue Jira
+
+Les tickets importés par [`codoc jira pull`](/commandes/synchroniser/jira-pull) s'ouvrent dans une vue **en lecture seule**, présentée comme dans Jira :
+
+- en tête : clé, type, statut, priorité ;
+- au centre : description, sous-tâches, tickets liés et liens externes, pièces jointes (images affichées), commentaires ;
+- à droite : assigné, rapporteur, sprints, étiquettes, composants, versions, dates, champs personnalisés.
+
+La vue suit le fichier : un nouvel import la met à jour.
+
+| Action | Comment |
+|---|---|
+| Voir le Markdown | Bouton **Source** de la vue, ou `Codoc: Ouvrir la source Markdown du ticket` |
+| Revenir à la vue | `Codoc: Ouvrir dans la vue Jira` (barre de titre de l'éditeur) |
+| Suivre un lien | Ticket importé ou fichier du dépôt : ouvert dans l'éditeur ; sinon dans le navigateur |
+
+:::tip[Réglage]
+`codoc.jira.openInView` (défaut `true`) : à `false`, les tickets s'ouvrent en Markdown.
+:::
+
+## IntelliJ
+
+Un onglet **Jira** apparaît avant l'éditeur texte des tickets importés. **Source** bascule sur l'éditeur texte. L'onglet « Codoc » (éditeur visuel) n'est pas proposé pour ces fichiers, qui ne se modifient pas.

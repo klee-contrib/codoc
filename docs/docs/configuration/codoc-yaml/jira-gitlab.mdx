@@ -2,7 +2,7 @@
 title: jira et gitlab
 sidebar_label: jira · gitlab
 sidebar_position: 4
-description: Sections optionnelles pour les tickets Jira et les liens vers le code GitLab.
+description: Sections optionnelles pour les tickets Jira (macros, import) et les liens vers le code GitLab.
 ---
 
 import { Compare } from "@site/src/components/Compare";
@@ -37,6 +37,21 @@ Voir [PROJ-42](https://exemple.atlassian.net/browse/PROJ-42)
 </Compare>
 
 → [Composant ticket Jira](/composants/jira/ticket-jira)
+
+### Import des tickets
+
+`baseUrl`, `issues` et `fields` règlent l'import des tickets en Markdown (`codoc jira pull`, et en fin de `codoc sync`).
+
+```yaml
+jira:
+  issues:
+    - jql: project = DEP AND sprint in openSprints()
+      path: doc/jira
+  fields:
+    storyPoints: customfield_10016
+```
+
+→ [codoc jira pull](/commandes/synchroniser/jira-pull)
 
 ## gitlab
 

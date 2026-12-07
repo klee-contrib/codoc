@@ -39,6 +39,29 @@ export interface JiraLinkConfig {
   server?: string
 }
 
+/** Accès à Jira Cloud pour l'import des tickets (`codoc jira pull`). */
+export interface JiraConfig {
+  /** URL de l'instance Jira Cloud, sans chemin ni `/` final. */
+  baseUrl: string
+  username: string
+  apiToken: string
+  /** Lots de tickets importés, dans l'ordre de codoc.yaml. */
+  issues: JiraIssuesEntryConfig[]
+  /** Nom logique → id de champ Jira (ex. `storyPoints` → `customfield_10016`), pour les champs personnalisés. */
+  fields: Record<string, string>
+}
+
+export interface JiraIssuesEntryConfig {
+  codocId?: string
+  jql: string
+  /** Dossier racine : chaque ticket est écrit dans `<path>/<PROJET>/<CLÉ>.md`. */
+  path: string
+  /** Télécharge les pièces jointes dans `<CLÉ>.attachments/`. */
+  attachments: boolean
+  /** Taille maximale (octets) d'une pièce jointe téléchargée ; au-delà, seul un lien vers Jira est écrit. */
+  maxAttachmentBytes: number
+}
+
 export interface GitLabConfig {
   baseUrl?: string
   defaultBranch?: string

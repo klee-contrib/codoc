@@ -1,8 +1,10 @@
 // Sync piloté par `codocId` (lien stable yaml ↔ lock). En interactif, les conflits de merge de toutes les docs sont
 // d'abord résolus sans rien modifier (abandon → sync annulé). Puis passe 1 : entrées du lock (orphelines →
 // suppression, appariées → publish/pull), passe 2 : nouvelles entrées yaml. Le lock est enregistré après chaque doc.
+// Enfin, import des tickets Jira (`codoc jira pull`) si codoc.yaml en déclare.
 
 import {getCodocConfig} from '../../config/codoc-config.js'
+import {hasJiraIssues} from '../../config/codoc-config-jira.js'
 import {closeDrawioRenderer} from '../../services/conversion/confluenceToMarkdown/diagrams/drawio-to-image.js'
 import {loadPublishState, PageState, savePublishState} from '../../services/lock/lock-file.js'
 import {printAgentContextRefresh} from '../../services/log/agent-context-printer.js'
@@ -10,6 +12,7 @@ import {log} from '../../services/log/logger.js'
 import {getDefaultBranch} from '../../services/git/default-branch.js'
 import {resolveInputs} from '../../services/resolve-inputs.js'
 import {refreshAgentContexts} from '../agent-context/agent-context.js'
+import {jiraPull} from '../jira/jira-pull.js'
 import {DocTarget, listDocumentTargets} from '../shared/list-documents.js'
 import {EnvRegistry} from '../shared/confluence-client-registry.js'
 import {selectEnvs} from '../shared/env-select.js'
@@ -25,6 +28,8 @@ export interface SyncOptions {
   /** Réponse automatique aux suppressions/adoptions de page : true = accepte tout, false = refuse
    * tout, undefined = demande à chaque cas. */
   confirm?: boolean
+  /** Importe aussi les tickets Jira (`jira.issues`) après les docs. Par défaut : oui, sauf avec `env`. */
+  jira?: boolean
 }
 
 export async function sync(opts: SyncOptions = {}): Promise<void> {
@@ -142,8 +147,25 @@ export async function sync(opts: SyncOptions = {}): Promise<void> {
     await closeDrawioRenderer()
   }
 
-  savePublishState({lastPublished: now, pages: newPages})
+  savePublishState({...previousState, lastPublished: now, pages: newPages})
   log.endProcess(`codoc.lock mis à jour (${Object.keys(newPages).length} entrée(s)).`)
 
+  if (opts.jira ?? !targetEnv) await pullJiraAfterSync(opts.confirm)
+
   printAgentContextRefresh(refreshAgentContexts())
+}
+
+/**
+ * Import des tickets Jira en fin de sync, si codoc.yaml en déclare. Un échec (identifiants, réseau…) n'annule pas
+ * les docs déjà synchronisées : avertissement et code de sortie en erreur.
+ */
+async function pullJiraAfterSync(confirm: boolean | undefined): Promise<void> {
+  if (!hasJiraIssues()) return
+  log.blank()
+  try {
+    await jiraPull({confirm})
+  } catch (error) {
+    log.warning1(`Import des tickets Jira impossible : ${(error as Error).message.trim()}`)
+    process.exitCode = 1
+  }
 }

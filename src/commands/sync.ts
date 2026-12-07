@@ -6,7 +6,7 @@ import {requestAll, resolveInputs} from '../services/resolve-inputs.js'
 import {sync} from '../use-cases/sync/sync.js'
 
 export default class Sync extends Command {
-  static description = 'Synchronise chaque doc locale et Confluence'
+  static description = 'Synchronise chaque doc locale et Confluence, puis importe les tickets Jira (jira.issues)'
 
   static flags = {
     env: Flags.string({
@@ -18,7 +18,13 @@ export default class Sync extends Command {
       description:
         'Répond automatiquement aux suppressions de pages et adoptions de page en conflit de titre : ' +
         '--confirm accepte tout (CI), --no-confirm refuse tout (rien de risqué ne se fait). ' +
-        'Non fourni : demande à chaque cas, comme en local.',
+        'Non fourni : demande à chaque cas, comme en local. Vaut aussi pour les tickets Jira sortis de leur requête.',
+    }),
+    jira: Flags.boolean({
+      allowNo: true,
+      description:
+        'Importe aussi les tickets Jira (`jira.issues` de codoc.yaml, comme `codoc jira pull`) après les docs. ' +
+        'Par défaut : oui, sauf avec --env.',
     }),
   }
 
@@ -31,6 +37,7 @@ export default class Sync extends Command {
     await sync({
       env: flags.env,
       confirm: flags.confirm,
+      jira: flags.jira,
     })
   }
 }

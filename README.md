@@ -71,12 +71,42 @@ Synchronise chaque doc dans les deux sens selon son `maintainedIn` :
   qui publie. Un `.md` qui contient encore des marqueurs n'est jamais publié.
   Hors terminal interactif (CI), une doc en conflit est ignorée.
 
+Une fois les docs synchronisées, `sync` importe les tickets Jira déclarés dans `jira.issues` (comme
+[`codoc jira pull`](#codoc-jira-pull)). Désactivé par défaut avec `--env` ; un échec de l'import Jira est signalé
+sans annuler le sync (code de sortie 1).
+
 En fin de `sync` (ainsi que de `publish` et `pull` quand ils mettent à jour `codoc.lock`), les contextes agent déjà générés (fichiers dédiés présents, ou bloc codoc dans `CLAUDE.md` / `copilot-instructions.md`) sont regénérés pour reporter les URL Confluence de `codoc.lock`. Aucune cible n'est créée.
 
 | Flag | Rôle |
 |---|---|
 | `--env <clé>` | Ne synchronise que cet environnement Confluence. Défaut : tous |
-| `--confirm` / `--no-confirm` | Répond automatiquement aux suppressions de pages et adoptions en conflit de titre (accepte/refuse tout). Non fourni : demande à chaque cas |
+| `--confirm` / `--no-confirm` | Répond automatiquement aux suppressions de pages et adoptions en conflit de titre (accepte/refuse tout), ainsi qu'aux suppressions de tickets Jira sortis de leur requête. Non fourni : demande à chaque cas |
+| `--jira` / `--no-jira` | Importe (ou non) les tickets Jira de `jira.issues` après les docs. Défaut : oui, sauf avec `--env` |
+
+### `codoc jira pull`
+
+Importe les tickets Jira Cloud des lots `jira.issues` de `codoc.yaml` : chaque lot est une requête JQL, chaque
+ticket trouvé devient `<path>/<PROJET>/<CLÉ>.md`, ses pièces jointes `<path>/<PROJET>/attachments/<CLÉ>/`. Import
+**à sens unique** : Jira fait foi, une modification locale est écrasée au prochain import.
+
+Le `.md` commence par un front matter `jira:` (clé, URL, type, statut, priorité, assigné, rapporteur, parent,
+sprints, étiquettes, composants, versions, dates, champs personnalisés de `jira.fields`), puis la description,
+les sous-tâches, les liens entre tickets et liens externes, les pièces jointes et les commentaires (convertis
+depuis le format ADF de Jira). Les commentaires à visibilité restreinte ne sont pas importés.
+
+Incrémental : seuls les tickets modifiés dans Jira depuis le dernier import (date `updated`, mémorisée dans
+`codoc.lock`) sont relus et réécrits. Un ticket sorti de sa requête est supprimé avec ses pièces jointes (après
+confirmation).
+
+| Flag | Rôle |
+|---|---|
+| `-e`, `--entry <id>` | N'importe que ce lot (son `codocId` ou son `path`). Défaut : tous |
+| `--full` | Régénère tous les tickets, même inchangés |
+| `--dry-run` | Affiche les tickets à écrire et à supprimer, sans rien écrire |
+| `-f`, `--confirm` / `--no-confirm` | Supprime (ou garde) sans demander les tickets sortis de leur requête. Non fourni : demande |
+
+Les contextes agent (`codoc agent-context`) listent les dossiers de tickets importés : l'agent sait y chercher un
+ticket, et le citer par son URL Jira.
 
 ### `codoc pull [url]`
 
@@ -192,6 +222,9 @@ exemple prêt à copier pour chacun, est dans [COMPOSANTS.md](COMPOSANTS.md). Pr
 - **IntelliJ** — plugin *Codoc Klee* ([intellij-plugin/](intellij-plugin/README.md)) : le même éditeur visuel, dans
   un onglet « Codoc » à côté de l'éditeur texte des `.md`.
 
+Dans les deux, un ticket importé par `codoc jira pull` s'ouvre dans une **vue Jira** en lecture seule (champs,
+description, sous-tâches, liens, pièces jointes, commentaires), avec un bouton pour revenir au Markdown.
+
 Les deux paquets (`.vsix`, `.zip`) sont produits par la CI (artefacts du workflow `ci.yml`).
 
 ## Graphiques vivants (eazyBI, Jira)
@@ -221,6 +254,9 @@ Pour garder un aperçu lisible **hors Confluence** (dépôt Git, éditeur), plac
 | `atlassian.environments.<clé>.baseUrl` / `.spaceKey` / `.defaultParentPageId` | Environnement(s) Confluence cible(s) |
 | `gitlab.baseUrl` / `gitlab.defaultBranch` | Réécrit les liens vers du code en URLs GitLab dans les pages publiées (optionnel) |
 | `jira.serverId` / `jira.server` | Rend les liens de tickets Jira sous forme de macro Confluence native (optionnel) |
+| `jira.baseUrl` | URL Jira Cloud de l'import des tickets. Défaut : celle de l'unique environnement Atlassian |
+| `jira.issues[]` | Lots de tickets importés (`codoc jira pull`, `sync`) : `jql`, `path`, `codocId`, `attachments` (défaut `true`), `maxAttachmentSize` (défaut `10MB`) |
+| `jira.fields` | Champs personnalisés ajoutés au front matter : nom → id Jira (ex. `storyPoints: customfield_10016`) |
 | `docs[]` | Liste des documents synchronisés : `path`, `env`, `maintainedIn` (`code`, `confluence`, `both` - défaut), `imagesDir` (dossier des images et pièces jointes tirées), `confluence.title` / `parentPageId` / `titlePrefix`, mots-clés de routage… |
 | `autoUpdate` | `false` désactive la mise à jour automatique de codoc. Défaut : `true` |
 
@@ -236,14 +272,18 @@ Les identifiants peuvent aussi être enregistrés une fois pour tous les projets
 |---|---|
 | `CONFLUENCE_<CLÉ>_USERNAME` | Email de compte Atlassian pour l'environnement `<clé>` |
 | `CONFLUENCE_<CLÉ>_API_TOKEN` | Token Atlassian pour l'environnement `<clé>` |
+| `JIRA_USERNAME` / `JIRA_API_TOKEN` | Identifiants Jira de `codoc jira pull`. Défaut : ceux de l'environnement Confluence du même domaine (un jeton Atlassian Cloud vaut pour les deux). Jamais demandés en console : `jira pull` échoue en les listant |
 
-Toujours préfixées par la clé de l'environnement (`atlassian.environments.<clé>` dans `codoc.yaml`) - même s'il n'y en a qu'un seul, ex. `CONFLUENCE_DEFAULT_USERNAME`. Pas de variable générique partagée entre environnements.
+Les variables Confluence sont toujours préfixées par la clé de l'environnement (`atlassian.environments.<clé>` dans `codoc.yaml`) - même s'il n'y en a qu'un seul, ex. `CONFLUENCE_DEFAULT_USERNAME`. Pas de variable générique partagée entre environnements.
 
 Une variable absente est demandée en console (terminal interactif uniquement), puis proposée à la sauvegarde : dans le `.env-codoc` du projet (avec un avertissement s'il n'est pas dans le `.gitignore`), dans `~/.env-codoc` (tous les projets), ou nulle part. Un `baseUrl` ou `spaceKey` absent de `codoc.yaml` est aussi demandé, mais jamais écrit : codoc affiche le bloc à y ajouter.
 
 ## `codoc.lock`
 
-Généré par `sync` / `pull`. **À committer**. Trace les IDs Confluence des pages synchronisées, pour des mises à jour idempotentes.
+Généré par `sync` / `pull` / `jira pull`. **À committer**. Trace les IDs Confluence des pages synchronisées, pour des mises à jour idempotentes.
 Pour chaque page (et chaque page d'un dossier), il garde aussi l'état du dernier sync, base du merge 3-way de
 `maintainedIn: both` : version Confluence, empreinte du `.md`, et empreinte de chaque diagramme draw.io et média
 référencé (`drawioHashes`, `mediaHashes`, `mediaVersions`).
+
+Pour les tickets Jira importés (`jiraIssues`, par clé) : lot d'origine, fichier, date `updated` Jira, empreinte du
+`.md` et pièces jointes téléchargées.

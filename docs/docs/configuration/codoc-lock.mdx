@@ -5,7 +5,7 @@ sidebar_position: 4
 description: Le fichier d'état généré par codoc.
 ---
 
-**Généré** par `sync`, `pull` et `publish`. **À committer.** Ne pas l'éditer à la main.
+**Généré** par `sync`, `pull`, `publish` et `jira pull`. **À committer.** Ne pas l'éditer à la main.
 
 ```mermaid
 flowchart LR
@@ -14,3 +14,5 @@ flowchart LR
 ```
 
 Il relie chaque doc à sa page Confluence (on met à jour la page au lieu d'en créer une nouvelle), et retient l'état du dernier sync : version de la page et empreintes du `.md` et des médias. C'est ce qui permet de savoir quel côté a bougé, et sert de base au merge.
+
+Pour les tickets Jira importés (`jiraIssues`), il retient la date de dernière mise à jour Jira, l'empreinte du `.md` et les pièces jointes téléchargées : seuls les tickets modifiés sont réimportés.

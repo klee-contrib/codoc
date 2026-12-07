@@ -26,6 +26,10 @@ const VISUAL_OPEN = `${VISUAL_EDITOR}.open`;
 const VISUAL_SIDE = `${VISUAL_EDITOR}.openToSide`;
 const VISUAL_SOURCE = `${VISUAL_EDITOR}.openSource`;
 const IN_VISUAL = `activeCustomEditorId == ${VISUAL_EDITOR}`;
+const JIRA_VIEW = "codoc.jiraIssue";
+const JIRA_OPEN = `${JIRA_VIEW}.open`;
+const JIRA_SOURCE = `${JIRA_VIEW}.openSource`;
+const IN_JIRA = `activeCustomEditorId == ${JIRA_VIEW}`;
 const WITH_SELECTION = `editorHasSelection && ${MARKDOWN}`;
 const SHORTCUTS = `editorTextFocus && !editorReadonly && ${MARKDOWN} && config.codoc.format.shortcuts`;
 
@@ -37,6 +41,8 @@ const contributes = {
     { command: VISUAL_OPEN, title: "Ouvrir dans l'éditeur visuel", category: "Codoc", icon: "$(edit)" },
     { command: VISUAL_SIDE, title: "Ouvrir l'éditeur visuel à côté", category: "Codoc", icon: "$(open-preview)" },
     { command: VISUAL_SOURCE, title: "Ouvrir la source Markdown", category: "Codoc", icon: "$(go-to-file)" },
+    { command: JIRA_OPEN, title: "Ouvrir dans la vue Jira", category: "Codoc", icon: "$(issues)" },
+    { command: JIRA_SOURCE, title: "Ouvrir la source Markdown du ticket", category: "Codoc", icon: "$(go-to-file)" },
     { command: VISUAL_DEFAULT, title: "Éditeur visuel par défaut pour les .md (activer / désactiver)", category: "Codoc" },
     ...CODOC_COMPONENTS.map((c) => ({ command: commandId(c.id), title: `Insérer ${c.label}`, category: "Codoc" })),
     { command: FORMAT, title: "Mettre en forme la sélection…", category: "Codoc" },
@@ -62,6 +68,13 @@ const contributes = {
         type: "boolean",
         default: true,
         description: "Propose les mises en forme dans l'ampoule (Ctrl+.) quand du texte est sélectionné.",
+      },
+      "codoc.jira.openInView": {
+        type: "boolean",
+        default: true,
+        markdownDescription:
+          "Ouvre les tickets importés par `codoc jira pull` dans la vue Jira (lecture seule) plutôt qu'en Markdown. " +
+          "Le bouton « Source » de la vue rouvre le Markdown.",
       },
       "codoc.config.highlight": {
         type: "boolean",
@@ -106,6 +119,7 @@ const contributes = {
       { command: VISUAL_OPEN, when: `${MARKDOWN} && !isMergeEditor`, group: "navigation@1" },
       { command: VISUAL_SIDE, when: `${MARKDOWN} && !isMergeEditor`, group: "navigation@2" },
       { command: VISUAL_SOURCE, when: IN_VISUAL, group: "navigation@1" },
+      { command: JIRA_SOURCE, when: IN_JIRA, group: "navigation@1" },
     ],
     "explorer/context": [{ command: VISUAL_OPEN, when: "resourceLangId == markdown", group: "navigation@9" }],
     "editor/context": [
@@ -127,6 +141,8 @@ const contributes = {
       { command: VISUAL_OPEN, when: MARKDOWN },
       { command: VISUAL_SIDE, when: MARKDOWN },
       { command: VISUAL_SOURCE, when: IN_VISUAL },
+      { command: JIRA_OPEN, when: MARKDOWN },
+      { command: JIRA_SOURCE, when: IN_JIRA },
       ...CODOC_COMPONENTS.map((c) => ({ command: commandId(c.id), when: MARKDOWN })),
       { command: FORMAT, when: MARKDOWN },
       ...FORMAT_ACTIONS.map((a) => ({ command: formatId(a.id), when: MARKDOWN })),
@@ -137,6 +153,13 @@ const contributes = {
     {
       viewType: VISUAL_EDITOR,
       displayName: "Codoc : éditeur visuel (rendu Confluence)",
+      selector: [{ filenamePattern: "*.md" }],
+      priority: "option",
+    },
+    // Vue Jira des tickets importés : ouverte d'office par l'extension (contenu détecté), cf. src/jira/jira-view.ts.
+    {
+      viewType: JIRA_VIEW,
+      displayName: "Codoc : ticket Jira (lecture seule)",
       selector: [{ filenamePattern: "*.md" }],
       priority: "option",
     },

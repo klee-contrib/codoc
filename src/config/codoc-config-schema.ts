@@ -9,6 +9,7 @@ import type {
   RawDocEntry,
   RawGitLab,
   RawJira,
+  RawJiraIssuesEntry,
   RawKeywordOverride,
 } from "./codoc-config-raw.js";
 import { MAINTAINED_IN, type MaintainedIn } from "../types/codoc-types.js";
@@ -138,6 +139,42 @@ const DOC_ENTRY: ConfigField = {
   } satisfies PropsOf<RawDocEntry>,
 };
 
+const JIRA_ISSUES_ENTRY: ConfigField = {
+  doc: "Lot de tickets Jira importés : résultat d'une requête JQL, un `.md` par ticket dans `<path>/<PROJET>/<CLÉ>.md`.",
+  example: "- codocId: f3a9c1d2\n  jql: project = DEP AND updated >= -365d\n  path: jira",
+  props: {
+    codocId: {
+      type: "id",
+      doc: "Identifiant stable et unique du lot, qui le relie à son état d'import dans `codoc.lock`. Ne pas le modifier.",
+      example: "codocId: f3a9c1d2",
+    },
+    jql: {
+      type: "string",
+      required: true,
+      doc: "Requête JQL qui sélectionne les tickets à importer (même syntaxe que la recherche avancée Jira).",
+      example: "jql: project = DEP AND updated >= -365d",
+    },
+    path: {
+      type: "string",
+      required: true,
+      doc: "Dossier de destination depuis la racine du projet ; un sous-dossier par projet Jira.",
+      example: "path: jira",
+    },
+    attachments: {
+      type: "boolean",
+      doc: "Télécharge les pièces jointes à côté du ticket (`<CLÉ>.attachments/`). Sinon, seuls des liens vers Jira sont écrits.",
+      default: "`true`",
+      example: "attachments: false",
+    },
+    maxAttachmentSize: {
+      type: "string",
+      doc: "Taille maximale d'une pièce jointe téléchargée (octets, ou `500KB`, `5MB`, `1GB`). Au-delà, un lien vers Jira la remplace.",
+      default: "`10MB`",
+      example: "maxAttachmentSize: 5MB",
+    },
+  } satisfies PropsOf<RawJiraIssuesEntry>,
+};
+
 export const CODOC_CONFIG_SCHEMA: ConfigField = {
   doc: "Configuration codoc : instances Atlassian cibles et documents synchronisés avec Confluence.",
   props: {
@@ -189,12 +226,34 @@ export const CODOC_CONFIG_SCHEMA: ConfigField = {
     jira: {
       open: true,
       doc:
-        "Liens de tickets Jira rendus en macro Jira native (statut, titre) dans les pages publiées. Optionnel ; les " +
-        "autres clés de cette section, utilisées par d'autres outils, sont ignorées par codoc.",
+        "Jira : liens de tickets rendus en macro Jira native (statut, titre) dans les pages publiées, et import des " +
+        "tickets en `.md` versionnés (`codoc jira pull`). Optionnel ; les autres clés de cette section, utilisées par " +
+        "d'autres outils, sont ignorées par codoc.",
       example: "jira:\n  serverId: 1a2b3c4d-…\n  server: System Jira",
       props: {
         serverId: { type: "id", doc: "ID du lien d'application Confluence → Jira (Administration Confluence › Liens d'application)." },
         server: { type: "string", doc: "Nom du serveur Jira lié, tel qu'affiché dans Confluence.", example: "server: System Jira" },
+        baseUrl: {
+          type: "url",
+          doc:
+            "URL de l'instance Jira Cloud, sans chemin. Identifiants dans `.env-codoc` : `JIRA_USERNAME` et " +
+            "`JIRA_API_TOKEN`, sinon ceux d'un environnement Confluence du même domaine.",
+          default: "l'URL de l'environnement Atlassian s'il n'y en a qu'un",
+          example: "baseUrl: https://exemple.atlassian.net",
+        },
+        issues: {
+          doc: "Lots de tickets importés en lecture seule par `codoc jira pull` : un `.md` par ticket, régénéré depuis Jira.",
+          items: JIRA_ISSUES_ENTRY,
+          snippet: "\n  - codocId: ${1:tickets}\n    jql: ${2:project = CLE ORDER BY key}\n    path: ${3:jira}",
+        },
+        fields: {
+          valuesKey: "<nom>",
+          doc:
+            "Champs personnalisés repris dans l'en-tête des tickets importés : nom choisi → id du champ Jira " +
+            "(`customfield_…`, visible dans Paramètres › Tickets › Champs personnalisés).",
+          example: "fields:\n  storyPoints: customfield_10016",
+          values: { type: "string", doc: "Id du champ Jira (ex. `customfield_10016`)." },
+        },
       } satisfies PropsOf<RawJira>,
     },
     gitlab: {

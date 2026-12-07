@@ -7,10 +7,10 @@ description: Synchronise chaque doc de codoc.yaml dans le sens donné par son ma
 import { Cards, Card } from "@site/src/components/Cards";
 
 ```bash
-codoc sync [--env <clé>] [--confirm | --no-confirm]
+codoc sync [--env <clé>] [--confirm | --no-confirm] [--jira | --no-jira]
 ```
 
-Synchronise **toutes** les docs de `codoc.yaml` : publie, rapatrie ou fusionne selon le côté qui fait foi.
+Synchronise **toutes** les docs de `codoc.yaml` : publie, rapatrie ou fusionne selon le côté qui fait foi. Puis importe les tickets Jira de `jira.issues`.
 
 ## Qui fait foi ? (`maintainedIn`)
 
@@ -59,12 +59,17 @@ codoc ouvre alors l'éditeur de merge de ton IDE (local, Confluence, résultat) 
 
 Une image modifiée des deux côtés : les deux versions sont gardées (`flux.png` et `flux.confluence.png`), à toi de garder la bonne ligne.
 
+## Tickets Jira
+
+Si `codoc.yaml` déclare des lots `jira.issues`, le sync se termine par leur import, comme [`codoc jira pull`](/commandes/synchroniser/jira-pull) (tickets modifiés seulement). Désactivé par défaut avec `--env`. Un échec de l'import Jira est signalé sans défaire le sync des docs (code de sortie 1).
+
 ## Options
 
 | Flag | Rôle |
 |---|---|
 | `--env <clé>` | Ne synchronise que cet environnement |
-| `--confirm` / `--no-confirm` | Accepte / refuse sans question les suppressions de pages et adoptions de pages existantes (en CI, sans flag : refus) |
+| `--confirm` / `--no-confirm` | Accepte / refuse sans question les suppressions de pages et adoptions de pages existantes, et les suppressions de tickets Jira sortis de leur requête (en CI, sans flag : refus) |
+| `--jira` / `--no-jira` | Importe ou non les tickets Jira après les docs (défaut : oui, sauf avec `--env`) |
 
 ```bash
 codoc sync --env prod

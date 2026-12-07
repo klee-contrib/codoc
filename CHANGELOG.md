@@ -11,6 +11,13 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et ce p
 
 ### Ajouté
 
+- `codoc jira pull` : import à sens unique des tickets Jira Cloud (lots `jira.issues`, requêtes JQL) en `.md`
+  versionnés, `<path>/<PROJET>/<CLÉ>.md` - front matter `jira:` (champs, dont `jira.fields`), description,
+  sous-tâches, liens, pièces jointes téléchargées, commentaires. Incrémental (état `jiraIssues` dans `codoc.lock`),
+  suppression confirmée des tickets sortis de leur requête. Lancé aussi en fin de `codoc sync` (`--jira` /
+  `--no-jira`) ; les contextes agent listent les dossiers de tickets.
+- Vue Jira en lecture seule des tickets importés (extension VS Code / Kiro, réglage `codoc.jira.openInView` ;
+  onglet « Jira » du plugin IntelliJ).
 - Éditeur visuel des `.md` (extension VS Code / Kiro, et nouveau plugin IntelliJ) : rendu Confluence modifiable en
   place - blocs (édition, glisser, dupliquer, supprimer, copier/coller), palette de composants, tableaux GFM et
   HTML (plages, fusion, division), largeur des images et vidéos, cases de tâches. Le `.md` reste la source.

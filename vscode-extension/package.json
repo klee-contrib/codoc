@@ -25,11 +25,11 @@
   "main": "./dist/extension.js",
   "scripts": {
     "generate": "esbuild scripts/generate-manifest.ts --bundle --platform=node --format=esm --outfile=dist/generate-manifest.mjs --log-level=warning && node dist/generate-manifest.mjs",
-    "build": "npm run generate && esbuild src/extension.ts --bundle --platform=node --format=cjs --external:vscode --outfile=dist/extension.js --log-level=warning && esbuild src/editor/webview/main.ts --bundle --platform=browser --format=iife --target=es2022 --outfile=dist/webview.js --log-level=warning",
+    "build": "npm run generate && esbuild src/extension.ts --bundle --platform=node --format=cjs --external:vscode --outfile=dist/extension.js --log-level=warning && esbuild src/editor/webview/main.ts --bundle --platform=browser --format=iife --target=es2022 --outfile=dist/webview.js --log-level=warning && esbuild src/jira/webview.ts --bundle --platform=browser --format=iife --target=es2022 --outfile=dist/jira-webview.js --log-level=warning",
     "typecheck": "tsc --noEmit",
     "test": "esbuild test/*.test.ts --bundle --platform=node --format=esm --outdir=dist/test --out-extension:.js=.mjs --log-level=warning && node --test \"dist/test/*.test.mjs\"",
     "package": "npm run build && vsce package --no-dependencies",
-    "build:jetbrains": "esbuild scripts/generate-schema.ts --bundle --platform=node --format=esm --outfile=dist/generate-schema.mjs --log-level=warning && node dist/generate-schema.mjs && esbuild src/jetbrains/page.ts --bundle --platform=browser --format=iife --target=es2022 --outfile=dist/jetbrains/webview.js --log-level=warning"
+    "build:jetbrains": "esbuild scripts/generate-schema.ts --bundle --platform=node --format=esm --outfile=dist/generate-schema.mjs --log-level=warning && node dist/generate-schema.mjs && esbuild src/jetbrains/page.ts --bundle --platform=browser --format=iife --target=es2022 --outfile=dist/jetbrains/webview.js --log-level=warning && esbuild src/jetbrains/jira-page.ts --bundle --platform=browser --format=iife --target=es2022 --outfile=dist/jetbrains/jira-webview.js --log-level=warning"
   },
   "devDependencies": {
     "@types/markdown-it": "14.1.2",
@@ -73,6 +73,18 @@
       {
         "command": "codoc.visualEditor.openSource",
         "title": "Ouvrir la source Markdown",
+        "category": "Codoc",
+        "icon": "$(go-to-file)"
+      },
+      {
+        "command": "codoc.jiraIssue.open",
+        "title": "Ouvrir dans la vue Jira",
+        "category": "Codoc",
+        "icon": "$(issues)"
+      },
+      {
+        "command": "codoc.jiraIssue.openSource",
+        "title": "Ouvrir la source Markdown du ticket",
         "category": "Codoc",
         "icon": "$(go-to-file)"
       },
@@ -351,6 +363,11 @@
           "default": true,
           "description": "Propose les mises en forme dans l'ampoule (Ctrl+.) quand du texte est sélectionné."
         },
+        "codoc.jira.openInView": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Ouvre les tickets importés par `codoc jira pull` dans la vue Jira (lecture seule) plutôt qu'en Markdown. Le bouton « Source » de la vue rouvre le Markdown."
+        },
         "codoc.config.highlight": {
           "type": "boolean",
           "default": true,
@@ -430,6 +447,11 @@
         {
           "command": "codoc.visualEditor.openSource",
           "when": "activeCustomEditorId == codoc.visualEditor",
+          "group": "navigation@1"
+        },
+        {
+          "command": "codoc.jiraIssue.openSource",
+          "when": "activeCustomEditorId == codoc.jiraIssue",
           "group": "navigation@1"
         }
       ],
@@ -662,6 +684,14 @@
           "when": "activeCustomEditorId == codoc.visualEditor"
         },
         {
+          "command": "codoc.jiraIssue.open",
+          "when": "editorLangId == markdown"
+        },
+        {
+          "command": "codoc.jiraIssue.openSource",
+          "when": "activeCustomEditorId == codoc.jiraIssue"
+        },
+        {
           "command": "codoc.insert.panel-info",
           "when": "editorLangId == markdown"
         },
@@ -847,6 +877,16 @@
       {
         "viewType": "codoc.visualEditor",
         "displayName": "Codoc : éditeur visuel (rendu Confluence)",
+        "selector": [
+          {
+            "filenamePattern": "*.md"
+          }
+        ],
+        "priority": "option"
+      },
+      {
+        "viewType": "codoc.jiraIssue",
+        "displayName": "Codoc : ticket Jira (lecture seule)",
         "selector": [
           {
             "filenamePattern": "*.md"

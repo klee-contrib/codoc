@@ -17,4 +17,6 @@ Génère, à partir des `keywords` de `codoc.yaml`, un contexte qui dit à l'age
 | `agent` | `.github/agents/codoc-agent.md` |
 | `kiro` | `.kiro/steering/codoc.md` |
 
+Si `codoc.yaml` déclare des tickets Jira (`jira.issues`), le contexte liste aussi leurs dossiers : l'agent y cherche les tickets (front matter `jira:`), les cite par leur URL Jira et ne les modifie pas. → [codoc jira pull](/commandes/synchroniser/jira-pull)
+
 Sans `--target`, codoc demande les cibles (obligatoire en CI). Les contextes générés sont ensuite tenus à jour par chaque `sync`.

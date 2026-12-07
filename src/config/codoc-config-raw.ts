@@ -14,11 +14,24 @@ export function asStringList(v: string | string[] | undefined): string[] {
   return (Array.isArray(v) ? v : [v]).map((s) => String(s).trim()).filter(Boolean);
 }
 
-/** Sous-ensemble de jira: utile à codoc (macro Jira dans les pages Confluence publiées). Le reste
- * (baseUrl, ticketPrefix, transitions, members, roleFields…) est hors périmètre de codoc. */
+/** Sous-ensemble de jira: utile à codoc : macro Jira dans les pages Confluence publiées (`serverId`, `server`) et
+ * import des tickets en .md (`baseUrl`, `issues`, `fields`). Le reste (ticketPrefix, transitions, members,
+ * roleFields…) est hors périmètre de codoc. */
 export interface RawJira {
   serverId?: string | number;
   server?: string | number;
+  baseUrl?: string;
+  issues?: RawJiraIssuesEntry[];
+  fields?: Record<string, string | number>;
+}
+
+/** Lot de tickets importés : résultat d'une requête JQL, un .md par ticket sous `path`. */
+export interface RawJiraIssuesEntry {
+  codocId?: string | number;
+  jql?: string;
+  path?: string;
+  attachments?: boolean;
+  maxAttachmentSize?: string | number;
 }
 
 export interface RawGitLab {

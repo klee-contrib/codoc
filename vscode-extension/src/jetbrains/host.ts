@@ -7,6 +7,7 @@
 // de navigation de la webview (`ready`, `openSource`, `openLink`, `undo`, `redo`).
 import { EditorSession, isEditMessage } from "../editor/engine.js";
 import type { JavaMessage, WebviewMessage } from "../editor/protocol.js";
+import { applyThemeCss } from "./theme.js";
 
 declare global {
   interface Window {
@@ -52,15 +53,7 @@ window.codocHost = {
   },
   init(options) {
     if (options.base !== undefined) base = options.base;
-    if (options.css !== undefined) {
-      let style = document.getElementById("codoc-theme");
-      if (!style) {
-        style = document.createElement("style");
-        style.id = "codoc-theme";
-        document.head.prepend(style);
-      }
-      style.textContent = options.css;
-    }
+    if (options.css !== undefined) applyThemeCss(options.css);
   },
 };
 

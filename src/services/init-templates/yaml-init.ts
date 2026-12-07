@@ -22,6 +22,16 @@ atlassian:
 # jira:
 #   serverId: ec6d1637-f9d6-3ae4-9d5e-9dce283383ea
 #   server: System Jira
+#   # Import des tickets en Markdown (codoc jira pull, et en fin de codoc sync) : un .md par ticket,
+#   # <path>/<PROJET>/<CLÉ>.md. Identifiants : JIRA_USERNAME / JIRA_API_TOKEN, sinon ceux de Confluence.
+#   # baseUrl: https://TODO.atlassian.net   # défaut : celle de l'unique environnement Atlassian
+#   issues:
+#     - jql: project = TODO AND sprint in openSprints()
+#       path: doc/jira
+#       # attachments: false         # ne télécharge pas les pièces jointes
+#       # maxAttachmentSize: 5MB     # défaut 10MB ; au-delà, lien vers Jira
+#   # fields:                        # champs personnalisés ajoutés au front matter
+#   #   storyPoints: customfield_10016
 
 # codoc vérifie au lancement de chaque commande interactive si une version plus récente existe sur
 # npm et propose de mettre à jour automatiquement (jamais en CI, ni en sortie non-interactive).

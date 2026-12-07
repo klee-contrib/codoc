@@ -5,7 +5,8 @@
     <description><![CDATA[
     Visual editor for codoc Markdown files (Confluence pages).<br/>
     Éditeur visuel des fichiers Markdown <b>codoc</b> (pages Confluence) : composants, tableaux, images, sommaire,
-    modification en place. Onglet « Codoc » à côté de l'éditeur texte des fichiers <code>.md</code>.
+    modification en place. Onglet « Codoc » à côté de l'éditeur texte des fichiers <code>.md</code>.<br/>
+    Tickets Jira importés par <code>codoc jira pull</code> : onglet « Jira » en lecture seule, rendu façon Jira.
     ]]></description>
 
     <depends>com.intellij.modules.platform</depends>
@@ -16,6 +17,7 @@
 
     <extensions defaultExtensionNs="com.intellij">
         <fileEditorProvider implementation="com.kleegroup.codoc.CodocEditorProvider"/>
+        <fileEditorProvider implementation="com.kleegroup.codoc.CodocJiraEditorProvider"/>
         <colorSettingsPage implementation="com.kleegroup.codoc.config.CodocColorSettingsPage"/>
         <additionalTextAttributes scheme="Default" file="colorSchemes/CodocDefault.xml"/>
         <additionalTextAttributes scheme="Darcula" file="colorSchemes/CodocDarcula.xml"/>

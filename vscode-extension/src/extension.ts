@@ -10,6 +10,7 @@ import { registerConfigSupport } from "./config/config-support.js";
 import { codocMarkdownIt } from "./preview/codoc-markdown-it.js";
 import { generateToc, updateTocOnSave } from "./toc.js";
 import { registerVisualEditor } from "./editor/visual-editor.js";
+import { registerJiraView } from "./jira/jira-view.js";
 
 const MARKDOWN: vscode.DocumentSelector = { language: "markdown" };
 
@@ -25,6 +26,7 @@ export function activate(context: vscode.ExtensionContext) {
     ...registerConfigSupport(),
     ...registerMergePreview(),
     ...registerVisualEditor(context),
+    ...registerJiraView(context),
   );
   // Aperçu Markdown : rendu des composants codoc (contributes."markdown.markdownItPlugins")
   return { extendMarkdownIt: codocMarkdownIt };

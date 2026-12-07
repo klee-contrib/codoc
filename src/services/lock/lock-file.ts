@@ -50,9 +50,27 @@ export interface LockChild extends SyncBase {
   confluenceUrl?: string
 }
 
+/** Dernier import d'un ticket Jira (`codoc jira pull`) : sert à ne régénérer que ce qui a changé. */
+export interface JiraIssueState {
+  /** Lot `jira.issues` qui a importé le ticket (son codocId, sinon son `path`). */
+  entry: string
+  /** .md du ticket (convention `sourceFile` : POSIX, relatif à la racine du projet). */
+  sourceFile: string
+  /** Date `updated` Jira lors de l'import. */
+  updated: string
+  /** Empreinte du .md écrit - détecte une modification locale (écrasée au prochain import). */
+  hash: string
+  /** Version du format de rendu (`JIRA_RENDER_VERSION`). */
+  format: number
+  /** Pièces jointes téléchargées : chemin POSIX relatif à la racine → id Jira de la pièce jointe. */
+  attachments?: Record<string, string>
+}
+
 export interface PublishState {
   lastPublished: string
   pages: Record<string, PageState>
+  /** Tickets Jira importés, par clé (ex. `DEP-918`). */
+  jiraIssues?: Record<string, JiraIssueState>
 }
 
 let cache: PublishState | undefined

@@ -15,7 +15,9 @@ public final class CodocEditorProvider implements FileEditorProvider, DumbAware 
 
     @Override
     public boolean accept(@NotNull Project project, @NotNull VirtualFile file) {
-        return !file.isDirectory() && "md".equalsIgnoreCase(file.getExtension()) && JBCefApp.isSupported();
+        // Ticket Jira importé : lecture seule, ouvert dans la vue Jira (CodocJiraEditorProvider), pas dans l'éditeur.
+        return !file.isDirectory() && "md".equalsIgnoreCase(file.getExtension()) && JBCefApp.isSupported()
+                && !JiraIssueFiles.isJiraIssue(file);
     }
 
     @Override

@@ -14,6 +14,8 @@ CONFLUENCE_<CLÉ>_API_TOKEN=ATATT3x…
 
 Le token se crée sur [id.atlassian.com](https://id.atlassian.com/manage-profile/security/api-tokens).
 
+L'import des tickets Jira ([`codoc jira pull`](/commandes/synchroniser/jira-pull)) lit `JIRA_USERNAME` / `JIRA_API_TOKEN`, sinon reprend les identifiants de l'environnement Confluence du même domaine. Ils ne sont pas demandés en console : s'ils manquent, la commande échoue en le signalant.
+
 ## Où les mettre
 
 ```mermaid

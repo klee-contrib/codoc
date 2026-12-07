@@ -11,6 +11,11 @@ comportement quand il est absent, exemple), validation (champs obligatoires, val
 JSON généré depuis la description des champs du CLI. Mots-clés de routage (`keywords`), `codocId` et chemins mis en
 valeur ; couleurs dans *Settings → Editor → Color Scheme → Codoc*.
 
+Les tickets importés par `codoc jira pull` s'ouvrent dans un onglet « Jira » en lecture seule, placé avant
+l'éditeur texte : le ticket présenté comme dans Jira (champs, description, sous-tâches, liens, pièces jointes,
+commentaires), comme dans l'extension VS Code ([vue Jira](../vscode-extension/README.md#vue-jira)). Le bouton
+« Source » bascule sur l'éditeur texte ; l'onglet « Codoc » n'est pas proposé pour ces fichiers.
+
 Les conflits de `codoc sync` s'ouvrent dans l'éditeur de merge d'IntelliJ (`idea merge`) quand codoc est lancé
 depuis son terminal.
 

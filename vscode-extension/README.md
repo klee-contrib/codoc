@@ -72,6 +72,19 @@ synchronisation avec l'éditeur texte ouvert à côté).
 
 Le même éditeur existe pour IntelliJ : voir [intellij-plugin](../intellij-plugin/README.md).
 
+## Vue Jira
+
+Les tickets importés par `codoc jira pull` (`.md` dont le front matter commence par `jira:`) s'ouvrent dans une vue
+en lecture seule, présentée comme dans Jira : clé, type, statut et priorité en tête, description, sous-tâches,
+tickets liés et liens externes, pièces jointes (images affichées), commentaires ; à droite, les champs (assigné,
+rapporteur, sprints, étiquettes, versions, dates, champs personnalisés). La vue suit les réimports du fichier.
+
+- **Source** (barre de titre, ou `Codoc: Ouvrir la source Markdown du ticket`) rouvre le Markdown ;
+  `Codoc: Ouvrir dans la vue Jira` y revient.
+- Les liens vers un autre ticket importé ou un fichier du dépôt s'ouvrent dans l'éditeur ; les autres dans le
+  navigateur.
+- `codoc.jira.openInView` (défaut `true`) : `false` ouvre les tickets en Markdown.
+
 ## Configuration (`codoc.yaml`)
 
 - **Complétion** (**Ctrl+Espace**) : clés possibles à l'endroit du curseur (les clés déjà présentes sont exclues, squelettes

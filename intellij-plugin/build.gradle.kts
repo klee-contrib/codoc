@@ -69,6 +69,7 @@ val npmBuild by tasks.registering(Exec::class) {
     // La page importe aussi du code du CLI (conversion, config) : tout `src/` du CLI.
     inputs.dir(layout.projectDirectory.dir("../src"))
     outputs.file(extensionDir.file("dist/jetbrains/webview.js"))
+    outputs.file(extensionDir.file("dist/jetbrains/jira-webview.js"))
     outputs.file(extensionDir.file("dist/jetbrains/codoc.schema.json"))
 }
 
@@ -77,7 +78,8 @@ val webview by tasks.registering(Copy::class) {
     into(webviewOut)
     into("codoc-webview") {
         from(extensionDir.file("dist/jetbrains/webview.js"))
-        from(extensionDir.dir("media")) { include("codoc-preview.css", "codoc-editor.css") }
+        from(extensionDir.file("dist/jetbrains/jira-webview.js"))
+        from(extensionDir.dir("media")) { include("codoc-preview.css", "codoc-editor.css", "codoc-jira.css") }
     }
     // Schéma JSON de codoc.yaml (scripts/generate-schema.ts), servi par CodocSchemaProviderFactory.
     into("schemas") { from(extensionDir.file("dist/jetbrains/codoc.schema.json")) }

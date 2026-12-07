@@ -255,3 +255,16 @@ export const syncDecisions = {
     fix: SYNC_CONFIRM_FIX,
   }),
 }
+
+/** Confirmations de `codoc jira pull` (réponse automatique : `--confirm` / `--no-confirm`). */
+export const jiraDecisions = {
+  /** Tickets importés qui ne sortent plus de la requête de leur lot (supprimés, déplacés, filtrés). */
+  deleteGoneIssues: (entry: string, keys: string[]): ConfirmInput => ({
+    kind: 'confirm',
+    label: `Tickets sortis du lot "${entry}"`,
+    message:
+      `⚠️  ${keys.length} ticket(s) ne sortent plus de la requête du lot "${entry}" : ${keys.join(', ')}. ` +
+      'Supprimer leurs fichiers locaux ? (non → gardés tels quels, redemandé au prochain import)',
+    fix: SYNC_CONFIRM_FIX,
+  }),
+}

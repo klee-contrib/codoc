@@ -1,0 +1,93 @@
+---
+title: codoc jira pull
+sidebar_position: 4
+description: Importe les tickets Jira Cloud d'une ou plusieurs requêtes JQL en fichiers Markdown versionnés.
+---
+
+```bash
+codoc jira pull [--entry <id>] [--full] [--dry-run] [--confirm | --no-confirm]
+```
+
+Importe dans le dépôt les tickets Jira Cloud des lots `jira.issues` de `codoc.yaml` : **un `.md` par ticket**, lisible tel quel, consultable par les agents IA et affiché comme dans Jira par les extensions.
+
+:::info[Sens unique]
+Jira fait foi : une modification locale d'un ticket est écrasée au prochain import. Rien n'est jamais envoyé vers Jira.
+:::
+
+## Configuration
+
+```yaml
+jira:
+  baseUrl: https://exemple.atlassian.net   # défaut : celle de l'unique environnement Atlassian
+  issues:
+    - codocId: f3a9c2d1
+      jql: project = DEP AND sprint in openSprints()
+      path: doc/jira
+    - jql: project = OPS AND labels = architecture
+      path: doc/jira
+      attachments: false
+  fields:
+    storyPoints: customfield_10016
+```
+
+| Champ | Rôle | Défaut |
+|---|---|---|
+| `baseUrl` | URL Jira Cloud | celle de l'unique environnement `atlassian` |
+| `issues[].jql` | Requête des tickets du lot | — |
+| `issues[].path` | Dossier d'import | — |
+| `issues[].codocId` | Identifiant stable du lot (`--entry`, `codoc.lock`) | le `path` |
+| `issues[].attachments` | Télécharge les pièces jointes | `true` |
+| `issues[].maxAttachmentSize` | Taille maximale d'une pièce jointe téléchargée (`500KB`, `5MB`…) ; au-delà, lien vers Jira | `10MB` |
+| `fields` | Champs personnalisés ajoutés au front matter : nom → id Jira | — |
+
+Identifiants : `JIRA_USERNAME` / `JIRA_API_TOKEN` (`.env-codoc`), sinon ceux de l'environnement Confluence du même domaine — un jeton Atlassian Cloud vaut pour les deux. → [Identifiants](/configuration/identifiants)
+
+## Fichiers produits
+
+```text
+doc/jira/
+└── DEP/
+    ├── DEP-918.md
+    └── attachments/
+        └── DEP-918/
+            └── maquette.png
+```
+
+Chaque `.md` commence par un front matter `jira:` — clé, URL, projet, type, statut, priorité, résolution, assigné, rapporteur, parent, sprints, étiquettes, composants, versions, dates, champs de `jira.fields` — suivi de la description, des sous-tâches, des tickets liés et liens externes, des pièces jointes et des commentaires.
+
+```markdown
+---
+jira:
+  key: DEP-918
+  url: https://exemple.atlassian.net/browse/DEP-918
+  type: Story
+  status: En cours
+  assignee: Camille Martin
+  fields:
+    storyPoints: 5
+---
+
+# DEP-918 Export CSV des clients
+```
+
+Les commentaires à visibilité restreinte (rôle, groupe) ne sont pas importés.
+
+## Incrémental
+
+Seuls les tickets modifiés dans Jira depuis le dernier import (date `updated`, gardée dans [codoc.lock](/configuration/codoc-lock)) sont relus et réécrits. Un ticket qui ne répond plus à sa requête est supprimé avec ses pièces jointes, après confirmation.
+
+`codoc sync` lance aussi cet import, après les docs. → [codoc sync](/commandes/synchroniser/sync#tickets-jira)
+
+## Options
+
+| Flag | Rôle | Défaut |
+|---|---|---|
+| `-e`, `--entry <id>` | N'importe que ce lot (`codocId` ou `path`) | tous |
+| `--full` | Régénère tous les tickets, même inchangés | — |
+| `--dry-run` | Affiche les tickets à écrire et à supprimer, sans rien écrire | — |
+| `-f`, `--confirm` / `--no-confirm` | Supprime / garde sans question les tickets sortis de leur requête | question |
+
+```bash
+codoc jira pull --entry f3a9c2d1 --dry-run
+codoc jira pull --full --confirm      # en CI
+```

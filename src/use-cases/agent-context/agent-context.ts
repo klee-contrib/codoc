@@ -1,9 +1,10 @@
 import path from 'node:path'
 
 import {getCodocConfig} from '../../config/codoc-config.js'
+import {loadRawConfig} from '../../config/codoc-config-raw.js'
 import {INPUTS} from '../../config/codoc-inputs.js'
 import {PROJECT_ROOT} from '../../config/codoc-paths.js'
-import {agentMdContent} from '../../services/init-templates/agent-md-init.js'
+import {agentMdContent, JiraIssuesSummary} from '../../services/init-templates/agent-md-init.js'
 import {ensureDir, fileExists, readFile, removePath, writeFile} from '../../services/files-service.js'
 import {loadPublishState} from '../../services/lock/lock-file.js'
 import {InputsContext, resolveInputs} from '../../services/resolve-inputs.js'
@@ -83,7 +84,7 @@ export async function resolveAgentContextTargets(
 function generateTarget(target: AgentContextTarget, projectRoot: string, created: string[], warnings: string[]): void {
   try {
     const config = getCodocConfig()
-    const body = agentMdContent(config, loadPublishState())
+    const body = agentMdContent(config, loadPublishState(), jiraIssuesSummary())
     const content =
       target.key === 'kiro'
         ? kiroSteeringContent(body)
@@ -109,6 +110,15 @@ Si une consigne écrite hors de ce bloc contredit celui-ci, elle prime.
       }. Remplis codoc.yaml puis relance \`codoc agent-context\`.`,
     )
   }
+}
+
+/** Lots `jira.issues` de codoc.yaml (sans exiger d'identifiants Jira) ; incomplets ignorés. */
+function jiraIssuesSummary(): JiraIssuesSummary[] {
+  return (loadRawConfig().jira?.issues ?? []).flatMap((e) => {
+    const p = e?.path?.toString().trim()
+    const jql = e?.jql?.toString().trim()
+    return p && jql ? [{path: p, jql}] : []
+  })
 }
 
 /** Frontmatter Kiro : doit être la toute première chose du fichier (https://kiro.dev/docs/steering/). */

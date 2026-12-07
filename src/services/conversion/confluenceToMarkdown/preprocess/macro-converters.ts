@@ -17,7 +17,8 @@ const STATUS_COLOURS: Record<string, { bg: string; fg: string }> = {
   purple: { bg: "#EAE6FF", fg: "#403294" },
 };
 
-function statusStyle(colour: string): string {
+/** Style en ligne du `<span data-confluence-status>` (aussi utilisé pour les statuts ADF de Jira). */
+export function statusStyle(colour: string): string {
   const c = STATUS_COLOURS[colour.trim().toLowerCase()] ?? STATUS_COLOURS.grey;
   return `background-color:${c.bg};color:${c.fg};padding:2px 6px;border-radius:3px;font-weight:bold`;
 }

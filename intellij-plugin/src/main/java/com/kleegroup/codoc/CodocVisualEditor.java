@@ -1,6 +1,5 @@
 package com.kleegroup.codoc;
 
-import com.intellij.ide.BrowserUtil;
 import com.intellij.ide.ui.LafManagerListener;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.command.WriteCommandAction;
@@ -121,7 +120,7 @@ final class CodocVisualEditor extends UserDataHolderBase implements FileEditor {
             }
             case "edit" -> applyEdit(message);
             case "openSource" -> openSource(intValue(message.get("line")));
-            case "openLink" -> openLink(String.valueOf(message.get("href")));
+            case "openLink" -> CodocLinks.open(project, file, String.valueOf(message.get("href")));
             case "undo", "redo" -> undoRedo("undo".equals(message.get("type")));
             default -> {
             }
@@ -179,26 +178,6 @@ final class CodocVisualEditor extends UserDataHolderBase implements FileEditor {
         manager.setSelectedEditor(file, "text-editor");
         int target = Math.max(0, Math.min(line, Math.max(0, document.getLineCount() - 1)));
         new OpenFileDescriptor(project, file, target, 0).navigate(true);
-    }
-
-    private void openLink(String href) {
-        if (href.matches("(?i)^(https?|mailto):.*")) {
-            BrowserUtil.browse(href);
-            return;
-        }
-        if (href.isEmpty() || href.startsWith("#") || href.matches("(?i)^[a-z][\\w+.-]*:.*")) return;
-        String path = href.replaceFirst("[#?].*$", "");
-        try {
-            path = java.net.URLDecoder.decode(path.replace("+", "%2B"), java.nio.charset.StandardCharsets.UTF_8);
-        } catch (IllegalArgumentException ignored) {
-            // lien laissé tel quel
-        }
-        VirtualFile parent = file.getParent();
-        VirtualFile target = parent == null ? null : parent.findFileByRelativePath(path);
-        if (target == null || target.isDirectory()) return;
-        FileEditorManager manager = FileEditorManager.getInstance(project);
-        manager.openFile(target, true);
-        if ("md".equalsIgnoreCase(target.getExtension())) manager.setSelectedEditor(target, CodocEditorProvider.EDITOR_TYPE_ID);
     }
 
     private void undoRedo(boolean undo) {
