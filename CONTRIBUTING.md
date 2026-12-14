@@ -50,12 +50,12 @@ IntelliJ (`buildPlugin`, `verifyPluginStructure`). Assurez-vous qu'ils passent a
 - Publication (après la montée de version, commitée) : pousser le tag `codoc-extensions/x.y.z` (version de
   `vscode-extension/package.json`). Le workflow `release-extensions.yml` vérifie la version, construit le `.vsix` et
   le `.zip`, les joint à une Release GitHub avec `updatePlugins.xml` (dépôt de plugins IntelliJ, généré par
-  `scripts/intellij-update-plugins.mjs`) et publie sur Open VSX si le secret `OVSX_PAT` est défini dans le dépôt.
+  `scripts/intellij-update-plugins.mjs`) et publie sur le Marketplace VS Code (Trusted Publishing : politique du publisher `klee-contrib` sur https://marketplace.visualstudio.com/manage, dépôt `klee-contrib/codoc`, workflow `release-extensions.yml`) et sur Open VSX si le secret `OVSX_PAT` est défini dans le dépôt.
   Le plugin IntelliJ n'est pas sur le JetBrains Marketplace (vérification « trader » avec coordonnées bancaires,
   même pour un plugin gratuit).
 - Publication locale, en secours : `npm run release:extensions` à la racine. Build, tests et vérifications,
-  publication sur Open VSX, et zip IntelliJ à joindre à la main à une Release GitHub avec `updatePlugins.xml`.
-  Options : `--only vscode|intellij`, `--dry-run`, `--skip-tests`, `--verify` (Plugin Verifier). Token `OVSX_PAT`
+  publication sur le Marketplace VS Code et Open VSX, et zip IntelliJ à joindre à la main à une Release GitHub avec `updatePlugins.xml`.
+  Options : `--only vscode|intellij`, `--dry-run`, `--skip-tests`, `--verify` (Plugin Verifier). Tokens `VSCE_PAT` / `OVSX_PAT`
   dans `.env-codoc` (racine, ignoré par git) ou `~/.env-codoc`.
 - Le catalogue des composants (`src/editor-support/component-catalog.ts`) est la source unique de l'insertion,
   des snippets et de la palette de l'éditeur visuel ; après modification, `npm run build` dans

@@ -10,7 +10,7 @@ import {getCodocConfigWithoutEnvs} from '../../config/codoc-config.js'
 import {PROJECT_ROOT} from '../../config/codoc-paths.js'
 import {CODOC_VERSION, compareVersions} from '../../config/codoc-version.js'
 import {migrateMarkdown, pendingMigrations, shortMediaCardName} from '../../services/conversion/markdown-migrations.js'
-import {fileExists, readFile, writeFile} from '../../services/files-service.js'
+import {fileExists, readFile} from '../../services/files-service.js'
 import {LockChild, loadPublishState, PageState, PublishState, savePublishState} from '../../services/lock/lock-file.js'
 import {log} from '../../services/log/logger.js'
 import {hashDocSource, referencedMedia} from './local-drawio-files.js'
@@ -101,8 +101,8 @@ export function upgradeLocalDocs(state: PublishState = loadPublishState()): numb
       file = {before, after}
       done.set(entry.sourceFile, file)
       if (after !== before.replace(/\r\n/g, '\n')) {
-        // Fins de ligne du fichier conservées (pas de diff parasite sous Windows).
-        writeFile(abs, before.includes('\r\n') ? after.replace(/\n/g, '\r\n') : after)
+        // Fins de ligne du fichier conservées (pas de diff parasite) : pas `writeFile`, qui les aligne sur `os.EOL`.
+        fs.writeFileSync(abs, before.includes('\r\n') ? after.replace(/\n/g, '\r\n') : after, 'utf8')
         rewritten++
       }
     }

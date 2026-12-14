@@ -2,12 +2,13 @@
 // Release locale des extensions éditeur, en secours du workflow release-extensions.yml (tag
 // codoc-extensions/x.y.z) : `npm run release:extensions -- [options]`
 //
-//   - VS Code / Kiro (vscode-extension/) : typecheck, tests, .vsix, publication sur Open VSX ;
+//   - VS Code / Kiro (vscode-extension/) : typecheck, tests, .vsix, publication sur le Marketplace VS Code et Open VSX ;
 //   - IntelliJ (intellij-plugin/) : buildPlugin, verifyPluginStructure, [verifyPlugin]. Le zip se joint à la main à
 //     une Release GitHub (avec updatePlugins.xml : scripts/intellij-update-plugins.mjs).
 //
-// Token Open VSX (OVSX_PAT, https://open-vsx.org/user-settings/tokens) lu dans .env-codoc (racine du dépôt) puis
-// ~/.env-codoc ; l'environnement du shell prime.
+// Tokens lus dans .env-codoc (racine du dépôt) puis ~/.env-codoc ; l'environnement du shell prime :
+//   - VSCE_PAT : PAT Azure DevOps (scope Marketplace › Manage, toutes organisations), Marketplace VS Code ;
+//   - OVSX_PAT : https://open-vsx.org/user-settings/tokens, Open VSX.
 //
 // Options :
 //   --only vscode|intellij   une seule extension
@@ -69,7 +70,7 @@ function run(command, commandArgs, {cwd} = {}) {
 
 const summary = []
 
-// --- VS Code / Kiro → Open VSX -------------------------------------------------------------------------------
+// --- VS Code / Kiro → Marketplace VS Code, Open VSX ----------------------------------------------------------
 
 async function releaseVscode() {
   const pkg = JSON.parse(readFileSync(path.join(VSCODE_DIR, 'package.json'), 'utf8'))
@@ -79,7 +80,9 @@ async function releaseVscode() {
 
   const published = await openVsxHasVersion(publisher, name, version)
   if (published && !dryRun) {
-    summary.push(`VS Code : ${version} déjà publiée sur Open VSX, rien fait (monter "version" dans vscode-extension/package.json)`)
+    summary.push(
+      `VS Code : ${version} déjà publiée sur Open VSX, rien fait (monter "version" dans vscode-extension/package.json)`,
+    )
     return
   }
 
@@ -95,17 +98,30 @@ async function releaseVscode() {
   if (!existsSync(vsix)) fail(`.vsix introuvable : ${vsix}`)
 
   if (dryRun) {
-    summary.push(`VS Code : ${path.relative(ROOT, vsix)} prêt (dry-run${published ? ', version déjà sur Open VSX' : ''})`)
+    summary.push(
+      `VS Code : ${path.relative(ROOT, vsix)} prêt (dry-run${published ? ', version déjà sur Open VSX' : ''})`,
+    )
     return
   }
-  if (!process.env.OVSX_PAT) {
-    summary.push(`VS Code : ${path.relative(ROOT, vsix)} prêt, NON publié : OVSX_PAT absent de .env-codoc`)
-    return
+  // vsce et ovsx lisent leur token dans VSCE_PAT / OVSX_PAT : il n'apparaît pas dans la ligne de commande.
+  if (process.env.VSCE_PAT) {
+    step('Publication sur le Marketplace VS Code')
+    run('npx', ['vsce', 'publish', '--packagePath', path.basename(vsix)], {cwd: VSCODE_DIR})
+    summary.push(
+      `VS Code : ${version} publiée sur https://marketplace.visualstudio.com/items?itemName=${publisher}.${name}`,
+    )
+  } else {
+    summary.push(`VS Code : NON publiée sur le Marketplace VS Code (VSCE_PAT absent de .env-codoc)`)
   }
-  step('Publication sur Open VSX')
-  // ovsx lit le token dans OVSX_PAT : il n'apparaît pas dans la ligne de commande.
-  run('npx', ['--yes', 'ovsx', 'publish', path.basename(vsix)], {cwd: VSCODE_DIR})
-  summary.push(`VS Code : ${version} publiée sur https://open-vsx.org/extension/${publisher}/${name}`)
+  if (process.env.OVSX_PAT) {
+    step('Publication sur Open VSX')
+    run('npx', ['--yes', 'ovsx', 'publish', path.basename(vsix)], {cwd: VSCODE_DIR})
+    summary.push(`VS Code : ${version} publiée sur https://open-vsx.org/extension/${publisher}/${name}`)
+  } else {
+    summary.push(
+      `VS Code : NON publiée sur Open VSX (OVSX_PAT absent de .env-codoc), .vsix : ${path.relative(ROOT, vsix)}`,
+    )
+  }
 }
 
 async function openVsxHasVersion(publisher, name, version) {
@@ -142,7 +158,8 @@ function releaseIntellij() {
 // --- Main ----------------------------------------------------------------------------------------------------
 
 const status = spawnSync('git', ['status', '--porcelain'], {cwd: ROOT, encoding: 'utf8'})
-if (status.stdout?.trim()) console.warn('⚠ Le dépôt a des modifications non commitées : elles partiront dans les paquets.')
+if (status.stdout?.trim())
+  console.warn('⚠ Le dépôt a des modifications non commitées : elles partiront dans les paquets.')
 if (dryRun) console.log('Mode dry-run : rien ne sera publié.')
 
 if (!only || only === 'vscode') await releaseVscode()

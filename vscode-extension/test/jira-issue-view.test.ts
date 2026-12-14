@@ -133,7 +133,9 @@ describe("vue Jira : rendu", () => {
 
   it("dates anciennes et échéance dépassée", () => {
     const old = renderJiraIssue(text.replace("  labels:", '  due: "2026-01-10"\n  labels:'), { now: new Date("2026-12-01T12:00:00") });
-    assert.match(old, /Créé <time datetime="2026-03-01T10:00:00.000\+0100" title="2026-03-01 10:00">1 mars 2026 à 10:00<\/time>/);
+    // Heure affichée dans le fuseau de la machine (UTC en CI) : 10:00 à Paris.
+    const hour = new Intl.DateTimeFormat("fr", { hour: "2-digit", minute: "2-digit" }).format(new Date("2026-03-01T10:00:00.000+01:00"));
+    assert.ok(old.includes(`Créé <time datetime="2026-03-01T10:00:00.000+0100" title="2026-03-01 10:00">1 mars 2026 à ${hour}</time>`));
     assert.match(old, /<span class="jira-overdue" title="Échéance dépassée \(2026-01-10\)">10 janv\. 2026<\/span>/);
   });
 

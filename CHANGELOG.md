@@ -22,7 +22,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et ce p
 - Publication des extensions par tag `codoc-extensions/x.y.z` (workflow `release-extensions.yml`) : Release GitHub
   avec le `.vsix` VS Code / Kiro, le `.zip` IntelliJ et `updatePlugins.xml`, dépôt de plugins à ajouter dans
   IntelliJ (`https://github.com/klee-contrib/codoc/releases/latest/download/updatePlugins.xml`) à la place du
-  JetBrains Marketplace ; publication Open VSX si le secret `OVSX_PAT` est configuré.
+  JetBrains Marketplace ; publication sur le Marketplace VS Code (Trusted Publishing OIDC, sans secret) et sur Open VSX si le secret `OVSX_PAT` est configuré.
 
 - Éditeur de merge codoc (extension VS Code / Kiro) : les conflits de `sync` s'ouvrent sur trois colonnes, comme
   l'outil de merge d'IntelliJ (local | résultat | Confluence), en rendu Confluence ou en source Markdown. Choix par

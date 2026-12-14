@@ -1,7 +1,8 @@
 name: Release extensions
 
 # Tag `codoc-extensions/x.y.z` (x.y.z = "version" de vscode-extension/package.json, reprise par le plugin IntelliJ) :
-#   - extension VS Code / Kiro : .vsix dans la Release GitHub, et publication sur Open VSX si le secret OVSX_PAT existe ;
+#   - extension VS Code / Kiro : .vsix dans la Release GitHub, publication sur le Marketplace VS Code (Trusted
+#     Publishing OIDC, sans secret), et sur Open VSX si le secret OVSX_PAT existe ;
 #   - plugin IntelliJ : .zip et updatePlugins.xml dans la Release GitHub (dépôt de plugins personnalisé, sans
 #     JetBrains Marketplace). Dans l'IDE : Settings › Plugins › ⚙ › Manage Plugin Repositories… →
 #     https://github.com/klee-contrib/codoc/releases/latest/download/updatePlugins.xml
@@ -33,6 +34,10 @@ jobs:
     defaults:
       run:
         working-directory: vscode-extension
+    # id-token : jeton OIDC GitHub échangé par `vsce publish --oidc` (Trusted Publishing du Marketplace, sans secret).
+    permissions:
+      contents: read
+      id-token: write
     env:
       OVSX_PAT: ${{ secrets.OVSX_PAT }}
     steps:
@@ -49,7 +54,11 @@ jobs:
       - run: npm test
       - run: npm run package
 
-      # ovsx lit le token dans OVSX_PAT. Sans secret, le .vsix n'est que joint à la Release.
+      # Marketplace VS Code : politique Trusted Publishing du publisher klee-contrib (dépôt klee-contrib/codoc,
+      # workflow release-extensions.yml). Un échec n'empêche pas la Release GitHub (le .vsix y reste joint).
+      - run: npx vsce publish --oidc --packagePath codoc-klee-${{ needs.check.outputs.version }}.vsix
+        continue-on-error: true
+      # ovsx lit son token dans OVSX_PAT. Sans secret, pas de publication Open VSX.
       - if: env.OVSX_PAT != ''
         run: npx --yes ovsx publish codoc-klee-${{ needs.check.outputs.version }}.vsix
 
@@ -114,7 +123,7 @@ jobs:
             --title "Extensions $VERSION" --latest=false --notes-file - <<EOF
           Extension VS Code / Kiro et plugin IntelliJ $VERSION. Nouveautés : [CHANGELOG](https://github.com/${{ github.repository }}/blob/$TAG/CHANGELOG.md).
 
-          - **VS Code / Kiro** : \`codoc-klee-$VERSION.vsix\` (*Extensions › … › Install from VSIX…*), ou Open VSX.
+          - **VS Code / Kiro** : \`codoc-klee-$VERSION.vsix\` (*Extensions › … › Install from VSIX…*), ou Marketplace VS Code / Open VSX.
           - **IntelliJ** : dépôt de plugins \`https://github.com/${{ github.repository }}/releases/latest/download/updatePlugins.xml\`
             (*Settings › Plugins › ⚙ › Manage Plugin Repositories…*), ou le \`.zip\` (*Install Plugin from Disk…*).
           EOF
