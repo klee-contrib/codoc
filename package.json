@@ -2,7 +2,7 @@
   "name": "codoc-cli",
   "displayName": "codoc-cli",
   "description": "Synchronisation de documentation Confluence <-> code (Markdown <-> Confluence)",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "author": "CDA - Klee",
   "bin": {
     "codoc": "bin/run.js"
@@ -94,7 +94,7 @@
     "test:ci": "shx mkdir -p test-results && c8 node --import ./test/register.mjs --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=./test-results/junit.xml \"test/**/*.test.ts\"",
     "version:extensions": "npm --prefix vscode-extension version --no-git-tag-version",
     "release:extensions": "node scripts/release-extensions.mjs",
-    "coverage:report":"c8 --reporter=lcov node --import ./test/register.mjs --test \"test/**/*.test.ts\""
+    "coverage:report": "c8 --reporter=lcov node --import ./test/register.mjs --test \"test/**/*.test.ts\""
   },
   "types": "dist/index.d.ts",
   "optionalDependencies": {
