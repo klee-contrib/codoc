@@ -106,6 +106,33 @@ describe('renderIssueMarkdown', () => {
     assert.ok(md.includes('- **lien** [Spec](https://wiki/x)'))
     assert.ok(md.includes('### Ana — 2026-03-02 09:30\n\nOk\n\n### Anonyme — 2026-03-03 09:30 (modifié le 2026-03-04 08:00)\n\n*(vide)*'))
   })
+
+  it('regroupe les commits, garde les merge requests sans doublon ni préfixe', () => {
+    const git = 'https://gitlab/g/p/-'
+    const md = render({
+      remoteLinks: [
+        {id: 1, relationship: 'mentioned on', object: {url: `${git}/commit/35e401c23049c41be0df44e7b4e9cf2a4d1a0216`, title: 'Commit - DEP-1: a'}},
+        {id: 2, relationship: 'mentioned on', object: {url: `${git}/merge_requests/389`, title: 'Merge request - DEP-1: Impression'}},
+        {id: 3, relationship: 'mentioned on', object: {url: `${git}/commit/c68cc3a391e252de421846a77e08542f8fb52cac`, title: 'Commit - DEP-1: b'}},
+        {id: 4, relationship: 'mentioned on', object: {url: `${git}/merge_requests/389`, title: 'Merge request - DEP-1: Impression'}},
+        {id: 5, relationship: 'mentioned in', object: {url: 'https://wiki/p', title: 'PV recette'}},
+      ],
+    })
+    const links = /## Liens\n\n([\s\S]*?)\n(?:\n##|$)/.exec(md)![1].split('\n')
+    assert.deepEqual(links.slice(1), [
+      `- **merge request** [DEP-1: Impression](${git}/merge_requests/389)`,
+      '- **mentioned in** [PV recette](https://wiki/p)',
+      '- **commits** 2 : `git log --all --grep=DEP-1`',
+    ])
+  })
+
+  it('tronque les longs blocs de code des commentaires, avec un lien vers le commentaire', () => {
+    const log = Array.from({length: 40}, (_, i) => `ligne ${i + 1}`).join('\n')
+    const body = {type: 'doc', content: [{type: 'codeBlock', content: [{type: 'text', text: log}]}]}
+    const md = render({comments: [{id: 'c9', body, created: '2026-03-02T09:30:00.000+0100'}]})
+    assert.ok(md.includes(`ligne 30\n\`\`\`\n\n*… 10 ligne(s) de plus : [voir dans Jira](${BASE}/browse/DEP-1?focusedCommentId=c9)*`))
+    assert.ok(!md.includes('ligne 31'))
+  })
 })
 
 describe('helpers', () => {

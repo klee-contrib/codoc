@@ -17,6 +17,33 @@ Génère, à partir des `keywords` de `codoc.yaml`, un contexte qui dit à l'age
 | `agent` | `.github/agents/codoc-agent.md` |
 | `kiro` | `.kiro/steering/codoc.md` |
 
-Si `codoc.yaml` déclare des tickets Jira (`jira.issues`), le contexte liste aussi leurs dossiers : l'agent y cherche les tickets (front matter `jira:`), les cite par leur URL Jira et ne les modifie pas. → [codoc jira pull](/commandes/synchroniser/jira-pull)
+Le contexte commence par une section **Où chercher**. Selon la nature de la question, elle envoie l'agent vers :
 
-Sans `--target`, codoc demande les cibles (obligatoire en CI). Les contextes générés sont ensuite tenus à jour par chaque `sync`.
+- la **doc** pour une règle métier, l'architecture ou une procédure ;
+- le **code** pour l'implémentation, un bug ou un impact ;
+- les **tickets** pour un statut, un sprint, l'historique d'une décision ou un ticket cité.
+
+Le contexte est chargé à chaque échange : il reste court (une vingtaine de lignes) et ne donne, pour chaque source, que son point d'entrée. L'agent ne lit un index que s'il choisit cette source.
+
+## Index de la doc
+
+À côté du contexte, codoc écrit `.codoc/index/doc.md` (dossier possédé par codoc, réécrit à chaque génération) : une ligne par entrée `docs:` avec ses `keywords` et son URL Confluence, et ses `keywordOverrides` en retrait, chemins relatifs à l'entrée. `⚑` marque une doc `maintainedIn: confluence`.
+
+```md
+- `doc/fonctionnel/` ⚑ : règles métier - https://…
+  - `Facturation/` : facture, avoir
+```
+
+L'index reste minimal : pas de liste de pages. L'agent choisit l'entrée la plus spécifique, puis cherche ou liste dans son chemin ; les pages tirées de Confluence portent leur titre comme nom de fichier.
+
+Les chemins des `keywordOverrides` sont ceux du disque (ex. `doc/fonctionnel/Facturation`, pas `doc/fonctionnel/facturation`). Une surcharge dont le chemin n'existe pas est ignorée et signalée par `agent-context`.
+
+Les index ne sont pas placés dans les dossiers de doc : le `sync` les publierait.
+
+## Tickets Jira
+
+Si `codoc.yaml` déclare des tickets Jira (`jira.issues`), le contexte donne l'URL du Jira et le dossier des tickets importés (ex. `doc/jira/DEP/<CLÉ>.md`, ou `doc/jira/<PROJET>/<CLÉ>.md` avant le premier import), avec les consignes de lecture : chercher par grep dans le contenu ou le front matter `jira:` (`status:`, `sprints:`…), retrouver le code avec `git log --all --grep=<CLÉ>`, citer `jira.url`. Il n'y a pas d'index des tickets.
+
+→ [codoc jira pull](/commandes/synchroniser/jira-pull)
+
+Sans `--target`, codoc demande les cibles (obligatoire en CI). Les contextes générés et les index de doc sont ensuite tenus à jour par chaque `sync`, `pull` et `publish`.

@@ -11,6 +11,7 @@ import { codocMarkdownIt } from "./preview/codoc-markdown-it.js";
 import { generateToc, updateTocOnSave } from "./toc.js";
 import { registerVisualEditor } from "./editor/visual-editor.js";
 import { registerJiraView } from "./jira/jira-view.js";
+import { registerMergeEditor } from "./merge/merge-editor.js";
 
 const MARKDOWN: vscode.DocumentSelector = { language: "markdown" };
 
@@ -27,6 +28,7 @@ export function activate(context: vscode.ExtensionContext) {
     ...registerMergePreview(),
     ...registerVisualEditor(context),
     ...registerJiraView(context),
+    ...registerMergeEditor(context),
   );
   // Aperçu Markdown : rendu des composants codoc (contributes."markdown.markdownItPlugins")
   return { extendMarkdownIt: codocMarkdownIt };

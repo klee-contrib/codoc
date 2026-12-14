@@ -14,12 +14,23 @@ import type {
   JiraUser,
 } from '../../clients/jira/jira-types.js'
 import {adfToMarkdown, AdfToMarkdownContext, escapeText} from '../conversion/adfToMarkdown/index.js'
+import {
+  commentHeading,
+  commitsLine,
+  COMMIT_URL_RE,
+  type IssueSection,
+  type JiraIssueMeta,
+  JIRA_FRONT_MATTER_KEY,
+  REVIEW_RELATION,
+  REVIEW_URL_RE,
+  statusSuffix,
+} from './issue-format.js'
 
 /**
  * Version du format produit : un changement de rendu l'incrémente, ce qui régénère tous les tickets au prochain
  * `codoc jira pull` (sans attendre qu'ils changent dans Jira).
  */
-export const JIRA_RENDER_VERSION = 1
+export const JIRA_RENDER_VERSION = 2
 
 export const GENERATED_NOTICE =
   '<!-- Généré par `codoc jira pull` depuis Jira : toute modification locale sera écrasée au prochain import. -->'
@@ -53,19 +64,18 @@ export function renderIssueMarkdown(input: IssueRenderInput): string {
   const issueLink = (ref: JiraIssueRef) => `[${ref.key}](${adf.issueHref?.(ref.key) ?? `${baseOf(input.browseUrl)}/browse/${ref.key}`})`
 
   const sections: string[] = [
-    `---\n${yaml.dump({jira: frontMatter(input)}, {lineWidth: -1, noRefs: true, quotingType: '"'})}---`,
+    `---\n${yaml.dump({[JIRA_FRONT_MATTER_KEY]: frontMatter(input)}, {lineWidth: -1, noRefs: true, quotingType: '"'})}---`,
     GENERATED_NOTICE,
     `# [${issue.key}] ${escapeText(f.summary ?? '')}`.trimEnd(),
   ]
-  const section = (title: string, body: string) => body && sections.push(`## ${title}\n\n${body}`)
+  const section = (title: IssueSection, body: string) => body && sections.push(`## ${title}\n\n${body}`)
 
   // Titres décalés sous ceux du ticket (`##` sections, `###` commentaires) : le .md reste découpable sans ambiguïté.
   section('Description', adfToMarkdown(f.description, {...adf, headingOffset: 2}))
 
   const refLine = (ref: JiraIssueRef) => {
     const rf = ref.fields ?? {}
-    const status = rf.status?.name ? ` — *${escapeText(rf.status.name)}*` : ''
-    return `${issueLink(ref)} ${escapeText(rf.summary ?? '')}`.trimEnd() + status
+    return `${issueLink(ref)} ${escapeText(rf.summary ?? '')}`.trimEnd() + statusSuffix(rf.status?.name && escapeText(rf.status.name))
   }
   section(
     'Sous-tâches',
@@ -79,10 +89,7 @@ export function renderIssueMarkdown(input: IssueRenderInput): string {
     if (l.inwardIssue) return [`- **${escapeText(l.type.inward)}** ${refLine(l.inwardIssue)}`]
     return []
   })
-  for (const r of input.remoteLinks) {
-    const label = escapeText(r.object.title || r.object.url)
-    links.push(`- **${escapeText(r.relationship || 'lien')}** [${label}](${r.object.url})`)
-  }
+  links.push(...remoteLinkLines(issue.key, input.remoteLinks))
   section('Liens', links.join('\n'))
 
   section(
@@ -92,15 +99,48 @@ export function renderIssueMarkdown(input: IssueRenderInput): string {
       .join('\n'),
   )
 
-  section('Commentaires', input.comments.map((c) => renderComment(c, adf)).join('\n\n'))
+  section('Commentaires', input.comments.map((c) => renderComment(c, adf, input.browseUrl)).join('\n\n'))
 
   return sections.join('\n\n') + '\n'
 }
 
-function renderComment(c: JiraComment, adf: AdfToMarkdownContext): string {
-  const edited = c.updated && c.updated !== c.created ? ` (modifié le ${formatDateTime(c.updated)})` : ''
-  const body = adfToMarkdown(c.body, {...adf, headingOffset: 3}) || '*(vide)*'
-  return `### ${escapeText(userName(c.author) ?? 'Anonyme')} — ${formatDateTime(c.created)}${edited}\n\n${body}`
+/** Préfixe ajouté par l'intégration GitLab / GitHub au titre. Ex. `Merge request - DEP-1: Titre` → `DEP-1: Titre` */
+const REVIEW_TITLE_PREFIX_RE = /^(?:merge|pull) request\s*-\s*/i
+
+/**
+ * Liens distants, sans doublon (commits : un dépôt de code par ticket en compte des dizaines, un compteur et la
+ * commande git suffisent) : merge requests et autres liens (Confluence…) gardés un par un, commits regroupés
+ * en une ligne. Ex. 12 commits → ``- **commits** 12 : `git log --all --grep=DEP-1` ``
+ */
+function remoteLinkLines(key: string, remoteLinks: JiraRemoteLink[]): string[] {
+  const lines: string[] = []
+  const seen = new Set<string>()
+  let commits = 0
+  for (const r of remoteLinks) {
+    const url = r.object.url
+    if (seen.has(url)) continue
+    seen.add(url)
+    const title = r.object.title || url
+    if (COMMIT_URL_RE.test(url) || /^commit\s*-/i.test(title)) {
+      commits++
+    } else if (REVIEW_URL_RE.test(url)) {
+      lines.push(`- **${REVIEW_RELATION}** [${escapeText(title.replace(REVIEW_TITLE_PREFIX_RE, ''))}](${url})`)
+    } else {
+      lines.push(`- **${escapeText(r.relationship || 'lien')}** [${escapeText(title)}](${url})`)
+    }
+  }
+  if (commits) lines.push(commitsLine(commits, key))
+  return lines
+}
+
+/** Blocs de code (logs, traces) des commentaires tronqués au-delà de ce nombre de lignes. */
+const COMMENT_CODE_MAX_LINES = 30
+
+function renderComment(c: JiraComment, adf: AdfToMarkdownContext, browseUrl: string): string {
+  const edited = c.updated && c.updated !== c.created ? formatDateTime(c.updated) : undefined
+  const truncateCode = {maxLines: COMMENT_CODE_MAX_LINES, url: `${browseUrl}?focusedCommentId=${c.id}`}
+  const body = adfToMarkdown(c.body, {...adf, headingOffset: 3, truncateCode}) || '*(vide)*'
+  return `${commentHeading(escapeText(userName(c.author) ?? 'Anonyme'), formatDateTime(c.created), edited)}\n\n${body}`
 }
 
 /** Champs du ticket, sans valeur vide (le front matter ne garde que ce qui est renseigné). */
@@ -137,7 +177,7 @@ function frontMatter(input: IssueRenderInput): Record<string, unknown> {
     resolved: f.resolutiondate,
     due: f.duedate,
     fields: custom,
-  })
+  } satisfies {[K in keyof JiraIssueMeta]-?: unknown})
 }
 
 /**

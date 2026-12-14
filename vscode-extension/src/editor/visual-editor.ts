@@ -5,10 +5,11 @@
 import { randomBytes } from "node:crypto";
 import * as vscode from "vscode";
 
+import { drawioPathOf, isLocalPng } from "./diagram-src.js";
 import { EditorSession, type EditMessage, isEditMessage } from "./engine.js";
 import { diffLines } from "./line-edits.js";
 import { toWorkspaceEdit } from "./text-edits.js";
-import type { WebviewMessage } from "./protocol.js";
+import type { HostMessage, WebviewMessage } from "./protocol.js";
 
 export const VIEW_TYPE = "codoc.visualEditor";
 
@@ -101,6 +102,20 @@ class VisualEditorProvider implements vscode.CustomTextEditorProvider {
           return restore(undoStack, redoStack, true);
         case "redo":
           return restore(redoStack, undoStack, false);
+        case "drawioLoad": {
+          const target = diagramFiles(document, docDir, message.src)?.drawio;
+          const xml = target && (await vscode.workspace.fs.readFile(target).then((bytes) => Buffer.from(bytes).toString("utf8"), () => undefined));
+          void webview.postMessage({ type: "drawio", src: message.src, xml } satisfies HostMessage);
+          return;
+        }
+        case "drawioSave": {
+          const target = diagramFiles(document, docDir, message.src);
+          if (!target || !message.png.startsWith("data:image/png;base64,")) return;
+          await vscode.workspace.fs.writeFile(target.drawio, Buffer.from(message.xml, "utf8"));
+          await vscode.workspace.fs.writeFile(target.png, Buffer.from(message.png.slice(message.png.indexOf(",") + 1), "base64"));
+          void webview.postMessage({ type: "drawio", src: message.src, saved: true } satisfies HostMessage);
+          return;
+        }
       }
     };
 
@@ -128,6 +143,8 @@ class VisualEditorProvider implements vscode.CustomTextEditorProvider {
       `style-src ${webview.cspSource} 'unsafe-inline'`,
       `font-src ${webview.cspSource}`,
       `script-src 'nonce-${nonce}'`,
+      // draw.io embarqué (édition des diagrammes .drawio)
+      "frame-src https://embed.diagrams.net",
     ].join("; ");
     return `<!DOCTYPE html>
 <html lang="fr">
@@ -145,6 +162,30 @@ class VisualEditorProvider implements vscode.CustomTextEditorProvider {
 </body>
 </html>`;
   }
+}
+
+/**
+ * PNG relatif au document et sa source `.drawio` voisine (convention du pull). Ex. `img/A%20B.png` → `img/A B.drawio`.
+ * Les deux fichiers doivent rester dans le dossier de travail du document (sinon dans son dossier) : un `src` en
+ * `../../x.png` ne doit pas permettre d'écrire ailleurs.
+ */
+function diagramFiles(document: vscode.TextDocument, docDir: vscode.Uri, src: string): { png: vscode.Uri; drawio: vscode.Uri } | undefined {
+  if (!isLocalPng(src)) return undefined;
+  const path = src.split(/[?#]/)[0];
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(path);
+  } catch {
+    decoded = path;
+  }
+  // `\` n'est pas un séparateur d'URI mais en redevient un sous Windows (fsPath) : ramené à `/` avant normalisation.
+  decoded = decoded.replace(/\\/g, "/");
+  const png = vscode.Uri.joinPath(docDir, decoded);
+  const drawio = vscode.Uri.joinPath(docDir, drawioPathOf(decoded));
+  const fold = (p: string) => (process.platform === "win32" ? p.toLowerCase() : p);
+  const root = fold((vscode.workspace.getWorkspaceFolder(document.uri)?.uri ?? docDir).path.replace(/\/$/, ""));
+  const inside = (uri: vscode.Uri) => fold(uri.path).startsWith(`${root}/`);
+  return inside(png) && inside(drawio) ? { png, drawio } : undefined;
 }
 
 async function openLink(document: vscode.TextDocument, href: string): Promise<void> {

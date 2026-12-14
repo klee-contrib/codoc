@@ -5,6 +5,7 @@ import path from 'node:path'
 import {afterEach, beforeEach, describe, it} from 'node:test'
 
 import type {JiraIssue} from '../../../src/clients/jira/jira-types.js'
+import type {ImageCompressor} from '../../../src/services/jira/attachment-media.js'
 import type {JiraIssueState} from '../../../src/services/lock/lock-file.js'
 import type {JiraConfig} from '../../../src/types/codoc-types.js'
 import {
@@ -161,6 +162,12 @@ describe('pullJiraIssues', () => {
     assert.ok(exists('doc/jira/DEP/DEP-2.md'))
   })
 
+  it("n'écrit aucun index : le front matter des tickets suffit", async () => {
+    await pullJiraIssues(deps(fakeJira([makeIssue('DEP-1', 't1')]).client))
+    assert.ok(!exists('.codoc'))
+    assert.deepEqual(fs.readdirSync(path.join(root, 'doc/jira/DEP')), ['DEP-1.md'])
+  })
+
   it("--dry-run n'écrit rien", async () => {
     const jira = fakeJira([makeIssue('DEP-1', 't1')])
     const r = await pullJiraIssues(deps(jira.client), {dryRun: true})
@@ -182,6 +189,107 @@ describe('pullJiraIssues', () => {
     assert.deepEqual(r.deleted, [])
     assert.ok(lock['OPS-1'])
     await assert.rejects(pullJiraIssues(deps(jira.client, true, conf), {entry: 'inconnu'}), /Lot Jira "inconnu" introuvable/)
+  })
+})
+
+describe('pullJiraIssues : réduction des images et fichiers sensibles', () => {
+  let root: string
+  let lock: Record<string, JiraIssueState>
+  beforeEach(() => {
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'codoc-jira-img-'))
+    lock = {}
+  })
+  afterEach(() => fs.rmSync(root, {recursive: true, force: true}))
+
+  const entry = {codocId: 'lot', jql: 'project = DEP', path: 'doc/jira', attachments: true, maxAttachmentBytes: 100}
+  const config = (images?: {maxWidth: number; quality: number}): JiraConfig => ({
+    baseUrl: BASE,
+    username: 'u',
+    apiToken: 't',
+    fields: {},
+    issues: [{...entry, ...(images ? {images} : {})}],
+  })
+  /** Faux réducteur : « contenu 11 » → « w11 » ; l'image 12 ne s'allège pas. */
+  const compressed: string[] = []
+  const compressImage: ImageCompressor = async (input, opts) => {
+    const text = new TextDecoder().decode(input)
+    compressed.push(`${text}@${opts.maxWidth}`)
+    return text.endsWith('12') ? undefined : new TextEncoder().encode(`w${text.split(' ')[1]}`)
+  }
+  const deps = (client: JiraPullClient, conf: JiraConfig, withCompressor = true): JiraPullDeps => ({
+    config: conf,
+    client,
+    root,
+    lock,
+    save: () => {},
+    confirm: async () => true,
+    ...(withCompressor ? {compressImage} : {}),
+  })
+  const read = (rel: string) => fs.readFileSync(path.join(root, rel), 'utf8')
+  const exists = (rel: string) => fs.existsSync(path.join(root, rel))
+  const dir = 'doc/jira/DEP/attachments/DEP-1'
+  const attachments = [
+    {id: '11', filename: 'capture.png', size: 10},
+    {id: '12', filename: 'photo.jpg', size: 10},
+    {id: '13', filename: 'anim.gif', size: 10},
+    {id: '14', filename: 'release.keystore', size: 10},
+    {id: '15', filename: '.env.prod', size: 10},
+  ]
+  const description = {
+    type: 'doc',
+    content: [{type: 'mediaSingle', content: [{type: 'media', attrs: {id: 'u', type: 'file', alt: 'capture.png'}}]}],
+  }
+
+  it('convertit en WebP, garde une image non allégée, ne télécharge pas les fichiers sensibles', async () => {
+    compressed.length = 0
+    const jira = fakeJira([makeIssue('DEP-1', 't1', {attachment: attachments, description})])
+    const images = {maxWidth: 800, quality: 70}
+
+    const r = await pullJiraIssues(deps(jira.client, config(images)))
+
+    assert.deepEqual(jira.downloads, ['11', '12', '13'])
+    assert.deepEqual(compressed, ['contenu 11@800', 'contenu 12@800'])
+    assert.equal(read(`${dir}/capture.webp`), 'w11')
+    assert.equal(read(`${dir}/photo.jpg`), 'contenu 12')
+    assert.equal(read(`${dir}/anim.gif`), 'contenu 13')
+    assert.ok(!exists(`${dir}/release.keystore`))
+    assert.deepEqual(lock['DEP-1'].attachments, {
+      [`${dir}/capture.webp`]: '11@webp-w800-q70',
+      [`${dir}/photo.jpg`]: '12@webp-w800-q70',
+      [`${dir}/anim.gif`]: '13',
+    })
+    assert.equal(r.sensitiveAttachments, 2)
+    assert.equal(r.linkedAttachments, 0)
+    assert.equal(r.savedBytes, 'contenu 11'.length - 'w11'.length)
+    const md = read('doc/jira/DEP/DEP-1.md')
+    assert.ok(md.includes('![capture.png](attachments/DEP-1/capture.webp)'))
+    assert.ok(md.includes(`- [release.keystore](${BASE}/rest/api/3/attachment/content/14) — 10 o (dans Jira)`))
+
+    // Réimport complet, mêmes réglages : rien n'est retéléchargé ni recompressé.
+    await pullJiraIssues(deps(jira.client, config(images)), {full: true})
+    assert.deepEqual(jira.downloads, ['11', '12', '13'])
+    assert.equal(compressed.length, 2)
+
+    // Réglages changés : nouvelle réduction.
+    await pullJiraIssues(deps(jira.client, config({maxWidth: 1280, quality: 70})), {full: true})
+    assert.deepEqual(compressed.slice(2), ['contenu 11@1280', 'contenu 12@1280'])
+    assert.equal(lock['DEP-1'].attachments?.[`${dir}/capture.webp`], '11@webp-w1280-q70')
+  })
+
+  it('réduit les originaux déjà importés sans les retélécharger, et les garde sans réducteur', async () => {
+    compressed.length = 0
+    const jira = fakeJira([makeIssue('DEP-1', 't1', {attachment: attachments.slice(0, 1), description})])
+
+    // Sans sharp : fichier d'origine, marque = id.
+    await pullJiraIssues(deps(jira.client, config({maxWidth: 1920, quality: 80}), false))
+    assert.deepEqual(lock['DEP-1'].attachments, {[`${dir}/capture.png`]: '11'})
+
+    // Avec : l'original local est réduit, puis supprimé.
+    await pullJiraIssues(deps(jira.client, config({maxWidth: 1920, quality: 80})), {full: true})
+    assert.deepEqual(jira.downloads, ['11'])
+    assert.deepEqual(lock['DEP-1'].attachments, {[`${dir}/capture.webp`]: '11@webp-w1920-q80'})
+    assert.ok(!exists(`${dir}/capture.png`))
+    assert.equal(read(`${dir}/capture.webp`), 'w11')
   })
 })
 

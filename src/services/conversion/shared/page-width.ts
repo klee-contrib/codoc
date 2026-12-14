@@ -2,10 +2,12 @@
 // `<!-- page-width: fixed -->` placé sous le H1. Sans marqueur : pleine largeur (`full-width`).
 // Le pull n'écrit le marqueur que si la page a explicitement une autre largeur ; le publish l'applique.
 
+import {insertUnderH1, markerRegex, stripMarker} from './page-marker.js'
+
 /** Largeur Confluence par défaut des pages publiées : 100 %. */
 export const DEFAULT_PAGE_WIDTH = 'full-width'
 
-const MARKER_RE = /^[ \t]*<!--[ \t]*page-width[ \t]*[:=][ \t]*([\w-]+)[ \t]*-->[ \t]*(?:\r?\n|$)/m
+const MARKER_RE = markerRegex('page-width', '[\\w-]+')
 
 /** Valeur Confluence → valeur courte du marqueur. Ex. `"fixed-width"` → `"fixed"`, `"default"` → `"fixed"`. */
 function toLocal(appearance: string): string {
@@ -31,15 +33,11 @@ export function pageWidth(markdown: string): string {
 
 /** Markdown sans le marqueur de largeur (ni la ligne vide qui le suit). */
 export function stripPageWidth(markdown: string): string {
-  return markdown.replace(MARKER_RE, '').replace(/^(?:[ \t]*\r?\n)+/, '')
+  return stripMarker(markdown, MARKER_RE)
 }
 
 /** Insère le marqueur sous le H1 de tête (ou en tête). Ex. `withPageWidth("# T\n\nx", "fixed-width")` → `"# T\n\n<!-- page-width: fixed -->\n\nx"` */
 export function withPageWidth(markdown: string, appearance?: string): string {
   const marker = pageWidthMarker(appearance)
-  if (!marker) return markdown
-  const h1 = markdown.match(/^#[ \t]+.*(?:\r?\n|$)/)
-  if (!h1) return `${marker}\n\n${markdown}`
-  const rest = markdown.slice(h1[0].length).replace(/^(?:[ \t]*\r?\n)+/, '')
-  return `${h1[0].replace(/\r?\n$/, '')}\n\n${marker}\n${rest ? `\n${rest}` : ''}`
+  return marker ? insertUnderH1(markdown, marker) : markdown
 }

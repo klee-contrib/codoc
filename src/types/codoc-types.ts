@@ -56,10 +56,19 @@ export interface JiraIssuesEntryConfig {
   jql: string
   /** Dossier racine : chaque ticket est écrit dans `<path>/<PROJET>/<CLÉ>.md`. */
   path: string
-  /** Télécharge les pièces jointes dans `<CLÉ>.attachments/`. */
+  /** Télécharge les pièces jointes dans `attachments/<CLÉ>/`. */
   attachments: boolean
   /** Taille maximale (octets) d'une pièce jointe téléchargée ; au-delà, seul un lien vers Jira est écrit. */
   maxAttachmentBytes: number
+  /** Réduction des images téléchargées (WebP, largeur bornée) ; `undefined` : fichiers d'origine. */
+  images?: ImageCompression
+}
+
+export interface ImageCompression {
+  /** Largeur maximale en pixels (les images plus étroites ne sont pas agrandies). */
+  maxWidth: number
+  /** Qualité WebP, de 1 à 100. */
+  quality: number
 }
 
 export interface GitLabConfig {

@@ -7,6 +7,7 @@ import {extractH1} from '../../services/conversion/shared/page-title.js'
 import {findLockedRef, loadPublishState, PublishState} from '../../services/lock/lock-file.js'
 import {log} from '../../services/log/logger.js'
 import {slugify} from '../../services/slugify.js'
+import {cleanDocPath, isFolderPath} from './doc-path.js'
 import {collectFiles, fileExists, readFile, toPosixPath} from '../../services/files-service.js'
 import {ConfluenceConfig, DocEntryConfig, MaintainedIn} from '../../types/codoc-types.js'
 
@@ -16,25 +17,9 @@ function capitalizeFirst(name: string): string {
   return name.charAt(0).toUpperCase() + name.slice(1)
 }
 
-/** Vrai si le chemin yaml désigne un dossier/glob (`/**`, `/*` ou `/` final). */
-function isFolderPath(docPath: string): boolean {
-  return /\/\*\*?$/.test(docPath) || docPath.endsWith('/')
-}
-
-// Chemin yaml → chemin nettoyé + indicateur dossier, en séparant le marqueur (`/**`, `/*`, `/` final).
-// Ex. `normalizeDocPath("doc/bl/**")` → `{cleanPath: "doc/bl", isFolder: true}`
-function normalizeDocPath(docPath: string): {
-  cleanPath: string
-  isFolder: boolean
-} {
-  return {
-    cleanPath: docPath.replace(/\/\*\*?$/, '').replace(/\/$/, ''),
-    isFolder: isFolderPath(docPath),
-  }
-}
-
 async function collectMarkdownFiles(docPath: string): Promise<string[]> {
-  const {cleanPath, isFolder} = normalizeDocPath(docPath)
+  const cleanPath = cleanDocPath(docPath)
+  const isFolder = isFolderPath(docPath)
   const absPath = path.resolve(PROJECT_ROOT, cleanPath)
 
   let stat
@@ -57,6 +42,8 @@ export interface DocTarget {
   title: string
   /** Titre avant ajout du préfixe (titre d'origine, cible des liens `confluence-page:` du .md) ; absent sans préfixe ajouté. */
   unprefixedTitle?: string
+  /** `titlePrefix` de la config : sert à reconnaître une page existante au titre proche. */
+  titlePrefix?: string
   parentPageId?: string
   imagesDir?: string
   maintainedIn: MaintainedIn
@@ -113,6 +100,7 @@ function deriveTarget(
     id,
     title,
     ...(title !== baseTitle ? {unprefixedTitle: baseTitle} : {}),
+    ...(prefix ? {titlePrefix: prefix} : {}),
     // Repli sur le parent par défaut de l'environnement cible.
     parentPageId: conf.parentPageId ?? env.defaultParentPageId,
     imagesDir: doc.imagesDir,
@@ -207,7 +195,7 @@ export async function expandDocEntry(
 
   // `both` fichier unique absent localement (supprimé, ou pas encore tiré) : cible vide, le sync décide.
   if (doc.maintainedIn === 'both' && !isFolderPath(doc.path)) {
-    const filePath = path.resolve(PROJECT_ROOT, normalizeDocPath(doc.path).cleanPath)
+    const filePath = path.resolve(PROJECT_ROOT, cleanDocPath(doc.path))
     if (filePath.endsWith('.md') && !fileExists(filePath)) {
       targets.push(deriveTarget(filePath, '', doc, true, env, lock))
       return targets
@@ -221,7 +209,7 @@ export async function expandDocEntry(
       targets.push(...(await expandFolderGlobTargets(doc, env, files, lock)))
     } else {
       // Fichier unique : crée une cible même si le .md n'existe pas encore.
-      const filePath = path.resolve(PROJECT_ROOT, normalizeDocPath(doc.path).cleanPath)
+      const filePath = path.resolve(PROJECT_ROOT, cleanDocPath(doc.path))
       let markdown = ''
       try {
         markdown = readFile(filePath)
@@ -256,7 +244,7 @@ async function expandFolderGlobTargets(
   files: string[],
   lock: PublishState,
 ): Promise<DocTarget[]> {
-  const {cleanPath: baseDirRel} = normalizeDocPath(doc.path)
+  const baseDirRel = cleanDocPath(doc.path)
   const baseDirAbs = path.resolve(PROJECT_ROOT, baseDirRel)
   const {folderTargets, fileParentKey} = buildFolderHierarchy(baseDirAbs, baseDirRel, files, doc, env)
 

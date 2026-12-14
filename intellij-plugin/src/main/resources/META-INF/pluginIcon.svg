@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">
+  <!-- Logo codoc simplifié (docs/static/img/favicon.png) : anneaux en spirale autour d'un disque noir. -->
+  <g fill="none" stroke-linecap="round">
+    <!-- Anneau extérieur : bras brun ouvert en bas à droite, reflet clair en haut à droite. -->
+    <circle cx="20" cy="20" r="15" stroke="#8F7B5A" stroke-width="5" stroke-dasharray="66 28" transform="rotate(40 20 20)"/>
+    <circle cx="20" cy="20" r="15" stroke="#F3DFA6" stroke-width="4" stroke-dasharray="24 70" transform="rotate(-80 20 20)"/>
+    <!-- Anneau intérieur clair, ombre à droite. -->
+    <circle cx="20" cy="20" r="9" stroke="#F7E9BB" stroke-width="5"/>
+    <circle cx="20" cy="20" r="9" stroke="#4A3B28" stroke-width="3" stroke-dasharray="14 43" transform="rotate(-50 20 20)"/>
+  </g>
+  <circle cx="20" cy="20" r="6" fill="#000000"/>
+</svg>

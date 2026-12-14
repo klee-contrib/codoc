@@ -22,6 +22,11 @@ export function unescapeXml(text: string): string {
     .replace(/&amp;/g, "&");
 }
 
+/** Inverse exact d'{@link escapeAttr} : `&quot;` puis {@link unescapeXml}. */
+export function unescapeAttr(text: string): string {
+  return unescapeXml(text.replace(/&quot;/g, "\""));
+}
+
 const HTML_ENTITIES: Record<string, string> = {
   amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ",
   rsquo: "’", lsquo: "‘", rdquo: "”", ldquo: "“", laquo: "«", raquo: "»",

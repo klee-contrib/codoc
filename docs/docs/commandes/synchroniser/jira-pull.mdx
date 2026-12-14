@@ -38,6 +38,11 @@ jira:
 | `issues[].codocId` | Identifiant stable du lot (`--entry`, `codoc.lock`) | le `path` |
 | `issues[].attachments` | Télécharge les pièces jointes | `true` |
 | `issues[].maxAttachmentSize` | Taille maximale d'une pièce jointe téléchargée (`500KB`, `5MB`…) ; au-delà, lien vers Jira | `10MB` |
+| `issues[].compressImages` | Réduit les images (PNG, JPEG, BMP, TIFF, WebP) en WebP de largeur bornée ; une image non allégée reste telle quelle | `true` |
+| `issues[].imageMaxWidth` | Largeur maximale (px) des images réduites | `1920` |
+| `issues[].imageQuality` | Qualité WebP (1 à 100) | `80` |
+
+Les pièces jointes sensibles (`.keystore`, `.jks`, `.p12`, `.pem`, `.key`, `.env`…) ne sont jamais téléchargées : le `.md` les lie vers Jira. Changer les réglages d'images réduit à nouveau les images au prochain `codoc jira pull --full` ; les originaux déjà importés sont réduits sur place, sans nouveau téléchargement.
 | `fields` | Champs personnalisés ajoutés au front matter : nom → id Jira | — |
 
 Identifiants : `JIRA_USERNAME` / `JIRA_API_TOKEN` (`.env-codoc`), sinon ceux de l'environnement Confluence du même domaine — un jeton Atlassian Cloud vaut pour les deux. → [Identifiants](/configuration/identifiants)
@@ -71,6 +76,13 @@ jira:
 ```
 
 Les commentaires à visibilité restreinte (rôle, groupe) ne sont pas importés.
+
+Pour rester léger à lire par un agent IA :
+
+- Pas d'index des tickets : statut, sprints, assigné, parent et versions sont dans le front matter `jira:` de chaque ticket, qu'un agent cherche par grep (ex. `grep -l "status: En recette" doc/jira/DEP`).
+- Les commits liés au ticket sont regroupés en une ligne, `- **commits** 12 : git log --all --grep=DEP-918`. Les merge requests et les autres liens restent listés, sans doublon.
+- Les mentions s'écrivent `@Camille Martin`.
+- Un bloc de code de plus de 30 lignes dans un commentaire est tronqué, avec un lien vers le commentaire dans Jira.
 
 ## Incrémental
 

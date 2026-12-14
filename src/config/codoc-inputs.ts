@@ -203,6 +203,36 @@ export function unknownEnvInputs(envKey: string, baseUrl: string) {
   } satisfies Record<string, InputSpec>
 }
 
+/** Identifiants par défaut des commandes ponctuelles (domaine absent de codoc.yaml). */
+export const DEFAULT_CONFLUENCE_USER_VAR = 'CONFLUENCE_USERNAME'
+export const DEFAULT_CONFLUENCE_TOKEN_VAR = 'CONFLUENCE_API_KEY'
+
+export function defaultCredentialInputs(baseUrl: string, username = '') {
+  return {
+    useDefaults: {
+      kind: 'confirm',
+      label: `${DEFAULT_CONFLUENCE_USER_VAR} / ${DEFAULT_CONFLUENCE_TOKEN_VAR}`,
+      message: `Utiliser les identifiants par défaut (${DEFAULT_CONFLUENCE_USER_VAR} = ${username}) pour ${baseUrl} ?`,
+      fix: '.env-codoc ou ~/.env-codoc',
+    },
+    username: {
+      kind: 'text',
+      label: DEFAULT_CONFLUENCE_USER_VAR,
+      env: [DEFAULT_CONFLUENCE_USER_VAR],
+      hint: `Identifiant Atlassian (email) par défaut des commandes ponctuelles, ici pour "${baseUrl}".`,
+      fix: '.env-codoc ou ~/.env-codoc',
+    },
+    apiToken: {
+      kind: 'secret',
+      label: DEFAULT_CONFLUENCE_TOKEN_VAR,
+      env: [DEFAULT_CONFLUENCE_TOKEN_VAR],
+      hint: `Token API Atlassian par défaut des commandes ponctuelles, ici pour "${baseUrl}".`,
+      generateUrl: ATLASSIAN_TOKEN_STEPS,
+      fix: '.env-codoc ou ~/.env-codoc',
+    },
+  } satisfies Record<string, InputSpec>
+}
+
 export function inConfigInputs(target: 'page' | 'replacement' | 'folder') {
   const messages = {
     page: "Ajouter cette doc à codoc.yaml (pour qu'elle soit synchronisée par `codoc sync`) ?",
@@ -238,6 +268,15 @@ export const syncDecisions = {
     message:
       `⚠️  Une page "${title}" existe déjà (hors de l'arborescence suivie dans codoc.lock) : ${url}\n` +
       `   L'adopter et écraser son contenu par celui généré localement ?`,
+    fix: SYNC_CONFIRM_FIX,
+  }),
+  /** Pas de page au titre exact, mais une page au titre proche (préfixe, espaces, casse) sous le même parent. */
+  adoptLookalike: (title: string, foundTitle: string, url: string): ConfirmInput => ({
+    kind: 'confirm',
+    label: `Adoption de la page "${foundTitle}"`,
+    message:
+      `⚠️  Une page au titre proche de "${title}" existe déjà sous le même parent : "${foundTitle}" ${url}\n` +
+      `   L'adopter (renommée en "${title}") et écraser son contenu par celui généré localement ?`,
     fix: SYNC_CONFIRM_FIX,
   }),
   /** maintainedIn both : la page a disparu de Confluence mais le .md local existe encore. */

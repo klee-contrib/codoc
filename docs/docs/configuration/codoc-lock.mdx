@@ -16,3 +16,19 @@ flowchart LR
 Il relie chaque doc à sa page Confluence (on met à jour la page au lieu d'en créer une nouvelle), et retient l'état du dernier sync : version de la page et empreintes du `.md` et des médias. C'est ce qui permet de savoir quel côté a bougé, et sert de base au merge.
 
 Pour les tickets Jira importés (`jiraIssues`), il retient la date de dernière mise à jour Jira, l'empreinte du `.md` et les pièces jointes téléchargées : seuls les tickets modifiés sont réimportés.
+
+## Montée de version de codoc
+
+Le lock retient la version de codoc du format des `.md` suivis (`codocVersion`). Quand le format produit par `pull` change d'une version à l'autre, `sync`, `pull` et `publish` avertissent et indiquent la commande à lancer ; rien n'est migré d'office, une vieille branche peut rester telle quelle (au prix de différences de pure forme au sync).
+
+[`codoc migrate`](/commandes/synchroniser/migrate) remet les `.md` suivis au nouveau format, en local et sans appel à Confluence :
+
+- un `.md` non modifié depuis le dernier sync le reste : Confluence peut le remplacer sans conflit ;
+- un `.md` modifié le reste aussi, et le merge compare des textes de même forme : pas de faux conflit ;
+- seule la forme change, jamais la mise en page publiée ; les fins de ligne du fichier sont conservées.
+
+Committez ensuite les `.md` et le lock.
+
+:::warning Version plus ancienne
+Un codoc plus ancien que celui qui a écrit le lock refuse `sync`, `pull` et `publish` : mettez-le à jour (sinon il ne relirait pas le nouveau format sans perte). Dans une équipe, montez de version ensemble.
+:::

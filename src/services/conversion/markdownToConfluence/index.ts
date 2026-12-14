@@ -15,6 +15,8 @@ import {manageExcerptsInMarkdown} from './excerpts.js'
 import {buildConfluencePage} from './render/page.js'
 import {manageTocsInMarkdown} from './toc.js'
 import {stripPageWidth} from '../shared/page-width.js'
+import {stripPageEmoji} from '../shared/page-emoji.js'
+import {expandTables} from '../shared/table-compact.js'
 
 export type {ConversionOptions} from './conversion-state.js'
 export type {DrawioAttachment} from './diagrams/mermaid-diagrams.js'
@@ -64,7 +66,7 @@ export function convertMarkdownToConfluence(markdown: string, options?: Conversi
     const withExcerpts = manageExcerptsInMarkdown(manageTocsInMarkdown(markdown), renderFragment)
     const tokens = marked.lexer(withExcerpts, {gfm: true})
     const body = renderWithLayouts(tokens, renderTokens) ?? renderTokens(tokens)
-    return restoreEmoticons(restoreSpecialElements(restoreStatusMacros(cleanup(body))))
+    return expandTables(restoreEmoticons(restoreSpecialElements(restoreStatusMacros(cleanup(body)))))
   } finally {
     endConversion()
   }
@@ -95,7 +97,7 @@ export function renderConfluencePage(
   options: ConfluencePageOptions,
 ): {xml: string; attachments: DrawioAttachment[]} {
   const {markdown: withDrawio, attachments} = manageMermaidsInMarkdownFile(
-    stripPageWidth(markdown),
+    stripPageWidth(stripPageEmoji(markdown)),
     options.diagramBaseName,
     options.sourceFile,
     options.gitlab,

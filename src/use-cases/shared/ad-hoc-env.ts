@@ -1,6 +1,13 @@
 import {getCodocConfig, resetCodocConfigCache} from '../../config/codoc-config.js'
 import {loadRawConfig} from '../../config/codoc-config-raw.js'
-import {confluenceAccessInputs, unknownEnvInputs} from '../../config/codoc-inputs.js'
+import {confluenceEnvVarNames} from '../../config/codoc-config-atlassian.js'
+import {
+  confluenceAccessInputs,
+  DEFAULT_CONFLUENCE_TOKEN_VAR,
+  DEFAULT_CONFLUENCE_USER_VAR,
+  defaultCredentialInputs,
+  unknownEnvInputs,
+} from '../../config/codoc-inputs.js'
 import {CONFIG_PATH} from '../../config/codoc-paths.js'
 import {fileExists} from '../../services/files-service.js'
 import {log} from '../../services/log/logger.js'
@@ -11,7 +18,7 @@ import {envKeyFromDomain, matchEnvByDomain} from './env-select.js'
 
 export interface TargetEnv {
   env: ConfluenceConfig
-  /** Commande ponctuelle : ni codoc.yaml, ni codoc.lock, ni .env-codoc ne sont modifiés. */
+  /** Commande ponctuelle : ni codoc.yaml ni codoc.lock ne sont modifiés. */
   adHoc: boolean
 }
 
@@ -46,11 +53,14 @@ export async function resolveEnvForDomain(domain: string, options: UnknownEnvOpt
  * saisie d'identifiants (pour qu'ils puissent être sauvegardés dans .env-codoc sous la clé de cet environnement).
  * Sans codoc.yaml, ou sur refus, la commande est ponctuelle.
  */
-export async function resolveUnknownEnv(domain: string, options: UnknownEnvOptions): Promise<TargetEnv> {
+export async function resolveUnknownEnv(
+  domain: string,
+  options: UnknownEnvOptions,
+  context: InputsContext = consoleContext(),
+): Promise<TargetEnv> {
   const key = envKeyFromDomain(domain, Object.keys(loadRawConfig().atlassian?.environments ?? {}))
   const baseUrl = `https://${domain}`
   const knownSpaceKey = options.knownSpaceKey?.trim() || undefined
-  const context = consoleContext()
 
   log.blank()
   if (fileExists(CONFIG_PATH)) {
@@ -68,7 +78,7 @@ export async function resolveUnknownEnv(domain: string, options: UnknownEnvOptio
     log.warning1(`Pas de codoc.yaml dans le dossier courant : ${baseUrl} est utilisé sans configuration.`)
   }
 
-  log.info1('Commande ponctuelle : ni codoc.yaml, ni codoc.lock, ni .env-codoc ne seront modifiés.')
+  log.info1('Commande ponctuelle : ni codoc.yaml ni codoc.lock ne seront modifiés.')
   return {env: await askAdHocEnv(key, baseUrl, options.requireSpaceKey, knownSpaceKey, context), adHoc: true}
 }
 
@@ -100,6 +110,9 @@ async function addEnvToConfig(
   return getCodocConfig().atlassian.environments.find((e) => e.key === key)
 }
 
+/** Contexte dont les réponses ne sont pas mémorisées. */
+const withoutRemember = (context: InputsContext): InputsContext => ({...context, remember: () => Promise.resolve()})
+
 async function askAdHocEnv(
   key: string,
   baseUrl: string,
@@ -108,23 +121,48 @@ async function askAdHocEnv(
   context: InputsContext,
 ): Promise<ConfluenceConfig> {
   if (knownSpaceKey) log.info1(`spaceKey "${knownSpaceKey}" déduit de l'URL.`)
-  const silent: InputsContext = {...context, remember: () => Promise.resolve()}
   const answers = await resolveInputs(
     unknownEnvInputs(key, baseUrl),
     {
       spaceKey: {flag: knownSpaceKey, when: requireSpaceKey},
       isolatedSpaceKey: {flag: knownSpaceKey, optional: true, when: !requireSpaceKey},
-      username: {},
-      apiToken: {},
     },
-    silent,
+    withoutRemember(context),
   )
+  const {username, apiToken} = await askAdHocCredentials(key, baseUrl, context)
   return {
     key,
     baseUrl,
-    username: answers.username,
-    apiToken: answers.apiToken,
+    username,
+    apiToken,
     spaceKey: answers.spaceKey ?? answers.isolatedSpaceKey ?? '',
     jira: {},
   }
+}
+
+/**
+ * Identifiants d'une commande ponctuelle, par ordre de priorité :
+ * 1. `CONFLUENCE_<CLÉ>_USERNAME` / `_API_TOKEN` propres au domaine, s'ils sont définis ;
+ * 2. `CONFLUENCE_USERNAME` / `CONFLUENCE_API_KEY`, après confirmation (refus → saisie sans sauvegarde) ;
+ * 3. sinon saisie, sauvegarde proposée sous ces noms par défaut.
+ */
+async function askAdHocCredentials(
+  key: string,
+  baseUrl: string,
+  context: InputsContext,
+): Promise<{apiToken: string; username: string}> {
+  const {userVar, tokenVar} = confluenceEnvVarNames(key)
+  const read = (name: string) => context.env[name]?.trim() || undefined
+  const [domainUser, domainToken] = [read(userVar), read(tokenVar)]
+  if (domainUser && domainToken) return {username: domainUser, apiToken: domainToken}
+
+  const [defaultUser, defaultToken] = [read(DEFAULT_CONFLUENCE_USER_VAR), read(DEFAULT_CONFLUENCE_TOKEN_VAR)]
+  const defaults = defaultCredentialInputs(baseUrl, defaultUser)
+  if (defaultUser && defaultToken) {
+    const {useDefaults} = await resolveInputs(defaults, {useDefaults: {suggested: true}}, context)
+    if (useDefaults) return {username: defaultUser, apiToken: defaultToken}
+    return resolveInputs(unknownEnvInputs(key, baseUrl), {username: {}, apiToken: {}}, withoutRemember(context))
+  }
+
+  return resolveInputs(defaults, {username: {}, apiToken: {}}, context)
 }

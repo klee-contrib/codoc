@@ -5,9 +5,9 @@ import MarkdownIt from "markdown-it";
 
 import { findTocBlocks, refreshToc, tocMarker } from "../../../src/services/conversion/shared/toc.js";
 import { codocMarkdownIt } from "../preview/codoc-markdown-it.js";
-import { deleteBlock, diffLines, insertBlock, type LineEdit, moveBlock, replaceBlock, setMediaSize, swapBlocks, toggleTask } from "./line-edits.js";
+import { deleteBlock, deleteBlocks, diffLines, insertBlock, type LineEdit, moveBlock, moveBlocks, replaceBlock, setMediaSize, swapBlocks, toggleTask } from "./line-edits.js";
 import { paletteItems } from "./palette.js";
-import type { HostMessage, WebviewMessage } from "./protocol.js";
+import type { HostMessage, PaletteItem, WebviewMessage } from "./protocol.js";
 import { type SourceMapEnv, sourceMap } from "./source-map.js";
 
 const md = new MarkdownIt({ html: true, linkify: true }).use(codocMarkdownIt).use(sourceMap);
@@ -19,6 +19,15 @@ export function renderDocument(text: string, resolveImage?: SourceMapEnv["codocR
   } catch (e) {
     return `<div class="codoc-error">Rendu impossible : ${md.utils.escapeHtml(String(e))}</div>`;
   }
+}
+
+/** Palette avec aperçus, rendue une fois par jeu de snippets (ils changent avec la date du jour) pour tous les éditeurs. */
+let palette: { key: string; items: PaletteItem[] } | undefined;
+function renderedPalette(): PaletteItem[] {
+  const items = paletteItems();
+  const key = items.map((item) => item.text).join("\0");
+  if (palette?.key !== key) palette = { key, items: items.map((item) => ({ ...item, html: renderDocument(item.text) })) };
+  return palette.items;
 }
 
 const apply = (lines: readonly string[], edit: LineEdit): string[] => [...lines.slice(0, edit.start), ...edit.lines, ...lines.slice(edit.end)];
@@ -48,10 +57,10 @@ export function updateToc(lines: readonly string[], at: number): LineEdit | unde
   return edit.start === edit.end && !edit.lines.length ? undefined : edit;
 }
 
-export type EditMessage = Extract<WebviewMessage, { type: "replace" | "insert" | "delete" | "swap" | "toggleTask" | "move" | "media" | "toc" }>;
+export type EditMessage = Extract<WebviewMessage, { type: "replace" | "insert" | "delete" | "swap" | "toggleTask" | "move" | "deleteMany" | "moveMany" | "media" | "toc" }>;
 
 export const isEditMessage = (m: WebviewMessage): m is EditMessage =>
-  ["replace", "insert", "delete", "swap", "toggleTask", "move", "media", "toc"].includes(m.type);
+  ["replace", "insert", "delete", "swap", "toggleTask", "move", "deleteMany", "moveMany", "media", "toc"].includes(m.type);
 
 /** Source d'image ou de vidéo hors document (URL absolue, `//hôte`, ancre) : laissée telle quelle. */
 export const isExternalSrc = (src: string): boolean => /^[a-z][\w+.-]*:|^\/\/|^#/i.test(src);
@@ -93,7 +102,7 @@ export class EditorSession {
   }
 
   ready(): void {
-    this.host.post({ type: "palette", items: paletteItems() });
+    this.host.post({ type: "palette", items: renderedPalette() });
   }
 
   /**
@@ -140,6 +149,10 @@ export function computeEdit(lines: readonly string[], m: EditMessage): LineEdit 
       return toggleTask(lines, m.line);
     case "move":
       return moveBlock(lines, m.start, m.end, m.to);
+    case "deleteMany":
+      return deleteBlocks(lines, m.ranges);
+    case "moveMany":
+      return moveBlocks(lines, m.ranges, m.to);
     case "media":
       return setMediaSize(lines, m.start, m.end, m.src, m.width, m.layout);
     case "toc":

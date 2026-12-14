@@ -8,6 +8,8 @@ import { PRESERVED_MACRO_ATTR } from "../shared/preserved-macros.js";
 import { PAGE_LINK_SCHEME } from "../shared/page-link-ref.js";
 import { escapeAttr } from "../shared/xml-escaping.js";
 import { isAtlassianEmoji } from "../shared/emoticons.js";
+import { compactTables } from "../shared/table-compact.js";
+import { isDefaultImageAlt } from "../shared/image-attachments.js";
 
 let cached: TurndownService | undefined;
 
@@ -245,9 +247,9 @@ export function buildTurndown(): TurndownService {
   td.addRule("confluence-status", {
     filter: (node: any) => node.nodeName === "SPAN" && !!node.getAttribute("data-confluence-status"),
     replacement: (content: string, node: any) => {
+      // Style d'affichage non écrit : la couleur suffit (aperçu stylé par attribut, publish en macro status).
       const colour: string = node.getAttribute("data-confluence-status") ?? "Grey";
-      const style: string = node.getAttribute("style") ?? "";
-      return `<span data-confluence-status="${colour}" style="${style}">${content}</span>`;
+      return `<span data-confluence-status="${colour}">${content}</span>`;
     },
   });
 
@@ -322,9 +324,10 @@ export function buildTurndown(): TurndownService {
 
   // Tableaux toujours conservés en HTML (règle prioritaire sur celles de gfm) : colgroup (largeurs de colonnes),
   // data-layout / data-table-width, fusions de cellules et contenu riche survivent à l'aller-retour.
+  // Écrits sous forme compacte (`data-widths`, `data-bg`, sans `<tbody>` seul), développée au publish.
   td.addRule("html-table", {
     filter: (node: any) => node.nodeName === "TABLE",
-    replacement: (_content: string, node: any) => `\n\n${tableWithMarkdownPanels(node, td)}\n\n`,
+    replacement: (_content: string, node: any) => `\n\n${compactTables(tableWithMarkdownPanels(node, td))}\n\n`,
   });
 
   // Lien dont le texte est l'URL → URL nue : le publish l'autolie (GFM), `[url](url)` changerait au pull suivant.
@@ -354,7 +357,7 @@ export function buildTurndown(): TurndownService {
   // Image : `![alt](src "title")` (src entre `<…>` s'il contient espaces ou parenthèses) ;
   // en HTML si une largeur ou une mise en page autre que centrée doit être gardée.
   // Image bloc (data-layout) hors paragraphe : seule dans son paragraphe, republiée en image bloc.
-  // Ex. `<img src="img/a.png" alt="a.png" width="400" data-layout="center">` → `<img src="img/a.png" alt="a.png" width="400" data-layout="center">`
+  // Ex. `<img src="img/a.png" alt="a.png" width="400" data-layout="center">` → `<img src="img/a.png" width="400" data-layout="center">`
   td.addRule("image", {
     filter: "img",
     replacement: (_content: string, node: any) => {
@@ -362,9 +365,11 @@ export function buildTurndown(): TurndownService {
       if (!src) return "";
       const attr = (name: string): string => (node.getAttribute(name) ?? "").replace(/(\n+\s*)+/g, "\n");
       const [alt, title, width, layout] = ["alt", "title", "width", "data-layout"].map(attr);
+      // Alt égal au nom du fichier local non écrit : le publish le reprend par défaut.
+      const defaultAlt = isDefaultImageAlt(src, alt);
       const md =
         width || (layout && layout !== "center")
-          ? `<img src="${escapeAttr(src)}" alt="${escapeAttr(alt)}"${title ? ` title="${escapeAttr(title)}"` : ""}` +
+          ? `<img src="${escapeAttr(src)}"${defaultAlt ? "" : ` alt="${escapeAttr(alt)}"`}${title ? ` title="${escapeAttr(title)}"` : ""}` +
             `${width ? ` width="${escapeAttr(width)}"` : ""}${layout ? ` data-layout="${escapeAttr(layout)}"` : ""}>`
           : `![${alt}](${/[\s()]/.test(src) ? `<${src}>` : src}${title ? ` "${title.replace(/["\\]/g, "\\$&")}"` : ""})`;
       return layout && !IMAGE_INLINE_CONTEXT.has(node.parentNode?.nodeName) ? `\n\n${md}\n\n` : md;

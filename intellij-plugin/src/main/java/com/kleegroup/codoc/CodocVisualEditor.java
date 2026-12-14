@@ -1,6 +1,5 @@
 package com.kleegroup.codoc;
 
-import com.intellij.ide.ui.LafManagerListener;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.command.WriteCommandAction;
 import com.intellij.openapi.command.undo.UndoManager;
@@ -14,16 +13,9 @@ import com.intellij.openapi.fileEditor.FileEditorManager;
 import com.intellij.openapi.fileEditor.FileEditorState;
 import com.intellij.openapi.fileEditor.OpenFileDescriptor;
 import com.intellij.openapi.project.Project;
-import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.util.UserDataHolderBase;
 import com.intellij.openapi.vfs.VirtualFile;
-import com.intellij.ui.jcef.JBCefBrowser;
-import com.intellij.ui.jcef.JBCefBrowserBase;
-import com.intellij.ui.jcef.JBCefJSQuery;
 import com.intellij.util.Alarm;
-import org.cef.browser.CefBrowser;
-import org.cef.browser.CefFrame;
-import org.cef.handler.CefLoadHandlerAdapter;
 import org.jetbrains.annotations.NotNull;
 
 import javax.swing.JComponent;
@@ -44,39 +36,15 @@ final class CodocVisualEditor extends UserDataHolderBase implements FileEditor {
     private final Project project;
     private final VirtualFile file;
     private final Document document;
-    private final JBCefBrowser browser;
-    private final JBCefJSQuery query;
+    private final CodocBrowser web;
     private final Alarm alarm = new Alarm(Alarm.ThreadToUse.SWING_THREAD, this);
-    private boolean ready;
-    /** Éditeur fermé : messages de la page et rafraîchissements encore en file ignorés. */
-    private volatile boolean disposed;
     private long lastUndo;
 
     CodocVisualEditor(Project project, VirtualFile file) {
         this.project = project;
         this.file = file;
         this.document = FileDocumentManager.getInstance().getDocument(file);
-        // Page chargée seulement une fois le pont (JSQuery) et le load handler en place : aucun message perdu.
-        this.browser = JBCefBrowser.createBuilder().build();
-        this.query = JBCefJSQuery.create((JBCefBrowserBase) browser);
-        Disposer.register(this, browser);
-        Disposer.register(this, query);
-
-        query.addHandler(json -> {
-            if (!disposed) {
-                ApplicationManager.getApplication().invokeLater(() -> onMessage(json),
-                        o -> disposed || project.isDisposed());
-            }
-            return null;
-        });
-        browser.getJBCefClient().addLoadHandler(new CefLoadHandlerAdapter() {
-            @Override
-            public void onLoadEnd(CefBrowser cef, CefFrame frame, int status) {
-                if (!frame.isMain()) return;
-                js("window.codocBridge=function(json){" + query.inject("json") + "};"
-                        + "window.codocBridgeReady&&window.codocBridgeReady();");
-            }
-        }, browser.getCefBrowser());
+        this.web = new CodocBrowser(this, project, this::onMessage);
 
         if (document != null) {
             document.addDocumentListener(new DocumentListener() {
@@ -87,17 +55,13 @@ final class CodocVisualEditor extends UserDataHolderBase implements FileEditor {
                 }
             }, this);
         }
-        ApplicationManager.getApplication().getMessageBus().connect(this)
-                .subscribe(LafManagerListener.TOPIC, (LafManagerListener) source -> {
-                    if (ready) js("codocHost.init({css:" + Json.quote(ThemeCss.css()) + "})");
-                });
-        browser.loadURL(WebviewAssets.indexUrl());
+        web.load(WebviewAssets.indexUrl());
     }
 
     // ── Messages de la page ──────────────────────────────────────────────────────────────────────────────────────
 
     private void onMessage(String json) {
-        if (disposed || project.isDisposed() || document == null) return;
+        if (web.disposed || project.isDisposed() || document == null) return;
         Object parsed;
         try {
             parsed = Json.parse(json);
@@ -111,17 +75,19 @@ final class CodocVisualEditor extends UserDataHolderBase implements FileEditor {
         }
         switch (String.valueOf(message.get("type"))) {
             case "ready" -> {
-                ready = true;
+                web.ready = true;
                 VirtualFile parent = file.getParent();
                 String base = parent == null ? "" : java.nio.file.Path.of(parent.getPath()).toUri().toString();
                 if (!base.endsWith("/")) base += "/";
-                js("codocHost.init({base:" + Json.quote(base) + ",css:" + Json.quote(ThemeCss.css()) + "})");
+                js("codocHost.init({base:" + Json.quote(base) + "," + CodocBrowser.themeOptions() + "})");
                 pushText();
             }
             case "edit" -> applyEdit(message);
             case "openSource" -> openSource(intValue(message.get("line")));
             case "openLink" -> CodocLinks.open(project, file, String.valueOf(message.get("href")));
             case "undo", "redo" -> undoRedo("undo".equals(message.get("type")));
+            case "drawioLoad" -> drawioLoad(String.valueOf(message.get("src")));
+            case "drawioSave" -> drawioSave(String.valueOf(message.get("src")), String.valueOf(message.get("xml")), String.valueOf(message.get("png")));
             default -> {
             }
         }
@@ -192,14 +158,74 @@ final class CodocVisualEditor extends UserDataHolderBase implements FileEditor {
     // ── Page ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
     private void pushText() {
-        if (disposed || !ready || document == null) return;
+        if (web.disposed || !web.ready || document == null) return;
         js("codocHost.setText(" + Json.quote(document.getText()) + "," + document.getModificationStamp() + ")");
     }
 
+    /**
+     * PNG relatif au document et sa source `.drawio` voisine (convention du pull). Ex. `img/A%20B.png` → `img/A B.drawio`.
+     * Les deux fichiers doivent rester dans le projet (sinon dans le dossier du document) : un `src` en `../../x.png`
+     * ne doit pas permettre d'écrire ailleurs.
+     */
+    private java.nio.file.Path[] diagramFiles(String src) {
+        String path = src.split("[?#]", 2)[0];
+        VirtualFile parent = file.getParent();
+        if (parent == null || !path.toLowerCase(java.util.Locale.ROOT).endsWith(".png") || path.matches("(?i)^([a-z][\\w+.-]*:|//).*")) return null;
+        try {
+            path = java.net.URLDecoder.decode(path.replace("+", "%2B"), java.nio.charset.StandardCharsets.UTF_8);
+        } catch (IllegalArgumentException ignored) {
+            // Chemin non encodé (ex. « 100% ») : gardé tel quel.
+        }
+        java.nio.file.Path dir = java.nio.file.Path.of(parent.getPath()).normalize();
+        java.nio.file.Path png;
+        java.nio.file.Path drawio;
+        try {
+            png = dir.resolve(path).normalize();
+            drawio = dir.resolve(path.substring(0, path.length() - 4) + ".drawio").normalize();
+        } catch (java.nio.file.InvalidPathException e) {
+            return null;
+        }
+        java.nio.file.Path root = dir;
+        String base = project.getBasePath();
+        if (base != null && dir.startsWith(java.nio.file.Path.of(base).normalize())) root = java.nio.file.Path.of(base).normalize();
+        return png.startsWith(root) && drawio.startsWith(root) ? new java.nio.file.Path[]{png, drawio} : null;
+    }
+
+    /** Lit le `.drawio` voisin du PNG et le renvoie à la page (`xml` absent : pas de diagramme modifiable). */
+    private void drawioLoad(String src) {
+        java.nio.file.Path[] files = diagramFiles(src);
+        ApplicationManager.getApplication().executeOnPooledThread(() -> {
+            String xml = null;
+            try {
+                if (files != null && java.nio.file.Files.isRegularFile(files[1])) xml = java.nio.file.Files.readString(files[1]);
+            } catch (java.io.IOException e) {
+                LOG.warn("Lecture du diagramme impossible : " + files[1], e);
+            }
+            String reply = "window.postMessage({type:\"drawio\",src:" + Json.quote(src) + (xml == null ? "" : ",xml:" + Json.quote(xml)) + "},\"*\")";
+            ApplicationManager.getApplication().invokeLater(() -> js(reply));
+        });
+    }
+
+    /** Enregistre le diagramme modifié dans draw.io : `.drawio` (XML) et PNG (data URL), puis rafraîchit le VFS. */
+    private void drawioSave(String src, String xml, String png) {
+        java.nio.file.Path[] files = diagramFiles(src);
+        String prefix = "data:image/png;base64,";
+        if (files == null || !png.startsWith(prefix)) return;
+        ApplicationManager.getApplication().executeOnPooledThread(() -> {
+            try {
+                java.nio.file.Files.writeString(files[1], xml);
+                java.nio.file.Files.write(files[0], java.util.Base64.getDecoder().decode(png.substring(prefix.length())));
+            } catch (java.io.IOException | IllegalArgumentException e) {
+                LOG.warn("Enregistrement du diagramme impossible : " + files[1], e);
+                return;
+            }
+            com.intellij.openapi.vfs.LocalFileSystem.getInstance().refreshNioFiles(List.of(files[0], files[1]));
+            ApplicationManager.getApplication().invokeLater(() -> js("window.postMessage({type:\"drawio\",src:" + Json.quote(src) + ",saved:true},\"*\")"));
+        });
+    }
+
     private void js(String code) {
-        if (disposed) return;
-        CefBrowser cef = browser.getCefBrowser();
-        cef.executeJavaScript(code, cef.getURL(), 0);
+        web.js(code);
     }
 
     private static int intValue(Object value) {
@@ -210,12 +236,12 @@ final class CodocVisualEditor extends UserDataHolderBase implements FileEditor {
 
     @Override
     public @NotNull JComponent getComponent() {
-        return browser.getComponent();
+        return web.getComponent();
     }
 
     @Override
     public JComponent getPreferredFocusedComponent() {
-        return browser.getComponent();
+        return web.getComponent();
     }
 
     @Override
@@ -253,7 +279,6 @@ final class CodocVisualEditor extends UserDataHolderBase implements FileEditor {
     /** Le navigateur, le pont JS, l'alarme et les écouteurs sont des enfants Disposer de l'éditeur : libérés après. */
     @Override
     public void dispose() {
-        disposed = true;
-        ready = false;
+        web.close();
     }
 }

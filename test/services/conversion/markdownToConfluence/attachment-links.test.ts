@@ -39,10 +39,16 @@ describe('liens vers une pièce jointe du dossier d’images', () => {
 describe('media card (pièce jointe image sans extension)', () => {
   it('pull : image locale suffixée .png, nom d’origine dans l’alt', () => {
     const html = renderAttachmentTag('cdn?x=1&amp;y=2', '../img', {}, true)
-    assert.equal(html, '<img src="../img/cdn_x=1&amp;y=2.png" alt="cdn?x=1&amp;y=2">')
-    assert.deepEqual(embeddedAttachments('<ac:image><ri:attachment ri:filename="cdn?x=1" /></ac:image>'), [
-      {filename: 'cdn?x=1', localFilename: 'cdn_x=1.png'},
-    ])
+    assert.match(html, /^<img src="\.\.\/img\/media-[0-9a-f]{8}\.png" alt="cdn\?x=1&amp;y=2">$/)
+    const [card] = embeddedAttachments('<ac:image><ri:attachment ri:filename="cdn?x=1" /></ac:image>')
+    assert.equal(card.filename, 'cdn?x=1')
+    assert.match(card.localFilename, /^media-[0-9a-f]{8}\.png$/)
+  })
+
+  it('publish : media card tirée sous son nom local actuel → pièce jointe sous le nom d’origine', () => {
+    const local = renderAttachmentTag('cdn?x=1&amp;y=2', '../../img/a/b', {}, true).match(/src="[^"]*\/([^"/]+)"/)![1]
+    const xml = render(`![cdn?x=1&y=2](<../../img/a/b/${local}>)`, '../../img')
+    assert.match(xml, /<ri:attachment ri:filename="cdn\?x=1&amp;y=2" \/>/)
   })
 
   it('macro view-file sans extension : reste un lien, sans .png', () => {

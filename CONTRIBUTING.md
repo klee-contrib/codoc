@@ -25,6 +25,12 @@ npm run build
 | `npm run test:update-snapshots` | Régénère les snapshots de conversion (`test/services/conversion/corpus.ts`) |
 | `npm run build` | Build de production (`tsdown`) |
 
+Changer la sortie de `pull` (conversion Confluence → markdown) impose d'ajouter une migration dans
+`src/services/conversion/markdown-migrations.ts` : `since` = la prochaine version, une fonction `.md` → `.md`
+idempotente, et un test « ancienne sortie du pull → nouvelle sortie ». Elle est appliquée par `codoc migrate`
+(proposé en avertissement par `sync`/`pull`/`publish`) ; sans elle, le `sync` après la montée de version
+comparerait deux formes différentes du même contenu.
+
 La CI (`.github/workflows/ci.yml`) exécute, sur chaque push sur `main` et chaque pull request, trois jobs :
 le CLI (typecheck, lint, build, tests), l'extension VS Code / Kiro (typecheck, tests, `.vsix`) et le plugin
 IntelliJ (`buildPlugin`, `verifyPluginStructure`). Assurez-vous qu'ils passent avant de proposer une PR.
@@ -37,6 +43,20 @@ IntelliJ (`buildPlugin`, `verifyPluginStructure`). Assurez-vous qu'ils passent a
 | `intellij-plugin/` | `./gradlew buildPlugin`, `./gradlew runIde` (JDK 25) | [README](intellij-plugin/README.md#développement) |
 
 - Les deux importent du code du CLI (`src/`) : `npm install` à la racine d'abord.
+- Montée de version des deux : `npm run version:extensions -- patch` (ou `minor`, `major`, `x.y.z`) à la racine.
+  Elle modifie `vscode-extension/package.json` et son lockfile, sans commit ni tag (la sortie affiche le préfixe
+  `codoc-cli/` du `.npmrc`, sans effet ici). Le plugin IntelliJ reprend cette version ; ses `<change-notes>`
+  (`plugin.xml`) renvoient au CHANGELOG.
+- Publication (après la montée de version, commitée) : pousser le tag `codoc-extensions/x.y.z` (version de
+  `vscode-extension/package.json`). Le workflow `release-extensions.yml` vérifie la version, construit le `.vsix` et
+  le `.zip`, les joint à une Release GitHub avec `updatePlugins.xml` (dépôt de plugins IntelliJ, généré par
+  `scripts/intellij-update-plugins.mjs`) et publie sur Open VSX si le secret `OVSX_PAT` est défini dans le dépôt.
+  Le plugin IntelliJ n'est pas sur le JetBrains Marketplace (vérification « trader » avec coordonnées bancaires,
+  même pour un plugin gratuit).
+- Publication locale, en secours : `npm run release:extensions` à la racine. Build, tests et vérifications,
+  publication sur Open VSX, et zip IntelliJ à joindre à la main à une Release GitHub avec `updatePlugins.xml`.
+  Options : `--only vscode|intellij`, `--dry-run`, `--skip-tests`, `--verify` (Plugin Verifier). Token `OVSX_PAT`
+  dans `.env-codoc` (racine, ignoré par git) ou `~/.env-codoc`.
 - Le catalogue des composants (`src/editor-support/component-catalog.ts`) est la source unique de l'insertion,
   des snippets et de la palette de l'éditeur visuel ; après modification, `npm run build` dans
   `vscode-extension/` régénère `package.json` et `snippets/`, à committer.

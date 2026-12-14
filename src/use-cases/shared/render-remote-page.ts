@@ -16,6 +16,7 @@ import {formatPageHref, PageLinkRef} from '../../services/conversion/shared/page
 import {withH1} from '../../services/conversion/shared/page-title.js'
 import {refreshToc} from '../../services/conversion/shared/toc.js'
 import {withPageWidth} from '../../services/conversion/shared/page-width.js'
+import {withPageEmoji} from '../../services/conversion/shared/page-emoji.js'
 import {log} from '../../services/log/logger.js'
 import {pageLinksToUrlsVia} from './page-link-urls.js'
 import {fileExists, toPosixPath, writeBinaryFile, writeFile} from '../../services/files-service.js'
@@ -153,7 +154,7 @@ export async function renderRemotePageMarkdown(
   })
   // Titre de la page en H1 de tête : le publish le relit comme titre (cf. page-title.ts).
   // Sommaires remplis après ajout du H1 (exclu de la liste, comme dans la macro Confluence).
-  return withPageWidth(refreshToc(withH1(page.title, body)), page.appearance)
+  return withPageEmoji(withPageWidth(refreshToc(withH1(page.title, body)), page.appearance), page.titleEmoji)
 }
 
 /** Télécharge les pièces jointes images de la page dans `imagesDir` (ignore celles déjà présentes). */

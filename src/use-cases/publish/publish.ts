@@ -28,7 +28,8 @@ import {appendToDocsConfig, buildYamlEntry, removeDocsConfigEntries} from '../sh
 import {matchEnvByDomain, pickEnvInteractive, selectEnvs} from '../shared/env-select.js'
 import {resolveConfiguredAccess, resolveEnvForDomain, resolveUnknownEnv, TargetEnv} from '../shared/ad-hoc-env.js'
 import {SyncCtx} from '../sync/sync-actions.js'
-import {cleanDocPath, SyncEntry} from '../sync/sync-entries.js'
+import {cleanDocPath, isFolderPath} from '../shared/doc-path.js'
+import {SyncEntry} from '../sync/sync-entries.js'
 import {syncMatched, syncNew} from '../sync/sync-handlers.js'
 import {parsePageUrl} from '../shared/parse-page-url.js'
 
@@ -240,7 +241,7 @@ async function collectPublishInput(
 
 /** Entrée codoc.yaml dont le dossier contient `relPath`. Ex. `doc/x/**` couvre `doc/x/a` et `doc/x/a/p.md`. */
 function coveringDoc(config: AppConfig, relPath: string): DocEntryConfig | undefined {
-  return config.docs.find((d) => d.path.endsWith('*') && relPath.startsWith(`${cleanDocPath(d.path)}/`))
+  return config.docs.find((d) => isFolderPath(d.path) && relPath.startsWith(`${cleanDocPath(d.path)}/`))
 }
 
 /** Écrit/met à jour l'entrée yaml correspondant à la publication. */

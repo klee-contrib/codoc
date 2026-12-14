@@ -29,13 +29,55 @@ flowchart LR
 |---|---|
 | Blocs | Clic = sélection ; double-clic ou <kbd>Entrée</kbd> = édition en place (paragraphes, titres) ou en Markdown |
 | Poignée d'un bloc | Glisser, monter, descendre, dupliquer, supprimer |
-| Presse-papiers | <kbd>Ctrl</kbd>+<kbd>C</kbd> / <kbd>X</kbd> / <kbd>V</kbd> sur le bloc sélectionné |
-| Insertion | Palette de composants (panneaux, colonnes, sommaire, extraits, statuts, dates, mentions…), en bloc ou dans le texte |
-| Tableaux | Clic = cellule active ; <kbd>Maj</kbd>+clic ou glisser = plage ; double-clic = édition. Tableaux GFM et HTML |
+| Multi-sélection | <kbd>Ctrl</kbd>+clic ajoute ou retire un bloc ; <kbd>Maj</kbd>+clic ou <kbd>Maj</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd> étend la sélection ; <kbd>Ctrl</kbd>+<kbd>A</kbd> sélectionne tous les blocs. Supprimer, glisser (les blocs sont regroupés à la cible), copier, couper |
+| Presse-papiers | <kbd>Ctrl</kbd>+<kbd>C</kbd> / <kbd>X</kbd> / <kbd>V</kbd> sur le ou les blocs sélectionnés, ou sur les cellules sélectionnées d'un tableau |
+| Insertion | Palette de composants (panneaux, colonnes, sommaire, extraits, statuts, dates, mentions…), en bloc ou dans le texte ; le composant survolé (ou sélectionné au clavier) s'affiche en aperçu à côté de la liste |
+| Tableaux | Clic = cellule active ; <kbd>Maj</kbd>+clic, <kbd>Maj</kbd>+flèches ou glisser = plage ; double-clic ou <kbd>F2</kbd> = édition. Tableaux GFM et HTML |
+| Images draw.io | Bouton **Modifier dans draw.io** sur un PNG accompagné de son `.drawio` |
+| Diagrammes | Blocs `mermaid` rendus ; PNG draw.io rendus depuis leur `.drawio`. Les liens des diagrammes s'ouvrent au clic (URL ou fichier relatif au `.md`) |
 | Images et vidéos | Clic = barre de largeur et de mise en page ; poignée de redimensionnement |
 | Tâches | Cases cochables directement |
-| Sommaire | Bouton ↻ pour le remettre à jour avec les titres de la page |
+| Sommaire | Un seul bloc : clic = sélection, bouton ↻ de la poignée pour le remettre à jour avec les titres de la page, supprimer ou déplacer comme un autre bloc |
 
 :::tip[Barre des tableaux]
-Au-dessus du tableau : ajout et suppression de lignes et colonnes, fusion, division.
+Au-dessus du tableau : ajout et suppression de lignes et colonnes, fusion, division. Les largeurs de colonnes (`data-widths`) suivent les ajouts et suppressions.
+
+Le bouton **⋯** ouvre les autres actions, comme dans Confluence :
+
+- ligne et colonne d'en-tête (cellules `<th>`) ;
+- déplacer la ligne ou la colonne active ;
+- alignement de la colonne (gauche, centre, droite, aucun) ;
+- couleur de fond des cellules sélectionnées (`data-bg`, palette Confluence) ;
+- largeurs automatiques (retire `data-widths`).
+
+Une colonne d'en-tête, une fusion, des largeurs ou un fond font passer un tableau Markdown en HTML : le Markdown ne sait pas les écrire.
+:::
+
+### Clavier et souris dans un tableau
+
+| Action | Effet |
+|---|---|
+| <kbd>Tab</kbd> / <kbd>Maj</kbd>+<kbd>Tab</kbd> | Cellule suivante ou précédente (les cellules fusionnées comptent pour une). <kbd>Tab</kbd> sur la dernière cellule ajoute une ligne |
+| Flèches | Déplacent la cellule active |
+| <kbd>Entrée</kbd> en édition | Valide et passe à la cellule du dessous |
+| <kbd>Suppr</kbd> / <kbd>Retour arrière</kbd> | Vide les cellules sélectionnées |
+| <kbd>Ctrl</kbd>+<kbd>C</kbd> / <kbd>X</kbd> / <kbd>V</kbd> | Copie au format tabulé (collable dans Excel ou un autre tableau). Le collage ajoute les lignes et colonnes manquantes ; une seule valeur remplit toute la sélection |
+| Glisser le bord droit d'une colonne | Redimensionne la colonne (`data-widths`) ; double-clic sur le bord : largeurs automatiques |
+
+Le cadre de sélection couvre toute la largeur d'un tableau plus large que la page (défilement horizontal).
+
+### Diagrammes mermaid
+
+Un bloc de code `mermaid` s'affiche en diagramme, rendu par la bibliothèque mermaid embarquée dans l'extension (aucun accès réseau). Double-clic : édition de la source, comme un autre bloc de code. Une source invalide reste affichée en texte, avec l'erreur de mermaid dessous.
+
+Les liens `click Noeud href "…"` sont cliquables : une URL s'ouvre dans le navigateur, un chemin relatif (`autre-page.md`) ouvre le fichier, résolu par rapport au `.md`.
+
+### Diagrammes draw.io
+
+Un PNG accompagné de son `.drawio` s'affiche avec le visualiseur draw.io embarqué (celui du publish, aucun accès réseau), à la taille du PNG. Les liens du diagramme (lien d'une forme, ou lien dans un libellé) s'ouvrent au clic, comme pour mermaid ; un clic ailleurs sélectionne l'image.
+
+Le pull écrit chaque diagramme draw.io sous forme d'un PNG et de sa source `.drawio` voisine (`img/Archi.png` et `img/Archi.drawio`). Sur un tel PNG, la barre de l'image propose **Modifier dans draw.io** : l'éditeur draw.io s'ouvre en plein écran dans l'onglet. **Enregistrer** met à jour le `.drawio` et le PNG ; le publish republie le diagramme. **Quitter** ferme l'éditeur.
+
+:::note
+L'éditeur draw.io est chargé depuis `https://embed.diagrams.net` : il faut un accès à ce site.
 :::

@@ -14,9 +14,7 @@ Voir [la spec](<img/Spec v2.pdf>).
 
 exports[`conversion golden-master > confluence → markdown > code-in-html-table-nbsp 1`] = `
 <table>
-<tbody>
 <tr><td><p>a</p><pre><code>x&nbsp;= 1 &lt; 2</code></pre></td></tr>
-</tbody>
 </table>
 `;
 
@@ -49,9 +47,7 @@ OK :check_mark: et ⚠️ puis 🙂
 \`a :info: b\`
 
 <table>
-<tbody>
 <tr><td><p>(:info: note)</p><ul><li>x</li></ul></td></tr>
-</tbody>
 </table>
 `;
 
@@ -90,7 +86,7 @@ Exemples : ![photo.png](photo.png) ici.
 exports[`conversion golden-master > confluence → markdown > image-consecutive-spaces 1`] = `
 Avant
 
-<img src="img/a.png" alt="a.png" width="360" data-layout="center">
+<img src="img/a.png" width="360" data-layout="center">
 
 ![Diagramme sans nom (1).png](<img/Diagramme sans nom (1).png>)
 
@@ -102,12 +98,10 @@ exports[`conversion golden-master > confluence → markdown > image-cross-page 1
 
 Entre
 
-<img src="img/photo.png" alt="photo.png" width="500" data-layout="align-start">
+<img src="img/photo.png" width="500" data-layout="align-start">
 
 <table>
-<tbody>
 <tr><td><img src="img/b.png" alt="b.png" title="confluence-page://EP/Autre" data-layout="center"></td></tr>
-</tbody>
 </table>
 `;
 
@@ -116,7 +110,7 @@ exports[`conversion golden-master > confluence → markdown > image-full-width-l
 
 <!-- column -->
 
-<img src="img/photo.png" alt="photo.png" width="960" data-layout="full-width">
+<img src="img/photo.png" width="960" data-layout="full-width">
 
 Texte
 
@@ -143,9 +137,7 @@ exports[`conversion golden-master > confluence → markdown > inline-card 1`] = 
 Voir <https://example.com/doc?a=1&b=2> ici.
 
 <table>
-<tbody>
 <tr><td><a href="https://example.com/b" data-card-appearance="inline">https://example.com/b</a></td></tr>
-</tbody>
 </table>
 `;
 
@@ -153,9 +145,7 @@ exports[`conversion golden-master > confluence → markdown > inline-comments 1`
 Un texte commenté et **du gras**.
 
 <table>
-<tbody>
 <tr><td>cellule</td></tr>
-</tbody>
 </table>
 `;
 
@@ -173,9 +163,7 @@ Contenu introuvable
 
 exports[`conversion golden-master > confluence → markdown > jira-datasource-table 1`] = `
 <table data-table-width="1800" data-layout="default">
-<tbody>
 <tr><td><a href="https://example.atlassian.net/issues/?jql=text%20~%20%22DEP-918%22">Tableau Jira</a></td></tr>
-</tbody>
 </table>
 `;
 
@@ -230,7 +218,7 @@ exports[`conversion golden-master > confluence → markdown > line-start-escape-
 exports[`conversion golden-master > confluence → markdown > list-item-text-image 1`] = `
 -   L'écran :
 
-    <img src="img/a.png" alt="a.png" width="400" data-layout="align-start">
+    <img src="img/a.png" width="400" data-layout="align-start">
 
 -   Suite
 `;
@@ -295,17 +283,13 @@ Après.
 
 exports[`conversion golden-master > confluence → markdown > nested-list-in-cell 1`] = `
 <table>
-<tbody>
 <tr><td><ul><li>Liste 1</li><li>Liste 2<ul><li>Sous liste 1</li></ul></li></ul></td></tr>
-</tbody>
 </table>
 `;
 
 exports[`conversion golden-master > confluence → markdown > ordered-list-in-cell 1`] = `
 <table>
-<tbody>
 <tr><td><ol start="1"><li>Numéro 1</li><li>Numéro 2<ol start="1"><li>Sous numero a</li></ol></li></ol></td></tr>
-</tbody>
 </table>
 `;
 
@@ -313,9 +297,7 @@ exports[`conversion golden-master > confluence → markdown > page-link 1`] = `
 Voir [SOLU - _Accès_](<confluence-page://EP/SOLU [DEP-507] Accès?card=inline#Modif-de-l'%C3%A9cran-%3F>) et [](<confluence-page:Sans corps>).
 
 <table>
-<tbody>
 <tr><td><a href="confluence-page:A/B (v2) %3F 100%25 &amp; %3Cx%3E">A &amp; B</a></td></tr>
-</tbody>
 </table>
 `;
 
@@ -324,29 +306,26 @@ Texte **gras** et _italique_ et \`code\`.
 `;
 
 exports[`conversion golden-master > confluence → markdown > status-entities 1`] = `
-<span data-confluence-status="Green" style="background-color:#E3FCEF;color:#006644;padding:2px 6px;border-radius:3px;font-weight:bold">Très bien & fini</span>
+<span data-confluence-status="Green">Très bien & fini</span>
 `;
 
 exports[`conversion golden-master > confluence → markdown > status-macro-inline 1`] = `
-Statut : <span data-confluence-status="Green" style="background-color:#E3FCEF;color:#006644;padding:2px 6px;border-radius:3px;font-weight:bold">DONE</span> validé.
+Statut : <span data-confluence-status="Green">DONE</span> validé.
 `;
 
 exports[`conversion golden-master > confluence → markdown > status-macro-standalone 1`] = `
-<span data-confluence-status="Blue" style="background-color:#DEEBFF;color:#0747A6;padding:2px 6px;border-radius:3px;font-weight:bold">NEW</span>
+<span data-confluence-status="Blue">NEW</span>
 `;
 
 exports[`conversion golden-master > confluence → markdown > table-cell-br 1`] = `
 <table>
-<tbody>
 <tr><th>A</th><th>B</th></tr>
 <tr><td>ligne 1<br><br>ligne 2</td><td>x</td></tr>
-</tbody>
 </table>
 `;
 
 exports[`conversion golden-master > confluence → markdown > table-cell-multi-block 1`] = `
 <table>
-<tbody>
 <tr><td><p>para 1</p><p>para 2</p></td><td>
 
 > [info]
@@ -354,29 +333,23 @@ exports[`conversion golden-master > confluence → markdown > table-cell-multi-b
 > info
 
 </td></tr>
-</tbody>
 </table>
 `;
 
 exports[`conversion golden-master > confluence → markdown > table-cell-multi-paragraph 1`] = `
 <table>
-<tbody>
 <tr><td><p>Para A</p><p>Para B</p></td><td>Seul</td></tr>
-</tbody>
 </table>
 `;
 
 exports[`conversion golden-master > confluence → markdown > table-cell-p-then-list 1`] = `
 <table>
-<tbody>
 <tr><td><p>Intro</p><ul><li>item</li></ul></td><td>Voisine</td></tr>
-</tbody>
 </table>
 `;
 
 exports[`conversion golden-master > confluence → markdown > table-cell-panels 1`] = `
 <table>
-<tbody>
 <tr><td>
 
 > [warning]
@@ -401,61 +374,46 @@ exports[`conversion golden-master > confluence → markdown > table-cell-panels 
 > KO
 
 </td><td><blockquote data-macro-type="info"><p>Info</p></blockquote>suite <strong>inline</strong></td></tr>
-</tbody>
 </table>
 
 -   Liste
 
     <table>
-<tbody>
-<tr><td><blockquote data-macro-type="info"><p>Dans liste</p></blockquote></td></tr>
-</tbody>
-</table>
+    <tr><td><blockquote data-macro-type="info"><p>Dans liste</p></blockquote></td></tr>
+    </table>
 `;
 
 exports[`conversion golden-master > confluence → markdown > table-cell-paragraph-with-pre 1`] = `
 <table>
-<tbody>
 <tr><td>avant<pre>x</pre>après</td></tr>
-</tbody>
 </table>
 `;
 
 exports[`conversion golden-master > confluence → markdown > table-cell-single-p 1`] = `
 <table>
-<tbody>
 <tr><th><strong>Table 1</strong></th><th><strong>Table 2</strong></th></tr>
 <tr><td>elm 1</td><td>elm 2</td></tr>
-</tbody>
 </table>
 `;
 
 exports[`conversion golden-master > confluence → markdown > table-cell-styled-paragraph 1`] = `
 <table>
-<tbody>
 <tr><th><p style="text-align: center;"><strong>Nombre de test</strong></p></th><th>Simple</th></tr>
-</tbody>
 </table>
 `;
 
 exports[`conversion golden-master > confluence → markdown > table-colgroup-layout 1`] = `
-<table data-table-width="1800" data-layout="align-start">
-<colgroup><col style="width: 226.0px;"><col style="width: 532.0px;"></colgroup>
-<tbody>
+<table data-table-width="1800" data-layout="align-start" data-widths="226 532">
 <tr><th>A</th><th>B</th></tr>
-<tr><td rowspan="2" data-highlight-colour="#f4f5f7">x</td><td style="text-align: right;">1</td></tr>
+<tr><td rowspan="2" data-bg="#f4f5f7">x</td><td style="text-align: right;">1</td></tr>
 <tr><td>2</td></tr>
-</tbody>
 </table>
 `;
 
 exports[`conversion golden-master > confluence → markdown > table-colgroup-rowspan-status 1`] = `
-<table>
-<colgroup><col style="width: 100.0px;"><col style="width: 200.0px;"></colgroup>
-<tbody>
-<tr><td rowspan="2">x</td><td><span data-confluence-status="Green" style="background-color:#E3FCEF;color:#006644;padding:2px 6px;border-radius:3px;font-weight:bold">OK</span></td></tr>
+<table data-widths="100 200">
+<tr><td rowspan="2">x</td><td><span data-confluence-status="Green">OK</span></td></tr>
 <tr><td>y</td></tr>
-</tbody>
 </table>
 `;
 
@@ -511,9 +469,7 @@ Présentation par [@Utilisateur inconnu](user:712020:91979af7)
 
 exports[`conversion golden-master > confluence → markdown > user-mention-in-table-cell 1`] = `
 <table>
-<tbody>
 <tr><td><p>Présentation par <a href="user:712020:aaaa">@Utilisateur inconnu</a></p><p>Démonstration par <a href="user:712020:bbbb">@Utilisateur inconnu</a></p></td></tr>
-</tbody>
 </table>
 `;
 
@@ -1129,7 +1085,7 @@ exports[`conversion golden-master > markdown → confluence > video-raw-inline (
 `;
 
 exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > adf-panel-custom-preserved 1`] = `
-<div data-confluence-macro-preserved="1">&lt;ac:adf-extension&gt;&lt;ac:adf-node type="panel"&gt;&lt;ac:adf-attribute key="panel-type"&gt;custom&lt;/ac:adf-attribute&gt;&lt;ac:adf-attribute key="panel-color"&gt;#ff0000&lt;/ac:adf-attribute&gt;&lt;ac:adf-content&gt;&lt;p&gt;Perso&lt;/p&gt;&lt;/ac:adf-content&gt;&lt;/ac:adf-node&gt;&lt;ac:adf-fallback&gt;&lt;div class="panel"&gt;&lt;p&gt;Perso&lt;/p&gt;&lt;/div&gt;&lt;/ac:adf-fallback&gt;&lt;/ac:adf-extension&gt;</div>
+<div data-confluence-macro-preserved="1">&lt;ac:adf-extension&gt;&lt;ac:adf-node type=&quot;panel&quot;&gt;&lt;ac:adf-attribute key=&quot;panel-type&quot;&gt;custom&lt;/ac:adf-attribute&gt;&lt;ac:adf-attribute key=&quot;panel-color&quot;&gt;#ff0000&lt;/ac:adf-attribute&gt;&lt;ac:adf-content&gt;&lt;p&gt;Perso&lt;/p&gt;&lt;/ac:adf-content&gt;&lt;/ac:adf-node&gt;&lt;ac:adf-fallback&gt;&lt;div class=&quot;panel&quot;&gt;&lt;p&gt;Perso&lt;/p&gt;&lt;/div&gt;&lt;/ac:adf-fallback&gt;&lt;/ac:adf-extension&gt;</div>
 `;
 
 exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > adf-panel-note 1`] = `
@@ -1158,11 +1114,11 @@ exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > 
 `;
 
 exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > drawio-adf 1`] = `
-<div data-confluence-macro-preserved="1">&lt;ac:adf-extension&gt;&lt;ac:adf-node type="extension"&gt;&lt;ac:adf-attribute key="extension-key"&gt;1afdce52/static/drawio&lt;/ac:adf-attribute&gt;&lt;ac:adf-attribute key="extension-type"&gt;com.atlassian.ecosystem&lt;/ac:adf-attribute&gt;&lt;ac:adf-attribute key="text"&gt;Diagramme draw.io&lt;/ac:adf-attribute&gt;&lt;ac:adf-attribute key="layout"&gt;default&lt;/ac:adf-attribute&gt;&lt;ac:adf-attribute key="local-id"&gt;299deeb5&lt;/ac:adf-attribute&gt;&lt;/ac:adf-node&gt;&lt;ac:adf-fallback&gt;fallback&lt;/ac:adf-fallback&gt;&lt;/ac:adf-extension&gt;</div>
+<div data-confluence-macro-preserved="1">&lt;ac:adf-extension&gt;&lt;ac:adf-node type=&quot;extension&quot;&gt;&lt;ac:adf-attribute key=&quot;extension-key&quot;&gt;1afdce52/static/drawio&lt;/ac:adf-attribute&gt;&lt;ac:adf-attribute key=&quot;extension-type&quot;&gt;com.atlassian.ecosystem&lt;/ac:adf-attribute&gt;&lt;ac:adf-attribute key=&quot;text&quot;&gt;Diagramme draw.io&lt;/ac:adf-attribute&gt;&lt;ac:adf-attribute key=&quot;layout&quot;&gt;default&lt;/ac:adf-attribute&gt;&lt;ac:adf-attribute key=&quot;local-id&quot;&gt;299deeb5&lt;/ac:adf-attribute&gt;&lt;/ac:adf-node&gt;&lt;ac:adf-fallback&gt;fallback&lt;/ac:adf-fallback&gt;&lt;/ac:adf-extension&gt;</div>
 `;
 
 exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > drawio-classic 1`] = `
-<div data-confluence-macro-preserved="1">&lt;ac:structured-macro ac:name="drawio" ac:schema-version="1"&gt;&lt;ac:parameter ac:name="diagramName"&gt;mon-diagramme.drawio&lt;/ac:parameter&gt;&lt;/ac:structured-macro&gt;</div>
+<div data-confluence-macro-preserved="1">&lt;ac:structured-macro ac:name=&quot;drawio&quot; ac:schema-version=&quot;1&quot;&gt;&lt;ac:parameter ac:name=&quot;diagramName&quot;&gt;mon-diagramme.drawio&lt;/ac:parameter&gt;&lt;/ac:structured-macro&gt;</div>
 `;
 
 exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > emoticons 1`] = `
@@ -1310,15 +1266,15 @@ exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > 
 `;
 
 exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > status-entities 1`] = `
-<p><span data-confluence-status="Green" style="background-color:#E3FCEF;color:#006644;padding:2px 6px;border-radius:3px;font-weight:bold">Tr&egrave;s bien &amp; fini</span></p>
+<p><span data-confluence-status="Green">Tr&egrave;s bien &amp; fini</span></p>
 `;
 
 exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > status-macro-inline 1`] = `
-<p>Statut : <span data-confluence-status="Green" style="background-color:#E3FCEF;color:#006644;padding:2px 6px;border-radius:3px;font-weight:bold">DONE</span> validé.</p>
+<p>Statut : <span data-confluence-status="Green">DONE</span> validé.</p>
 `;
 
 exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > status-macro-standalone 1`] = `
-<p><span data-confluence-status="Blue" style="background-color:#DEEBFF;color:#0747A6;padding:2px 6px;border-radius:3px;font-weight:bold">NEW</span></p>
+<p><span data-confluence-status="Blue">NEW</span></p>
 `;
 
 exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > table-cell-br 1`] = `
@@ -1358,7 +1314,7 @@ exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > 
 `;
 
 exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > table-colgroup-rowspan-status 1`] = `
-<table><colgroup><col style="width: 100.0px;" /><col style="width: 200.0px;" /></colgroup><tbody><tr><td rowspan="2">x</td><td><span data-confluence-status="Green" style="background-color:#E3FCEF;color:#006644;padding:2px 6px;border-radius:3px;font-weight:bold">OK</span></td></tr><tr><td>y</td></tr></tbody></table>
+<table><colgroup><col style="width: 100.0px;" /><col style="width: 200.0px;" /></colgroup><tbody><tr><td rowspan="2">x</td><td><span data-confluence-status="Green">OK</span></td></tr><tr><td>y</td></tr></tbody></table>
 `;
 
 exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > task-list-nested 1`] = `
@@ -1430,7 +1386,7 @@ exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > 
 `;
 
 exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > whiteboard-unknown-macro 1`] = `
-<div data-confluence-macro-preserved="1">&lt;ac:structured-macro ac:name="native-embed:whiteboard" ac:schema-version="1" ac:macro-id="d5f6f9bb"&gt;&lt;ac:parameter ac:name="alignment"&gt;center&lt;/ac:parameter&gt;&lt;ac:parameter ac:name="url"&gt;https://example.atlassian.net/wiki/spaces/DA/whiteboard/5874614331&lt;/ac:parameter&gt;&lt;ac:parameter ac:name="alwaysShowTitle"&gt;false&lt;/ac:parameter&gt;&lt;ac:parameter ac:name="height"&gt;600&lt;/ac:parameter&gt;&lt;/ac:structured-macro&gt;</div>
+<div data-confluence-macro-preserved="1">&lt;ac:structured-macro ac:name=&quot;native-embed:whiteboard&quot; ac:schema-version=&quot;1&quot; ac:macro-id=&quot;d5f6f9bb&quot;&gt;&lt;ac:parameter ac:name=&quot;alignment&quot;&gt;center&lt;/ac:parameter&gt;&lt;ac:parameter ac:name=&quot;url&quot;&gt;https://example.atlassian.net/wiki/spaces/DA/whiteboard/5874614331&lt;/ac:parameter&gt;&lt;ac:parameter ac:name=&quot;alwaysShowTitle&quot;&gt;false&lt;/ac:parameter&gt;&lt;ac:parameter ac:name=&quot;height&quot;&gt;600&lt;/ac:parameter&gt;&lt;/ac:structured-macro&gt;</div>
 `;
 
 exports[`conversion golden-master > round-trip (conf → md → conf) > drawio-adf - back (publish) 1`] = `
@@ -1449,7 +1405,7 @@ exports[`conversion golden-master > round-trip (conf → md → conf) > status-m
 `;
 
 exports[`conversion golden-master > round-trip (conf → md → conf) > status-macro-inline - md (pull) 1`] = `
-Statut : <span data-confluence-status="Green" style="background-color:#E3FCEF;color:#006644;padding:2px 6px;border-radius:3px;font-weight:bold">DONE</span> validé.
+Statut : <span data-confluence-status="Green">DONE</span> validé.
 `;
 
 exports[`conversion golden-master > round-trip (conf → md → conf) > status-macro-standalone - back (publish) 1`] = `
@@ -1460,7 +1416,7 @@ exports[`conversion golden-master > round-trip (conf → md → conf) > status-m
 `;
 
 exports[`conversion golden-master > round-trip (conf → md → conf) > status-macro-standalone - md (pull) 1`] = `
-<span data-confluence-status="Blue" style="background-color:#DEEBFF;color:#0747A6;padding:2px 6px;border-radius:3px;font-weight:bold">NEW</span>
+<span data-confluence-status="Blue">NEW</span>
 `;
 
 exports[`conversion golden-master > round-trip (conf → md → conf) > table-cell-multi-paragraph - back (publish) 1`] = `
@@ -1473,9 +1429,7 @@ exports[`conversion golden-master > round-trip (conf → md → conf) > table-ce
 
 exports[`conversion golden-master > round-trip (conf → md → conf) > table-cell-multi-paragraph - md (pull) 1`] = `
 <table>
-<tbody>
 <tr><td><p>Para A</p><p>Para B</p></td><td>Seul</td></tr>
-</tbody>
 </table>
 `;
 
@@ -1489,9 +1443,7 @@ exports[`conversion golden-master > round-trip (conf → md → conf) > table-ce
 
 exports[`conversion golden-master > round-trip (conf → md → conf) > table-cell-styled-paragraph - md (pull) 1`] = `
 <table>
-<tbody>
 <tr><th><p style="text-align: center;"><strong>Nombre de test</strong></p></th><th>Simple</th></tr>
-</tbody>
 </table>
 `;
 
@@ -1513,9 +1465,7 @@ exports[`conversion golden-master > round-trip (conf → md → conf) > user-men
 
 exports[`conversion golden-master > round-trip (conf → md → conf) > user-mention-in-table-cell - md (pull) 1`] = `
 <table>
-<tbody>
 <tr><td><p>Présentation par <a href="user:712020:aaaa">@Utilisateur inconnu</a></p><p>Démonstration par <a href="user:712020:bbbb">@Utilisateur inconnu</a></p></td></tr>
-</tbody>
 </table>
 `;
 

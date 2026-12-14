@@ -30,7 +30,14 @@ const JIRA_VIEW = "codoc.jiraIssue";
 const JIRA_OPEN = `${JIRA_VIEW}.open`;
 const JIRA_SOURCE = `${JIRA_VIEW}.openSource`;
 const IN_JIRA = `activeCustomEditorId == ${JIRA_VIEW}`;
+const MERGE_EDITOR = "codoc.mergeEditor";
+const MERGE_OPEN = `${MERGE_EDITOR}.open`;
+const MERGE_FILE = "**/.codoc/merge-conflicts/**/*.merge.md";
 const WITH_SELECTION = `editorHasSelection && ${MARKDOWN}`;
+const MERGE_UNDO = `${MERGE_EDITOR}.undo`;
+const MERGE_REDO = `${MERGE_EDITOR}.redo`;
+/** Éditeur de merge actif, hors champ de saisie : Annuler / Rétablir portent sur les choix (cf. merge-history.ts). */
+const IN_MERGE = `activeCustomEditorId == '${MERGE_EDITOR}' && !inputFocus && !terminalFocus && !sideBarFocus && !panelFocus`;
 const SHORTCUTS = `editorTextFocus && !editorReadonly && ${MARKDOWN} && config.codoc.format.shortcuts`;
 
 const contributes = {
@@ -43,12 +50,20 @@ const contributes = {
     { command: VISUAL_SOURCE, title: "Ouvrir la source Markdown", category: "Codoc", icon: "$(go-to-file)" },
     { command: JIRA_OPEN, title: "Ouvrir dans la vue Jira", category: "Codoc", icon: "$(issues)" },
     { command: JIRA_SOURCE, title: "Ouvrir la source Markdown du ticket", category: "Codoc", icon: "$(go-to-file)" },
+    { command: MERGE_OPEN, title: "Ouvrir dans l'éditeur de merge codoc", category: "Codoc", icon: "$(git-merge)" },
+    { command: MERGE_UNDO, title: "Annuler le dernier choix de merge", category: "Codoc" },
+    { command: MERGE_REDO, title: "Rétablir le choix de merge annulé", category: "Codoc" },
     { command: VISUAL_DEFAULT, title: "Éditeur visuel par défaut pour les .md (activer / désactiver)", category: "Codoc" },
     ...CODOC_COMPONENTS.map((c) => ({ command: commandId(c.id), title: `Insérer ${c.label}`, category: "Codoc" })),
     { command: FORMAT, title: "Mettre en forme la sélection…", category: "Codoc" },
     ...FORMAT_ACTIONS.map((a) => ({ command: formatId(a.id), title: a.label, category: "Codoc" })),
   ],
-  keybindings: FORMAT_ACTIONS.filter((a) => a.key).map((a) => ({ command: formatId(a.id), key: a.key, mac: a.mac, when: SHORTCUTS })),
+  keybindings: [
+    { command: MERGE_UNDO, key: "ctrl+z", mac: "cmd+z", when: IN_MERGE },
+    { command: MERGE_REDO, key: "ctrl+y", mac: "cmd+shift+z", when: IN_MERGE },
+    { command: MERGE_REDO, key: "ctrl+shift+z", when: IN_MERGE },
+    ...FORMAT_ACTIONS.filter((a) => a.key).map((a) => ({ command: formatId(a.id), key: a.key, mac: a.mac, when: SHORTCUTS })),
+  ],
   configuration: {
     title: "Codoc Klee",
     properties: {
@@ -75,6 +90,13 @@ const contributes = {
         markdownDescription:
           "Ouvre les tickets importés par `codoc jira pull` dans la vue Jira (lecture seule) plutôt qu'en Markdown. " +
           "Le bouton « Source » de la vue rouvre le Markdown.",
+      },
+      "codoc.merge.openInWindow": {
+        type: "boolean",
+        default: true,
+        markdownDescription:
+          "Ouvre le gestionnaire de conflits de `codoc sync` (liste des docs en conflit, ou merge d'une doc) dans sa propre fenêtre. " +
+          "Les merges ouverts depuis la liste s'y ajoutent en onglets. Désactivé : onglets de la fenêtre principale.",
       },
       "codoc.config.highlight": {
         type: "boolean",
@@ -120,6 +142,7 @@ const contributes = {
       { command: VISUAL_SIDE, when: `${MARKDOWN} && !isMergeEditor`, group: "navigation@2" },
       { command: VISUAL_SOURCE, when: IN_VISUAL, group: "navigation@1" },
       { command: JIRA_SOURCE, when: IN_JIRA, group: "navigation@1" },
+      { command: MERGE_OPEN, when: `resourcePath =~ /[\\\\/]\\.codoc[\\\\/]merge-conflicts[\\\\/].*\\.merge\\.md$/ && activeCustomEditorId != ${MERGE_EDITOR}`, group: "navigation@1" },
     ],
     "explorer/context": [{ command: VISUAL_OPEN, when: "resourceLangId == markdown", group: "navigation@9" }],
     "editor/context": [
@@ -143,6 +166,9 @@ const contributes = {
       { command: VISUAL_SOURCE, when: IN_VISUAL },
       { command: JIRA_OPEN, when: MARKDOWN },
       { command: JIRA_SOURCE, when: IN_JIRA },
+      { command: MERGE_OPEN, when: MARKDOWN },
+      { command: MERGE_UNDO, when: "false" },
+      { command: MERGE_REDO, when: "false" },
       ...CODOC_COMPONENTS.map((c) => ({ command: commandId(c.id), when: MARKDOWN })),
       { command: FORMAT, when: MARKDOWN },
       ...FORMAT_ACTIONS.map((a) => ({ command: formatId(a.id), when: MARKDOWN })),
@@ -162,6 +188,20 @@ const contributes = {
       displayName: "Codoc : ticket Jira (lecture seule)",
       selector: [{ filenamePattern: "*.md" }],
       priority: "option",
+    },
+    // Éditeur de merge des conflits de `codoc sync` (outil `vscode-codoc`), cf. src/merge/merge-editor.ts.
+    {
+      viewType: MERGE_EDITOR,
+      displayName: "Codoc : éditeur de merge (Markdown / rendu Confluence)",
+      selector: [{ filenamePattern: MERGE_FILE }],
+      priority: "default",
+    },
+    // Liste des docs en conflit écrite par `codoc sync`, cf. src/merge/merge-list-editor.ts.
+    {
+      viewType: "codoc.mergeList",
+      displayName: "Codoc : docs en conflit du sync",
+      selector: [{ filenamePattern: "**/.codoc/merge-conflicts/conflits.json" }],
+      priority: "default",
     },
   ],
   snippets: [{ language: "markdown", path: "./snippets/codoc.code-snippets" }],

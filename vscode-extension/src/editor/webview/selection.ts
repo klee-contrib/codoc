@@ -1,11 +1,13 @@
 // Sélection de bloc, poignée (déplacer, dupliquer, supprimer), clavier et presse-papiers.
-import { blockSource, current, DRAG_TYPE, dragGrip, select, tocButton } from "./block-select.js";
+import { countLabel, current, DRAG_TYPE, dragGrip, extendSelect, multiSelected, select, selectedRanges, selectionSource, siblingBlocks, toggleSelect, tocButton } from "./block-select.js";
 import { blocks, button, docEl, handle, mediaBar, parseRange } from "./dom.js";
 import { showMediaBar } from "./media.js";
 import { closeMenus } from "./palette-ui.js";
 import { editBlock, editText } from "./rich-edit.js";
 import { send, state } from "./state.js";
-import { clearCellSelection, editCell, setActive } from "./tables/ui.js";
+import { editCell } from "./tables/cell-edit.js";
+import { copyCells, pasteCells, tableKey } from "./tables/keys.js";
+import { clearCellSelection, setActive } from "./tables/ui.js";
 
 /** Édition « naturelle » d'un bloc : en place si c'est un paragraphe ou un titre, sinon en Markdown. */
 function edit(block: HTMLElement): void {
@@ -36,25 +38,32 @@ function move(direction: -1 | 1): void {
   state.selected = `${start}-${start + length}`;
 }
 
+/** Fin de la sélection : ligne après le dernier bloc sélectionné. */
+const selectionEnd = () => selectedRanges().at(-1)?.[1];
+
 function duplicate(): void {
-  const range = parseRange(state.selected);
-  if (range) send({ type: "insert", version: state.version, line: range[1], text: blockSource(state.selected!) });
+  const end = selectionEnd();
+  if (end !== undefined) send({ type: "insert", version: state.version, line: end, text: selectionSource() });
 }
 
 function remove(): void {
-  const range = parseRange(state.selected);
-  if (!range) return;
-  send({ type: "delete", version: state.version, start: range[0], end: range[1] });
-  state.selected = undefined;
-  handle.style.display = "none";
+  const ranges = selectedRanges();
+  if (!ranges.length) return;
+  if (ranges.length > 1) send({ type: "deleteMany", version: state.version, ranges });
+  else send({ type: "delete", version: state.version, start: ranges[0][0], end: ranges[0][1] });
+  select(undefined);
 }
+
+/** Boutons sans objet en multi-sélection (masqués par la classe `codoc-single`). */
+const single = (b: HTMLButtonElement) => (b.classList.add("codoc-single"), b);
 
 /** Poignée du bloc et écouteurs de sélection / clavier / presse-papiers (appelé une fois par main.ts). */
 export function initSelection(): void {
   dragGrip.addEventListener("dragstart", (e) => {
     if (!state.selected || !e.dataTransfer) return;
-    e.dataTransfer.setData(DRAG_TYPE, state.selected);
-    e.dataTransfer.setData("text/plain", blockSource(state.selected));
+    // Plusieurs plages « a-b,c-d » en multi-sélection.
+    e.dataTransfer.setData(DRAG_TYPE, selectedRanges().map((r) => r.join("-")).join(","));
+    e.dataTransfer.setData("text/plain", selectionSource());
     e.dataTransfer.effectAllowed = "copyMove";
     const block = current();
     if (block) e.dataTransfer.setDragImage(block, 0, 0);
@@ -62,11 +71,12 @@ export function initSelection(): void {
   });
   dragGrip.addEventListener("dragend", () => document.body.classList.remove("codoc-dragging"));
   handle.append(
+    countLabel,
     dragGrip,
     tocButton,
-    button("✎", "Modifier (double-clic, Entrée) — Ctrl+Entrée : en Markdown", () => current() && edit(current()!)),
-    button("↑", "Monter (Alt+↑)", () => move(-1)),
-    button("↓", "Descendre (Alt+↓)", () => move(1)),
+    single(button("✎", "Modifier (double-clic, Entrée) — Ctrl+Entrée : en Markdown", () => current() && edit(current()!))),
+    single(button("↑", "Monter (Alt+↑)", () => move(-1))),
+    single(button("↓", "Descendre (Alt+↓)", () => move(1))),
     button("⧉", "Dupliquer (Ctrl+D)", () => duplicate()),
     button("⌫", "Supprimer (Suppr)", () => remove()),
   );
@@ -74,13 +84,26 @@ export function initSelection(): void {
   docEl.addEventListener("click", (e) => {
     const target = e.target as HTMLElement;
     if (state.editing) return;
-    const link = target.closest("a[href]");
-    if (link && !target.closest("[contenteditable=true]")) {
+    const mod = e.ctrlKey || e.metaKey;
+    const block = target.closest<HTMLElement>("[data-block]");
+    // Ctrl+clic : ajoute / retire un bloc ; Maj+clic : sélectionne les blocs frères jusqu'à celui-ci.
+    // (Maj+clic dans un tableau : plage de cellules, géré par tables/ui.ts.)
+    if ((mod || e.shiftKey) && block && !target.closest(".codoc-ins") && (mod || !target.closest("td, th"))) {
       e.preventDefault();
-      send({ type: "openLink", href: link.getAttribute("href")! });
+      getSelection()?.removeAllRanges();
+      clearCellSelection();
+      mediaBar.style.display = "none";
+      return mod ? toggleSelect(block) : extendSelect(block);
+    }
+    // Liens du texte, et des SVG mermaid (`click X href "..."` → <a xlink:href>).
+    const link = target.closest("a");
+    const href = link?.getAttribute("href") ?? link?.getAttributeNS("http://www.w3.org/1999/xlink", "href");
+    if (link && href && !target.closest("[contenteditable=true]")) {
+      e.preventDefault();
+      if (!/^(data|javascript):/i.test(href)) send({ type: "openLink", href });
     }
     if (target.closest(".codoc-ins")) return;
-    select(target.closest<HTMLElement>("[data-block]") ?? undefined);
+    select(block ?? undefined);
     const media = target.closest<HTMLElement>("img, video");
     if (media && !target.closest(".codoc-emoji")) showMediaBar(media as HTMLImageElement | HTMLVideoElement);
     else mediaBar.style.display = "none";
@@ -104,6 +127,7 @@ export function initSelection(): void {
     if (state.editing || typing(e.target)) return;
     if (e.key === "Escape") {
       clearCellSelection();
+      if (multiSelected()) select(current());
       return closeMenus();
     }
     const mod = e.ctrlKey || e.metaKey;
@@ -124,8 +148,27 @@ export function initSelection(): void {
       setActive(ctl, anchor, { row, col });
       return;
     }
+    if (active && tableKey(e)) return;
     const block = current();
     if (!block) return;
+    if (mod && key === "a" && !active) {
+      // Ctrl+A : tous les blocs du conteneur du bloc sélectionné.
+      e.preventDefault();
+      const siblings = siblingBlocks(block);
+      extendSelect(siblings[siblings.length - 1], siblings[0].dataset.block);
+      return;
+    }
+    if (!active && e.shiftKey && !mod && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+      // Maj+↑/↓ : étend la sélection au bloc frère.
+      const next = sibling(block, e.key === "ArrowUp" ? -1 : 1);
+      if (next) {
+        e.preventDefault();
+        extendSelect(next);
+        next.scrollIntoView({ block: "nearest" });
+      }
+      return;
+    }
+    if (multiSelected() && (e.key === "Enter" || e.altKey)) return;
     if (e.key === "Enter") {
       e.preventDefault();
       if (mod) editBlock(block);
@@ -133,7 +176,7 @@ export function initSelection(): void {
         const cell = active.ctl.cellAt(active.anchor.row, active.anchor.col);
         if (cell) editCell(active.ctl, cell);
       } else edit(block);
-    } else if (e.key === "Delete" && !active) {
+    } else if ((e.key === "Delete" || (e.key === "Backspace" && multiSelected())) && !active) {
       e.preventDefault();
       remove();
     } else if (mod && e.key.toLowerCase() === "d") {
@@ -153,24 +196,26 @@ export function initSelection(): void {
     }
   });
 
-  // Copier / couper / coller un bloc entier (sans texte sélectionné dans la page).
+  // Copier / couper / coller les blocs sélectionnés (sans texte sélectionné dans la page).
   document.addEventListener("copy", (e) => {
-    if (state.editing || typing(e.target) || !state.selected || !noTextSelection()) return;
-    e.clipboardData?.setData("text/plain", blockSource(state.selected));
+    if (state.active && !state.editing && !typing(e.target) && noTextSelection()) return copyCells(e, false);
+    if (state.editing || typing(e.target) || !state.selected || !noTextSelection() || state.active) return;
+    e.clipboardData?.setData("text/plain", selectionSource());
     e.preventDefault();
   });
   document.addEventListener("cut", (e) => {
-    if (state.editing || typing(e.target) || !state.selected || !noTextSelection()) return;
-    e.clipboardData?.setData("text/plain", blockSource(state.selected));
+    if (state.active && !state.editing && !typing(e.target) && noTextSelection()) return copyCells(e, true);
+    if (state.editing || typing(e.target) || !state.selected || !noTextSelection() || state.active) return;
+    e.clipboardData?.setData("text/plain", selectionSource());
     e.preventDefault();
     remove();
   });
   document.addEventListener("paste", (e) => {
-    if (state.editing || typing(e.target)) return;
+    if (state.active && !state.editing && !typing(e.target)) return pasteCells(e);
+    if (state.editing || typing(e.target) || state.active) return;
     const text = e.clipboardData?.getData("text/plain");
     if (!text?.trim()) return;
     e.preventDefault();
-    const range = parseRange(state.selected);
-    send({ type: "insert", version: state.version, line: range ? range[1] : state.lines.length, text });
+    send({ type: "insert", version: state.version, line: selectionEnd() ?? state.lines.length, text });
   });
 }

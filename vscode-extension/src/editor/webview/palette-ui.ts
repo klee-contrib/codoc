@@ -1,5 +1,6 @@
 // Palette de composants (insertion de blocs ou de composants en ligne) et gestion des menus ouverts.
 import type { PaletteItem } from "../protocol.js";
+import { renderMermaidIn } from "./diagrams.js";
 import { h } from "./dom.js";
 import { send, state } from "./state.js";
 
@@ -17,7 +18,27 @@ export function openPalette(target: PaletteTarget): void {
   closeMenus();
   const search = h("input", { className: "codoc-search", placeholder: "Rechercher : panneau, tableau, statut, Jira…" });
   const list = h("div", { className: "codoc-palette-list" });
+  const preview = h("div", { className: "codoc-palette-preview" });
   const items = target.mode === "inline" ? state.palette.filter((i) => !i.block) : state.palette;
+
+  // Aperçu du composant survolé ou sélectionné au clavier : son Markdown rendu comme dans la page (non interactif).
+  let shown: PaletteItem | undefined;
+  const showPreview = (item: PaletteItem | undefined) => {
+    if (item === shown) return;
+    shown = item;
+    preview.replaceChildren();
+    if (!item?.html) return;
+    const doc = h("div", { className: "codoc-palette-preview-doc" });
+    doc.innerHTML = item.html;
+    doc.inert = true;
+    // Images d'exemple (chemins relatifs, inexistants) : un cadre à la place d'une image cassée.
+    for (const media of doc.querySelectorAll("img, video")) {
+      const src = media.getAttribute("src") ?? "";
+      if (!/^(https?|data):/i.test(src)) media.replaceWith(h("span", { className: "codoc-palette-preview-media", textContent: `🖼 ${src.split("/").pop() || "image"}` }));
+    }
+    renderMermaidIn(doc);
+    preview.append(h("div", { className: "codoc-palette-preview-title", textContent: `Aperçu · ${item.label}` }), doc);
+  };
 
   const choose = (item: PaletteItem) => {
     if (target.mode === "inline") {
@@ -40,13 +61,14 @@ export function openPalette(target: PaletteTarget): void {
       list.append(
         h(
           "button",
-          { className: "codoc-palette-item", type: "button", onclick: () => choose(item) },
+          { className: "codoc-palette-item", type: "button", onclick: () => choose(item), onmouseenter: () => showPreview(item), onfocus: () => showPreview(item) },
           h("span", { className: "codoc-palette-label", textContent: item.label + (item.block || target.mode === "inline" ? "" : " (en ligne)") }),
           h("span", { className: "codoc-palette-desc", textContent: item.description }),
         ),
       );
     }
     if (!found.length) list.append(h("div", { className: "codoc-hint", textContent: "Aucun composant." }));
+    showPreview(found[0]);
   };
   search.addEventListener("input", fill);
   search.addEventListener("keydown", (e) => {
@@ -66,7 +88,13 @@ export function openPalette(target: PaletteTarget): void {
   });
   fill();
   const title = target.mode === "inline" ? "Composant en ligne (au curseur)" : `Insérer à la ligne ${target.line + 1}`;
-  state.menuEl = h("div", { className: "codoc-palette" }, h("div", { className: "codoc-palette-title", textContent: title }), search, list);
+  state.menuEl = h(
+    "div",
+    { className: "codoc-palette" },
+    h("div", { className: "codoc-palette-title", textContent: title }),
+    search,
+    h("div", { className: "codoc-palette-body" }, list, preview),
+  );
   if (target.mode === "inline") state.menuClosed = target.onClose;
   document.body.append(state.menuEl);
   search.focus();

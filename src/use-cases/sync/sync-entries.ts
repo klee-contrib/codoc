@@ -5,6 +5,8 @@ import path from 'path'
 
 import {resolveDocEnvironment} from '../../config/codoc-config.js'
 import {PROJECT_ROOT} from '../../config/codoc-paths.js'
+import {fileExists} from '../../services/files-service.js'
+import {cleanDocPath, isFolderPath} from '../shared/doc-path.js'
 import {AppConfig, ConfluenceConfig, MaintainedIn} from '../../types/codoc-types.js'
 
 export type SyncEntryKind = 'page' | 'glob' | 'folder'
@@ -12,10 +14,8 @@ export type SyncEntryKind = 'page' | 'glob' | 'folder'
 // Type d'entrée d'après le suffixe du chemin yaml.
 // Ex. `"docs/**"` → `"folder"`
 export function entryKind(docPath: string): SyncEntryKind {
-  if (docPath.endsWith('/**')) return 'folder'
   if (docPath.endsWith('/*')) return 'glob'
-  if (docPath.endsWith('/')) return 'folder'
-  return 'page'
+  return isFolderPath(docPath) ? 'folder' : 'page'
 }
 
 /** Une entrée yaml résolue (env, parent, titre), prête pour le sync. */
@@ -33,13 +33,9 @@ export interface SyncEntry {
   imagesDir?: string
 }
 
-// Retire le suffixe glob/dossier (`/**`, `/*`, `/`) d'un chemin yaml.
-// Ex. `"docs/**"` → `"docs"`
-export function cleanDocPath(docPath: string): string {
-  return docPath
-    .replace(/\/\*\*$/, '')
-    .replace(/\/\*$/, '')
-    .replace(/\/$/, '')
+/** Entrée publiée depuis le local à sa création : `code`, ou `both` dont la doc locale existe (sinon tirée de Confluence). */
+export function publishesLocal(entry: SyncEntry): boolean {
+  return entry.maintainedIn === 'code' || (entry.maintainedIn === 'both' && fileExists(entry.localPath))
 }
 
 // Construit une SyncEntry par entrée `docs:` du yaml (env/parent/titre résolus).

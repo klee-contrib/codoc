@@ -1,63 +1,67 @@
-import {findLockedUrls, type PublishState} from '../lock/lock-file.js'
-import type {AppConfig, DocEntryConfig} from '../../types/codoc-types.js'
+// Contexte agent IA (CLAUDE.md, copilot-instructions, steering Kiro…) : chargé à chaque échange, il reste court.
+// Il aiguille vers la bonne source (doc, code, tickets) et ne donne que le point d'entrée de chacune : la liste des
+// docs est dans son index, lu seulement si l'agent choisit la doc ; les tickets se cherchent par grep.
 
-const cleanPath = (p: string): string => p.replace(/\/\*\*?$/, '').replace(/\/$/, '')
 
-/** URLs Confluence connues dans le lock pour un fichier/dossier local (une par environnement publié). */
-function confluenceUrls(lock: PublishState | undefined, sourceFile: string): string[] {
-  return lock ? findLockedUrls(lock, sourceFile).map((u) => u.confluenceUrl) : []
+/** Tickets importés par `codoc jira pull` (section `jira` de codoc.yaml). */
+export interface JiraContext {
+  /** URL de l'instance Jira. Ex. `https://acme.atlassian.net` */
+  baseUrl?: string
+  /** Dossiers des tickets. Ex. `["doc/jira/DEP"]`, ou `["doc/jira/<PROJET>"]` avant le premier import. */
+  dirs: string[]
 }
 
-function docLine(path: string, topics: string[], lock: PublishState | undefined, master?: string): string {
-  const urls = confluenceUrls(lock, path)
-  const remote = urls.length ? ` - Confluence : ${urls.join(', ')}` : ''
-  const tag = master ? ` (${master})` : ''
-  return `\`${path}\`${tag}${remote}\n  À lire pour : ${topics.join(', ')}`
+export interface AgentContextInput {
+  /** Index de la doc, relatif au projet (ex. `.codoc/index/doc.md`) ; absent sans doc déclarée. */
+  docIndex?: string
+  jira?: JiraContext
 }
 
-function docLines(d: DocEntryConfig, lock: PublishState | undefined): string[] {
-  const path = cleanPath(d.path)
-  const topics = d.keywords?.length ? d.keywords : [d.confluence.title ?? path]
-  const master = d.maintainedIn === 'confluence' ? 'Confluence fait foi' : undefined
-  const overrides = (d.keywordOverrides ?? []).map((o) => docLine(cleanPath(o.path), o.keywords, lock))
-  return [...overrides, docLine(path, topics, lock, master)].map((l) => `- ${l}`)
+const code = (s: string): string => `\`${s}\``
+
+function docRoute(docIndex?: string): string {
+  const target = docIndex ? ` : commence par ${code(docIndex)}` : ' (aucune doc indexée par codoc)'
+  return `- Règle métier, fonctionnement attendu, architecture, procédure, glossaire → **documentation**${target}.`
 }
 
-/** Lot de tickets importé par `codoc jira pull` (jira.issues de codoc.yaml). */
-export interface JiraIssuesSummary {
-  path: string
-  jql: string
+function ticketRoute(jira: JiraContext): string {
+  const files = jira.dirs.map((d) => code(`${d}/<CLÉ>.md`)).join(' ou ')
+  const source = jira.baseUrl ? `du Jira ${jira.baseUrl}` : 'Jira'
+  return (
+    `- Statut, responsable, sprint, version, historique ou raison d'une décision, fonctionnalité en cours ou à venir, ticket cité (ex. \`ABC-123\`) → **tickets** ${source} : un fichier par ticket, ${files}. ` +
+    'Cherche par grep : le sujet dans le contenu, ou un champ du front matter `jira:` (`status:`, `sprints:`, `assignee:`, `parent:`, `fixVersions:`). ' +
+    'Code lié : `git log --all --grep=<CLÉ>`. Copie en lecture seule, ne la modifie pas ; Jira fait foi (`jira.url`).'
+  )
 }
 
-/** Section « Tickets Jira » ; vide sans lot importé. Commence par une ligne vide. */
-function jiraSection(issues: JiraIssuesSummary[]): string {
-  if (!issues.length) return ''
-  const lines = issues.map((e) => `- \`${cleanPath(e.path)}\` - JQL : \`${e.jql}\``).join('\n')
-  return `
-## Tickets Jira
+export function agentMdContent({docIndex, jira}: AgentContextInput = {}): string {
+  const withJira = Boolean(jira?.dirs.length)
+  const routes = [
+    docRoute(docIndex),
+    '- Implémentation, comportement réel, bug, impact d\'une modification → **code** (le code dit ce qui est fait, la doc ce qui est voulu).',
+    ...(withJira ? [ticketRoute(jira!)] : []),
+    '- Question mixte : commence par la source la plus probable, n\'ouvre la suivante que s\'il manque une information.',
+  ]
+  const read = withJira ? 'de la doc ou des tickets' : 'de la doc'
+  const urls = withJira
+    ? 'leur URL (doc : URL Confluence de son entrée dans l\'index ; ticket : `jira.url` du front matter)'
+    : 'leur URL Confluence (celle de leur entrée dans l\'index)'
 
-Tickets importés depuis Jira par \`codoc jira pull\` : un fichier par ticket, \`<dossier>/<PROJET>/<CLÉ>.md\`, avec en front matter le statut, le responsable, le sprint, les étiquettes… Pour une question sur un ticket (ex. \`ABC-123\`) ou une fonctionnalité en cours ou à venir, cherche dans ces dossiers. Ces fichiers sont en lecture seule : Jira fait foi, ne les modifie pas.
+  return `# Contexte du projet
 
-${lines}
-`
-}
+## Où chercher
 
-export function agentMdContent(config: AppConfig, lock?: PublishState, jiraIssues: JiraIssuesSummary[] = []): string {
-  const docs = config.docs.length
-    ? config.docs.flatMap((d) => docLines(d, lock)).join('\n')
-    : '_Aucune documentation indexée._'
+Choisis la source d'après la nature de la question, puis commence par son point d'entrée :
 
-  return `# Documentation du projet
+${routes.join('\n')}
 
-Avant de répondre sur un sujet listé ci-dessous, lis le fichier local correspondant et appuie-toi dessus plutôt que sur ta mémoire. Si plusieurs entrées correspondent, prends la plus spécifique. Si aucune ne correspond, cherche dans les fichiers de doc avant de lire le code.
+Lis le minimum : cherche (grep) avant d'ouvrir un fichier, puis n'en lis que la partie utile.
 
-${docs}
-${jiraSection(jiraIssues)}
 ## Réponse
 
 - Donne la réponse d'abord, en quelques lignes, sans préambule ni récapitulatif. Développe seulement si on te le demande ou si le sujet l'exige.
-- Si l'information manque dans la doc et le code, dis-le au lieu de supposer.
-- Si tu as lu de la doc pour répondre, termine par une ligne \`Sources :\` avec les chemins des fichiers locaux réellement ouverts et, le cas échéant, l'URL Confluence associée ci-dessus (pour un ticket Jira, son URL \`jira.url\` du front matter). Pas de numéros de ligne. Sans doc lue, omets cette ligne.
-- Ne cite jamais un fichier non ouvert ni une URL absente de cette liste.
+- Si l'information manque${withJira ? ' dans la doc, le code et les tickets' : ' dans la doc et le code'}, dis-le au lieu de supposer.
+- Si tu as lu ${read} pour répondre, termine par une ligne \`Sources :\` avec les fichiers locaux réellement ouverts et ${urls}. Pas de numéros de ligne. Sinon, omets cette ligne.
+- Ne cite jamais un fichier que tu n'as pas ouvert ni une URL que tu n'as pas lue.
 `
 }

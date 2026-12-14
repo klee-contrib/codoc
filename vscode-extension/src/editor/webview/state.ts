@@ -18,6 +18,10 @@ export const state: {
   palette: PaletteItem[];
   /** `data-block` du bloc sélectionné. */
   selected: string | undefined;
+  /** Autres blocs de la multi-sélection (Ctrl+clic, Maj+clic). */
+  extra: string[];
+  /** Bloc d'où part une sélection par Maj+clic / Maj+flèches. */
+  anchor: string | undefined;
   /** Ne s'écrit que via `beginEdit()` / `endEdit()`. */
   editing: boolean;
   /** Après le rendu : cellule à ouvrir en édition, ou cellule à resélectionner. */
@@ -33,6 +37,8 @@ export const state: {
   base: "",
   palette: [],
   selected: undefined,
+  extra: [],
+  anchor: undefined,
   editing: false,
   pendingCell: undefined,
   active: undefined,

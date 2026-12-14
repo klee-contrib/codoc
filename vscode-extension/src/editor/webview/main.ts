@@ -14,6 +14,7 @@ import { render } from "./render.js";
 import { initSelection } from "./selection.js";
 import { send, state } from "./state.js";
 import { initTables, showTableBar } from "./tables/ui.js";
+import { onDrawio } from "./drawio.js";
 
 // ─── Barre d'outils ──────────────────────────────────────────────────────────
 
@@ -34,8 +35,11 @@ initTables();
 
 window.addEventListener("message", (event: MessageEvent<HostMessage>) => {
   const message = event.data;
+  // Messages de l'iframe draw.io (chaînes JSON) : traités par drawio.ts, ignorés ici.
+  if (typeof message !== "object" || !message) return;
   if (message.type === "palette") state.palette = message.items;
-  else {
+  else if (message.type === "drawio") onDrawio(message);
+  else if (message.type === "render") {
     state.base = message.base ?? state.base;
     render(message.html, message.lines, message.version, message.focusLine);
   }

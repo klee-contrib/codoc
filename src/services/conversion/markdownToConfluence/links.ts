@@ -2,7 +2,7 @@ import path from "node:path";
 
 import { escapeXml, escapeAttr, escapeCdata } from "../shared/xml-escaping.js";
 import { structuredMacro } from "../shared/confluence-macro-builder.js";
-import { classifyAttachment, sanitizeAttachmentFilename } from "../shared/image-attachments.js";
+import { classifyAttachment, localAttachmentNames } from "../shared/image-attachments.js";
 import { JIRA_KEY_RE } from "../shared/jira.js";
 import { toGitlabFileUrl } from "../shared/gitlab-url.js";
 import { resolveConfluencePageLink } from "../shared/confluence-page-link.js";
@@ -45,7 +45,7 @@ function attachmentLink(href: string, text: string, labelHtml: string): string |
   if (!(imgDir === "./" ? !hrefDir.startsWith("../") : hrefDir.startsWith(imgDir))) return undefined;
   const local = href.slice(slash + 1);
   const label = text.replace(/\\([!-/:-@[-`{-~])/g, "$1").trim();
-  const filename = sanitizeAttachmentFilename(label) === local ? label : local;
+  const filename = label && localAttachmentNames(label).includes(local) ? label : local;
   if (/\.md$/i.test(filename) || classifyAttachment(filename) !== "other") return undefined;
   const ref = `<ri:attachment ri:filename="${escapeAttr(filename)}" />`;
   if (label && label !== filename) {

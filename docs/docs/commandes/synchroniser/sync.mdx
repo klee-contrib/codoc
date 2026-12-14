@@ -33,29 +33,36 @@ En `both`, codoc regarde qui a bougé depuis le dernier sync : le local seul →
 
 ## Déroulé
 
-Deux phases : **d'abord les conflits, ensuite l'écriture**.
+Comme git : **d'abord l'analyse et les conflits, ensuite l'écriture**.
 
 ```mermaid
 flowchart LR
-  S(["codoc sync"]) --> P1
-  subgraph P1["1 · Conflits (rien n'est encore modifié)"]
-    C1["merge des docs en conflit"]
+  S(["codoc sync"]) --> P0
+  subgraph P0["1 · Analyse (rien n'est modifié)"]
+    A1["conversion à blanc des .md à publier"] --> A2["questions : suppressions, adoptions"]
   end
-  P1 -->|abandon| X(["rien n'est modifié"])
+  P0 --> P1
+  subgraph P1["2 · Conflits (rien n'est modifié)"]
+    C1["merge de toutes les docs en conflit, en une fois"]
+  end
+  P0 -->|erreur de conversion| X(["rien n'est modifié"])
+  P1 -->|abandon| X
   P1 --> P2
-  subgraph P2["2 · Mise à jour, doc par doc"]
+  subgraph P2["3 · Mise à jour, doc par doc"]
     U1["publie / rapatrie"] --> U2["codoc.lock enregistré"]
   end
 ```
 
-- Abandonner un merge annule tout le sync.
+- Une doc qui ne se convertit pas annule le sync : toutes les erreurs sont listées d'un coup.
+- Chaque question (suppression, adoption d'une page existante) est posée une seule fois, avant toute écriture.
+- Abandonner la résolution des conflits annule tout le sync.
 - `codoc.lock` est enregistré après chaque doc : un sync interrompu garde ce qui est déjà fait. → [codoc.lock](/configuration/codoc-lock)
 
 ## Conflits
 
 Un conflit n'arrive qu'en `both`, quand le `.md` **et** la page ont changé **au même endroit**. Sinon, la fusion est automatique.
 
-codoc ouvre alors l'éditeur de merge de ton IDE (local, Confluence, résultat) : tu choisis, tu valides, et le sync reprend. Au premier conflit, codoc demande quel éditeur utiliser. → [Outil de merge](/configuration/identifiants#outil-de-merge)
+Une fois toutes les docs analysées, codoc ouvre l'éditeur de merge de ton IDE (local, résultat, Confluence) pour **toutes** les docs en conflit à la fois ; avec l'extension VS Code / Kiro (ou le plugin IntelliJ et `idea-codoc`), c'est l'[éditeur de merge codoc](/editeurs/vscode/conflits) : une liste des docs en conflit, puis un double-clic ouvre le merge d'une doc en rendu Confluence ou Markdown ; « Terminer » sur la liste et le sync reprend. Sinon, tu règles chaque onglet, tu valides, et le sync reprend. Les fichiers de travail sont rangés dans `.codoc/merge-conflicts/<chemin de la doc>/` (un dossier par doc, supprimé à la fin). Au premier conflit, codoc demande quel éditeur utiliser. → [Outil de merge](/configuration/identifiants#outil-de-merge)
 
 Une image modifiée des deux côtés : les deux versions sont gardées (`flux.png` et `flux.confluence.png`), à toi de garder la bonne ligne.
 

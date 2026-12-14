@@ -82,7 +82,7 @@ export function renderInlineImage(token: Tokens.Image, block = false): string {
   if (href.startsWith("http://") || href.startsWith("https://")) {
     return `${open}<ri:url ri:value="${escapeAttr(href)}" />${caption}</ac:image>`;
   }
-  // Nom d'origine porté par l'alt quand le nom local en dérive (media card `cdn?…` → `cdn_….png`).
+  // Nom d'origine porté par l'alt quand le nom local en dérive (media card `cdn?…` → `media-<hash>.png`).
   const filename = attachmentNameForImage(href.split("/").pop() ?? href, alt);
   // Image d'une autre page : référencée là-bas, pas téléversée ici.
   if (sourcePage) return crossPageImageXml(filename, sourcePage, open);

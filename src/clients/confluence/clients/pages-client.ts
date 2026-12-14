@@ -12,6 +12,8 @@ export interface ConfluencePage {
   version?: number
   /** Largeur de la page (`full-width`, `fixed-width`…), absente si jamais définie. */
   appearance?: string
+  /** Emoji du titre (identifiant Confluence, ex. `1f7e2`), absent si la page n'en a pas. */
+  titleEmoji?: string
   /** Clé de l'espace de la page (espace implicite de ses liens `<ri:page>` sans `ri:space-key`). */
   spaceKey?: string
 }
@@ -19,7 +21,14 @@ export interface ConfluencePage {
 /** Propriétés de contenu qui portent la largeur de la page (publiée et brouillon de l'éditeur). */
 const APPEARANCE_KEYS = ['content-appearance-published', 'content-appearance-draft'] as const
 
-const PAGE_EXPAND = `body.storage,ancestors,version,space,metadata.properties.${APPEARANCE_KEYS[0]}`
+/** Propriétés de contenu qui portent l'emoji du titre (publiée et brouillon de l'éditeur). */
+const TITLE_EMOJI_KEYS = ['emoji-title-published', 'emoji-title-draft'] as const
+
+const PAGE_EXPAND = [
+  'body.storage,ancestors,version,space',
+  `metadata.properties.${APPEARANCE_KEYS[0]}`,
+  `metadata.properties.${TITLE_EMOJI_KEYS[0]}`,
+].join(',')
 
 interface ConfluenceVersionResponse {
   id: string
@@ -29,7 +38,14 @@ interface ConfluenceVersionResponse {
   }
 }
 
+/** Nouvelles tentatives d'un PUT refusé en 409 (version relue périmée, édition concurrente). */
+const CONFLICT_RETRIES = 3
+const CONFLICT_DELAY_MS = 700
+
 export class ConfluencePagesClient {
+  /** Dernière version écrite par ce processus, par page : la relecture juste après un PUT peut être en retard. */
+  private readonly written = new Map<string, number>()
+
   constructor(
     private readonly http: ConfluenceHttp,
     private readonly configuration: ConfluenceConfig,
@@ -83,7 +99,7 @@ export class ConfluencePagesClient {
 
   /** Numéro de version courant de la page. */
   async getVersionNumber(pageId: string): Promise<number> {
-    return (await this.getVersion(pageId)).version.number
+    return Math.max((await this.getVersion(pageId)).version.number, this.written.get(pageId) ?? 0)
   }
 
   /** Historique des versions (numéro + date ISO), plus récente en premier. */
@@ -194,7 +210,16 @@ export class ConfluencePagesClient {
 
   /** Fixe la largeur de la page (propriétés publiée et brouillon), sans réécrire celles déjà à jour. */
   async setAppearance(pageId: string, appearance: string): Promise<void> {
-    for (const key of APPEARANCE_KEYS) {
+    await this.setProperties(pageId, APPEARANCE_KEYS, appearance)
+  }
+
+  /** Fixe l'emoji du titre (identifiant Confluence, ex. `1f7e2`), sans réécrire les propriétés déjà à jour. */
+  async setTitleEmoji(pageId: string, emoji: string): Promise<void> {
+    await this.setProperties(pageId, TITLE_EMOJI_KEYS, emoji)
+  }
+
+  private async setProperties(pageId: string, keys: readonly string[], value: string): Promise<void> {
+    for (const key of keys) {
       const current = await this.http.v1
         .get(`content/${pageId}/property/${key}`)
         .json<{value: unknown; version: {number: number}}>()
@@ -202,12 +227,12 @@ export class ConfluencePagesClient {
           if (error.response?.status === 404) return undefined
           throw error
         })
-      if (current?.value === appearance) continue
+      if (current?.value === value) continue
       await (current
         ? this.http.v1.put(`content/${pageId}/property/${key}`, {
-            json: {key, value: appearance, version: {number: current.version.number + 1, minorEdit: true}},
+            json: {key, value, version: {number: current.version.number + 1, minorEdit: true}},
           })
-        : this.http.v1.post(`content/${pageId}/property`, {json: {key, value: appearance}}))
+        : this.http.v1.post(`content/${pageId}/property`, {json: {key, value}}))
     }
   }
 
@@ -256,7 +281,21 @@ export class ConfluencePagesClient {
   }
 
   async update(pageId: string, title: string, storageContent: string, parentId?: number) {
-    const version = await this.getVersion(pageId)
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const result = await this.put(pageId, title, storageContent, parentId)
+        const number = Number(result?.version?.number)
+        if (Number.isFinite(number)) this.written.set(pageId, number)
+        return result
+      } catch (error: any) {
+        if (error.response?.status !== 409 || attempt >= CONFLICT_RETRIES) throw error
+        await new Promise((resolve) => setTimeout(resolve, CONFLICT_DELAY_MS * (attempt + 1)))
+      }
+    }
+  }
+
+  private async put(pageId: string, title: string, storageContent: string, parentId?: number) {
+    const current = await this.getVersionNumber(pageId)
 
     const effectiveParent = parentId ?? this.configuration.defaultParentPageId
 
@@ -265,7 +304,7 @@ export class ConfluencePagesClient {
       type: 'page',
       title,
       version: {
-        number: version.version.number + 1,
+        number: current + 1,
       },
       body: {
         storage: {
@@ -301,6 +340,7 @@ function toConfluencePage(data: any): ConfluencePage {
   const storageXml = data.body?.storage?.value ?? ''
   const parent = data.ancestors?.[data.ancestors.length - 1]
   const appearance = data.metadata?.properties?.[APPEARANCE_KEYS[0]]?.value
+  const titleEmoji = data.metadata?.properties?.[TITLE_EMOJI_KEYS[0]]?.value
 
   return {
     id: String(data.id),
@@ -310,6 +350,7 @@ function toConfluencePage(data: any): ConfluencePage {
     hasImages: /ri:attachment/i.test(storageXml) || /ri:url/i.test(storageXml),
     version: typeof data.version?.number === 'number' ? data.version.number : undefined,
     appearance: typeof appearance === 'string' ? appearance : undefined,
+    ...(typeof titleEmoji === 'string' && titleEmoji ? {titleEmoji} : {}),
     ...(data.space?.key ? {spaceKey: String(data.space.key)} : {}),
   }
 }

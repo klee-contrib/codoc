@@ -6,17 +6,32 @@ import { buildTurndown, resolveLineStartEscapes } from "./turndown.js";
 
 export { preprocessStorage } from "./preprocess/preprocess.js";
 
+// Une ligne par `<tr>`. Les lignes ajoutées reprennent le préfixe de la ligne du `<table>` : `> ` d'une citation
+// (panneau, bloc dépliable), retrait d'un élément de liste. Sans lui, la citation se fermerait au milieu du tableau.
+// Ex. `"> <table><tr><td>a</td></tr></table>"` → `"> <table>\n> <tr><td>a</td></tr>\n> </table>"`
 function formatTableBlocks(md: string): string {
-  return md.replace(/<table[\s\S]*?<\/table>/g, (table) =>
-    table
-      .replace(/(<table[^>]*>)\s*(<colgroup>|<thead>|<tbody>)/g, "$1\n$2")
-      .replace(/<\/colgroup>\s*(<thead>|<tbody>)/g, "</colgroup>\n$1")
+  return md.replace(/<table[\s\S]*?<\/table>/g, (table: string, offset: number) => {
+    const lead = md.slice(md.lastIndexOf("\n", offset - 1) + 1, offset);
+    const m = lead.match(/^([ \t>]*)((?:[-*+]|\d+[.)])[ \t]+)?$/);
+    const prefix = m ? m[1] + " ".repeat(m[2]?.length ?? 0) : "";
+    // Lignes intérieures déjà préfixées (panneau dans une cellule) : préfixe retiré, puis remis sur toutes les lignes.
+    const blank = prefix.trimEnd();
+    const bare = prefix
+      ? table
+          .split("\n")
+          .map((line, i) => (i === 0 ? line : line.startsWith(prefix) ? line.slice(prefix.length) : line === blank ? "" : line))
+          .join("\n")
+      : table;
+    const formatted = bare
+      .replace(/(<table[^>]*>)\s*(<colgroup>|<thead>|<tbody>|<tr>)/g, "$1\n$2")
+      .replace(/<\/colgroup>\s*(<thead>|<tbody>|<tr>)/g, "</colgroup>\n$1")
       .replace(/(<thead>|<tbody>)\s*<tr>/g, "$1\n<tr>")
       .replace(/<\/tr>\s*<tr>/g, "</tr>\n<tr>")
-      .replace(/<\/tr>\s*(<\/thead>|<\/tbody>)/g, "</tr>\n$1")
+      .replace(/<\/tr>\s*(<\/thead>|<\/tbody>|<\/table>)/g, "</tr>\n$1")
       .replace(/<\/thead>\s*<tbody>/g, "</thead>\n<tbody>")
-      .replace(/<\/(thead|tbody)>\s*<\/table>/g, "</$1>\n</table>"),
-  );
+      .replace(/<\/(thead|tbody)>\s*<\/table>/g, "</$1>\n</table>");
+    return prefix ? formatted.replace(/\n(.?)/g, (_, c: string) => `\n${c ? prefix : blank}${c}`) : formatted;
+  });
 }
 
 // Lignes faites seulement d'espaces (ou des `>` d'une citation), laissées par Turndown dans les listes aérées :

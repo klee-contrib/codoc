@@ -1,6 +1,11 @@
 **
 !dist/extension.js
 !dist/webview.js
+!dist/jira-webview.js
+!dist/merge-webview.js
+!dist/merge-list-webview.js
+!dist/mermaid.js
+!dist/drawio-viewer.js
 !snippets/**
 !media/**
 !package.json

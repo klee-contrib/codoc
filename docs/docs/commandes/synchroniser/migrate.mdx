@@ -1,0 +1,28 @@
+---
+title: codoc migrate
+sidebar_position: 5
+description: Remet les .md suivis par codoc.lock au format de la version installée de codoc, après une montée de version.
+---
+
+```bash
+codoc migrate
+```
+
+Après une montée de version de codoc qui change le format produit par `pull`, `sync`, `pull` et `publish` affichent :
+
+```text
+Les .md de ce projet sont au format de codoc 0.4.1, antérieur à celui de la version installée (0.5.0) : le sync peut signaler des différences ou des conflits de pure forme.
+Pour les mettre au format courant (en local, sans appel à Confluence, mise en page publiée inchangée) : `codoc migrate`, puis committez les .md et codoc.lock.
+```
+
+`codoc migrate` réécrit alors les `.md` suivis par [`codoc.lock`](/configuration/codoc-lock) au format courant :
+
+- en local, sans appel à Confluence ; seule la forme change, jamais la mise en page publiée ;
+- un `.md` non modifié depuis le dernier sync le reste, un `.md` modifié le reste aussi : pas de faux conflit au sync suivant ;
+- fins de ligne du fichier conservées ; relancer la commande ne change rien.
+
+Le lock note ensuite la version installée (`codocVersion`). Committez les `.md` et `codoc.lock` ensemble.
+
+:::tip[Vieilles branches]
+Rien n'est migré d'office : une branche qui ne doit pas bouger peut ignorer l'avertissement.
+:::

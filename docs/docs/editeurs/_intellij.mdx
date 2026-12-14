@@ -12,15 +12,21 @@ Un onglet **Codoc** apparaît à côté de l'éditeur texte de chaque `.md` et a
 
 <div className="steps">
 
-### Récupérer le paquet
+### Ajouter le dépôt de plugins codoc
 
-Le `.zip` est l'artefact `intellij-plugin` de la CI (ou `build/distributions/` après un build local).
+*Settings › Plugins › ⚙ › Manage Plugin Repositories…*, ajouter :
 
-### Installer depuis le disque
+```
+https://github.com/klee-contrib/codoc/releases/latest/download/updatePlugins.xml
+```
 
-*Settings › Plugins › › Install Plugin from Disk…*, puis choisir le `.zip`.
+### Installer le plugin
+
+Dans l'onglet *Marketplace* de *Settings › Plugins*, chercher **Codoc Klee** et l'installer. Les nouvelles versions arrivent ensuite comme les autres mises à jour de plugins.
 
 </div>
+
+Sans accès à GitHub depuis l'IDE : télécharger le `.zip` depuis la [dernière Release](https://github.com/klee-contrib/codoc/releases/latest), puis *Settings › Plugins › ⚙ › Install Plugin from Disk…* (pas de mise à jour automatique dans ce cas).
 
 :::warning[Prérequis]
 IntelliJ 2026.2 (build 262) ou plus récent, avec JCEF.
@@ -28,9 +34,9 @@ IntelliJ 2026.2 (build 262) ou plus récent, avec JCEF.
 
 ## Fonctionnalités
 
-- **Éditeur visuel** : le fichier `.md` reste la source ; chaque modification passe par l'annulation d'IntelliJ.
+- **Éditeur visuel** : le fichier `.md` reste la source ; chaque modification passe par l'annulation d'IntelliJ. Multi-sélection de blocs, édition des tableaux comme dans Confluence (en-têtes, alignement, fonds, largeurs à la souris, <kbd>Tab</kbd>, copier-coller de cellules) et diagrammes draw.io (le `.drawio` et le PNG sont enregistrés à côté du `.md`, puis rafraîchis dans l'IDE). Les blocs `mermaid` et les PNG draw.io s'affichent en diagrammes, avec des liens cliquables (URL ou fichier relatif).
 - **Tickets Jira** : un ticket importé par `codoc jira pull` s'ouvre dans un onglet **Jira** en lecture seule, présenté comme dans Jira. → [Vue Jira](/editeurs/vscode/vue-jira)
-- **Conflits `codoc sync`** : ils s'ouvrent dans l'éditeur de merge d'IntelliJ (`idea merge`) quand codoc est lancé depuis son terminal.
+- **Conflits `codoc sync`** : avec `CODOC_MERGE_TOOL=idea-codoc`, ils s'ouvrent dans l'[éditeur de merge codoc](/editeurs/vscode/conflits), en fenêtres dédiées comme l'outil de merge d'IntelliJ : une fenêtre liste les docs en conflit, un double-clic ouvre la fenêtre de merge de la doc (local | résultat | Confluence, rendu Confluence ou Markdown). Les fenêtres restent devant l'IDE (« Texte » ouvre le fichier sans y passer) ; <kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd> annulent et rétablissent les choix. Fermer la fenêtre de la liste équivaut à « Terminer » ; l'onglet **Codoc** du fichier réaffiche une fenêtre masquée. Avec `idea-native` (ou `idea`), dans l'outil de merge d'IntelliJ (`idea merge`), une doc après l'autre.
 
 ## `codoc.yaml`
 

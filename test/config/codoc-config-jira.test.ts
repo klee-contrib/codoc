@@ -89,7 +89,16 @@ describe('parseJiraConfig', () => {
       baseUrl: 'https://x.atlassian.net',
       username: 'j',
       apiToken: 't',
-      issues: [{codocId: 'f3a9', jql: 'project = DEP', path: 'jira', attachments: true, maxAttachmentBytes: DEFAULT_MAX_ATTACHMENT_BYTES}],
+      issues: [
+        {
+          codocId: 'f3a9',
+          jql: 'project = DEP',
+          path: 'jira',
+          attachments: true,
+          maxAttachmentBytes: DEFAULT_MAX_ATTACHMENT_BYTES,
+          images: {maxWidth: 1920, quality: 80},
+        },
+      ],
       fields: {storyPoints: 'customfield_10016'},
     })
   })
@@ -101,6 +110,15 @@ describe('parseJiraConfig', () => {
     )
     assert.equal(conf.issues[0].attachments, false)
     assert.equal(conf.issues[0].maxAttachmentBytes, 1024 * 1024)
+  })
+
+  it('lit compressImages, imageMaxWidth et imageQuality', () => {
+    const parse = (extra: object) =>
+      parseJiraConfig({jira: {baseUrl: 'https://x.atlassian.net', issues: [{...ISSUES[0], ...extra}]}}, env).issues[0]
+    assert.deepEqual(parse({imageMaxWidth: 1280, imageQuality: '70'}).images, {maxWidth: 1280, quality: 70})
+    assert.equal(parse({compressImages: false, imageQuality: 70}).images, undefined)
+    assert.throws(() => parse({imageQuality: 0}), /jira\.issues\[0\]\.imageQuality invalide/)
+    assert.throws(() => parse({imageMaxWidth: 12.5}), /imageMaxWidth invalide/)
   })
 
   it('liste toutes les valeurs manquantes en une seule erreur', () => {

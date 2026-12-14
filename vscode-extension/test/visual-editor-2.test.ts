@@ -55,6 +55,15 @@ describe("tableaux HTML", () => {
     assert.equal(t3.grid.length, 3);
   });
 
+  it("forme compacte : data-widths suit les colonnes, data-bg rendu puis retiré", () => {
+    const table = parseHtmlTable(['<table data-widths="100 200 50.5">', ...TABLE.slice(1)])!;
+    assert.equal(applyHtmlTableOp(table, { op: "insertCol", at: 1 })!.open, '<table data-widths="100 100 200 50.5">');
+    assert.equal(applyHtmlTableOp(table, { op: "deleteCol", col: 2 })!.open, '<table data-widths="100 200">');
+    const html = md.render('<table data-widths="100 50.5">\n<tr><td data-bg="surface #FFFFFF">a</td><td>b</td></tr>\n</table>\n');
+    assert.match(html, /<colgroup data-codoc-view><col style="width:100px"><col style="width:50.5px"><\/colgroup>/);
+    assert.match(html, /<td data-bg="surface #FFFFFF" style="background-color:#FFFFFF" data-codoc-view>a<\/td>/);
+  });
+
   it("EditorSession : refuse une version périmée, rouvre le bloc modifié au rendu suivant", () => {
     const posted: HostMessage[] = [];
     let stale = 0;
@@ -76,6 +85,15 @@ describe("tableaux HTML", () => {
     assert.ok(render?.type === "render" && render.focusLine === edit.focusLine && !session.focusPending);
   });
 
+  it("EditorSession.ready : la palette porte l'aperçu HTML de chaque composant", () => {
+    const posted: HostMessage[] = [];
+    const session = new EditorSession({ text: () => "", version: () => 1, base: () => "", resolveRelative: (s) => s, post: (m) => posted.push(m), onStale: () => {} });
+    session.ready();
+    const palette = posted.find((m) => m.type === "palette");
+    assert.ok(palette?.type === "palette" && palette.items.every((i) => i.html?.trim()));
+    assert.match(palette.items.find((i) => i.id === "panel-warning")!.html!, /codoc-panel-warning/);
+  });
+
   it("applyTableOps : une fusion fait passer le tableau GFM en HTML, les ops GFM seules restent en Markdown", () => {
     const model = parseTable(["| a | b |", "|-|-|", "| 1 | 2 |"])!;
     const render = (s: string) => new MarkdownIt().renderInline(s);
@@ -86,7 +104,7 @@ describe("tableaux HTML", () => {
     assert.match(merged, /<td colspan="2">/);
     assert.equal(applyTableOps({ kind: "gfm", model }, [{ op: "split", row: 1, col: 0 }], render), undefined);
     const table = parseHtmlTable(merged.split("\n"))!;
-    assert.equal(applyTableOps({ kind: "html", table }, [{ op: "align", col: 0, align: "left" }], render), undefined);
+    assert.match(applyTableOps({ kind: "html", table }, [{ op: "align", col: 0, align: "left" }], render)!.join("\n"), /text-align: ?left/);
   });
 
   it("convertit un tableau Markdown en HTML", () => {
@@ -192,5 +210,21 @@ describe("sommaire", () => {
     assert.ok(out.includes("- [A](#a)"));
     const html = renderDocument(out.join("\n"));
     assert.match(html, /class="codoc-toc"/);
+  });
+
+  it("le sommaire est un seul bloc, marqueurs compris (sélection, suppression)", () => {
+    const lines = run(doc, updateToc(doc, 0));
+    const start = lines.indexOf("<!-- toc maxLevel=3 -->");
+    const end = lines.indexOf("<!-- /toc -->") + 1;
+    const html = renderDocument(lines.join("\n"));
+    assert.match(html, new RegExp(`<div class="codoc-toc-block" data-block="${start}-${end}">\\s*<div class="codoc-toc">`));
+    const inside = html.slice(html.indexOf("codoc-toc-block"), html.indexOf("</div>\n</div>"));
+    assert.match(inside, /<a href="#a">A<\/a>/);
+    assert.equal((inside.match(/data-block=/g) ?? []).length, 1);
+    assert.doesNotMatch(inside, /data-text=/);
+    const empty = renderDocument("# Page\n\n<!-- toc -->\n<!-- /toc -->\n");
+    assert.match(empty, /<div class="codoc-toc-block" data-block="2-4">/);
+    const removed = run(lines, computeEdit(lines, { type: "delete", version: 1, start, end }));
+    assert.ok(!removed.some((l) => /toc/.test(l)));
   });
 });

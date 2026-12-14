@@ -2,7 +2,7 @@
   "name": "codoc-klee",
   "displayName": "Codoc Klee",
   "description": "Composants Confluence en Markdown pour codoc : snippets, menu contextuel, autocomplétion et survol",
-  "version": "0.4.1",
+  "version": "0.4.4",
   "publisher": "klee-contrib",
   "license": "MIT",
   "repository": {
@@ -25,11 +25,11 @@
   "main": "./dist/extension.js",
   "scripts": {
     "generate": "esbuild scripts/generate-manifest.ts --bundle --platform=node --format=esm --outfile=dist/generate-manifest.mjs --log-level=warning && node dist/generate-manifest.mjs",
-    "build": "npm run generate && esbuild src/extension.ts --bundle --platform=node --format=cjs --external:vscode --outfile=dist/extension.js --log-level=warning && esbuild src/editor/webview/main.ts --bundle --platform=browser --format=iife --target=es2022 --outfile=dist/webview.js --log-level=warning && esbuild src/jira/webview.ts --bundle --platform=browser --format=iife --target=es2022 --outfile=dist/jira-webview.js --log-level=warning",
+    "build": "npm run generate && esbuild src/extension.ts --bundle --platform=node --format=cjs --external:vscode --outfile=dist/extension.js --log-level=warning && esbuild src/editor/webview/main.ts --bundle --platform=browser --format=iife --target=es2022 --outfile=dist/webview.js --log-level=warning && esbuild src/jira/webview.ts --bundle --platform=browser --format=iife --target=es2022 --outfile=dist/jira-webview.js --log-level=warning && esbuild src/merge/webview.ts --bundle --platform=browser --format=iife --target=es2022 --outfile=dist/merge-webview.js --log-level=warning && esbuild src/merge/merge-list-webview.ts --bundle --platform=browser --format=iife --target=es2022 --outfile=dist/merge-list-webview.js --log-level=warning && node scripts/copy-diagram-libs.mjs dist",
     "typecheck": "tsc --noEmit",
     "test": "esbuild test/*.test.ts --bundle --platform=node --format=esm --outdir=dist/test --out-extension:.js=.mjs --log-level=warning && node --test \"dist/test/*.test.mjs\"",
     "package": "npm run build && vsce package --no-dependencies",
-    "build:jetbrains": "esbuild scripts/generate-schema.ts --bundle --platform=node --format=esm --outfile=dist/generate-schema.mjs --log-level=warning && node dist/generate-schema.mjs && esbuild src/jetbrains/page.ts --bundle --platform=browser --format=iife --target=es2022 --outfile=dist/jetbrains/webview.js --log-level=warning && esbuild src/jetbrains/jira-page.ts --bundle --platform=browser --format=iife --target=es2022 --outfile=dist/jetbrains/jira-webview.js --log-level=warning"
+    "build:jetbrains": "esbuild scripts/generate-schema.ts --bundle --platform=node --format=esm --outfile=dist/generate-schema.mjs --log-level=warning && node dist/generate-schema.mjs && esbuild src/jetbrains/page.ts --bundle --platform=browser --format=iife --target=es2022 --outfile=dist/jetbrains/webview.js --log-level=warning && esbuild src/jetbrains/jira-page.ts --bundle --platform=browser --format=iife --target=es2022 --outfile=dist/jetbrains/jira-webview.js --log-level=warning && esbuild src/jetbrains/merge-page.ts --bundle --platform=browser --format=iife --target=es2022 --outfile=dist/jetbrains/merge-webview.js --log-level=warning && esbuild src/jetbrains/merge-list-page.ts --bundle --platform=browser --format=iife --target=es2022 --outfile=dist/jetbrains/merge-list-webview.js --log-level=warning && node scripts/copy-diagram-libs.mjs dist/jetbrains"
   },
   "devDependencies": {
     "@types/markdown-it": "14.1.2",
@@ -87,6 +87,22 @@
         "title": "Ouvrir la source Markdown du ticket",
         "category": "Codoc",
         "icon": "$(go-to-file)"
+      },
+      {
+        "command": "codoc.mergeEditor.open",
+        "title": "Ouvrir dans l'éditeur de merge codoc",
+        "category": "Codoc",
+        "icon": "$(git-merge)"
+      },
+      {
+        "command": "codoc.mergeEditor.undo",
+        "title": "Annuler le dernier choix de merge",
+        "category": "Codoc"
+      },
+      {
+        "command": "codoc.mergeEditor.redo",
+        "title": "Rétablir le choix de merge annulé",
+        "category": "Codoc"
       },
       {
         "command": "codoc.visualEditor.toggleDefault",
@@ -321,6 +337,23 @@
     ],
     "keybindings": [
       {
+        "command": "codoc.mergeEditor.undo",
+        "key": "ctrl+z",
+        "mac": "cmd+z",
+        "when": "activeCustomEditorId == 'codoc.mergeEditor' && !inputFocus && !terminalFocus && !sideBarFocus && !panelFocus"
+      },
+      {
+        "command": "codoc.mergeEditor.redo",
+        "key": "ctrl+y",
+        "mac": "cmd+shift+z",
+        "when": "activeCustomEditorId == 'codoc.mergeEditor' && !inputFocus && !terminalFocus && !sideBarFocus && !panelFocus"
+      },
+      {
+        "command": "codoc.mergeEditor.redo",
+        "key": "ctrl+shift+z",
+        "when": "activeCustomEditorId == 'codoc.mergeEditor' && !inputFocus && !terminalFocus && !sideBarFocus && !panelFocus"
+      },
+      {
         "command": "codoc.format.bold",
         "key": "ctrl+b",
         "mac": "cmd+b",
@@ -367,6 +400,11 @@
           "type": "boolean",
           "default": true,
           "markdownDescription": "Ouvre les tickets importés par `codoc jira pull` dans la vue Jira (lecture seule) plutôt qu'en Markdown. Le bouton « Source » de la vue rouvre le Markdown."
+        },
+        "codoc.merge.openInWindow": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Ouvre le gestionnaire de conflits de `codoc sync` (liste des docs en conflit, ou merge d'une doc) dans sa propre fenêtre. Les merges ouverts depuis la liste s'y ajoutent en onglets. Désactivé : onglets de la fenêtre principale."
         },
         "codoc.config.highlight": {
           "type": "boolean",
@@ -452,6 +490,11 @@
         {
           "command": "codoc.jiraIssue.openSource",
           "when": "activeCustomEditorId == codoc.jiraIssue",
+          "group": "navigation@1"
+        },
+        {
+          "command": "codoc.mergeEditor.open",
+          "when": "resourcePath =~ /[\\\\/]\\.codoc[\\\\/]merge-conflicts[\\\\/].*\\.merge\\.md$/ && activeCustomEditorId != codoc.mergeEditor",
           "group": "navigation@1"
         }
       ],
@@ -692,6 +735,18 @@
           "when": "activeCustomEditorId == codoc.jiraIssue"
         },
         {
+          "command": "codoc.mergeEditor.open",
+          "when": "editorLangId == markdown"
+        },
+        {
+          "command": "codoc.mergeEditor.undo",
+          "when": "false"
+        },
+        {
+          "command": "codoc.mergeEditor.redo",
+          "when": "false"
+        },
+        {
           "command": "codoc.insert.panel-info",
           "when": "editorLangId == markdown"
         },
@@ -893,6 +948,26 @@
           }
         ],
         "priority": "option"
+      },
+      {
+        "viewType": "codoc.mergeEditor",
+        "displayName": "Codoc : éditeur de merge (Markdown / rendu Confluence)",
+        "selector": [
+          {
+            "filenamePattern": "**/.codoc/merge-conflicts/**/*.merge.md"
+          }
+        ],
+        "priority": "default"
+      },
+      {
+        "viewType": "codoc.mergeList",
+        "displayName": "Codoc : docs en conflit du sync",
+        "selector": [
+          {
+            "filenamePattern": "**/.codoc/merge-conflicts/conflits.json"
+          }
+        ],
+        "priority": "default"
       }
     ],
     "snippets": [

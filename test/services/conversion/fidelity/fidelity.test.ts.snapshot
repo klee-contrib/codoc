@@ -946,7 +946,7 @@ exports[`aller-retour pull → publish sur le corpus > table-cell-p-then-list 1`
 exports[`aller-retour pull → publish sur le corpus > table-cell-panels 1`] = `
 {
   "verdict": "format",
-  "score": 0,
+  "score": 0.5,
   "markdownStable": true,
   "features": [
     {
@@ -984,15 +984,6 @@ exports[`aller-retour pull → publish sur le corpus > table-cell-panels 1`] = `
       "kind": "modified",
       "before": "…adf-fallback><div class=\\"panel[-\\"><p>Note</p-]></div></ac:adf-fallback></ac:…",
       "after": "…adf-fallback><div class=\\"panel{+ conf-macro output-block\\" style=\\"background-color:#eae6ff;border-color:#998dd9;border-width:1.0px\\"><div class=\\"panelContent\\" style=\\"background-color:#eae6ff\\"><p>Note</p></div+}></div></ac:adf-fallback></ac:…"
-    },
-    {
-      "kind": "modified",
-      "before": "<ul><li><p>Liste</p><table[-><tbody><tr><td><ac:structured-macro ac:name=\\"info\\"><ac:rich-text-body><p>Dans liste</p></ac:rich-text-body></ac:structured-macro></td></tr></tbody></table-]></li></ul>",
-      "after": "<ul><li><p>Liste</p><table{+/+}></li></ul>"
-    },
-    {
-      "kind": "added",
-      "after": "<tbody><tr><td><ac:structured-macro ac:name=\\"info\\"><ac:rich-text-body><p>Dans liste</p></ac:rich-text-body></ac:structured-macro></td></tr></tbody>"
     }
   ]
 }

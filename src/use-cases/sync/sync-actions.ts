@@ -13,21 +13,24 @@ import {parsePageUrl, PageRelocation, relocatePageUrls} from '../../services/con
 import {restoreInlineCommentMarkers} from '../../services/conversion/shared/inline-comments.js'
 import {stripH1} from '../../services/conversion/shared/page-title.js'
 import {pageWidth} from '../../services/conversion/shared/page-width.js'
-import {findLockedRef, findSourceByPageId, LockChild, makePageState, PageState, PublishState} from '../../services/lock/lock-file.js'
+import {pageEmoji} from '../../services/conversion/shared/page-emoji.js'
+import {findLockedRef, findSourceByPageId, LockChild, makeLockChild, makePageState, PageState, PublishState} from '../../services/lock/lock-file.js'
 import {log} from '../../services/log/logger.js'
 import {ConfirmInput} from '../../services/resolve-inputs.js'
 import {AppConfig, ConfluenceConfig} from '../../types/codoc-types.js'
 import {DocTarget} from '../shared/list-documents.js'
 import {EnvRegistry} from '../shared/confluence-client-registry.js'
 import {urlsToPageLinksVia} from '../shared/page-link-urls.js'
-import {fetchPageOrUndefined} from '../shared/fetch-page.js'
+import {fetchPageOrUndefined, PageCache} from '../shared/fetch-page.js'
 import {docSourceMarks, DocSourceMarks, localDrawioReader} from '../shared/local-drawio-files.js'
-import {imgRelPathFor, renderRemotePageToLocal} from '../shared/render-remote-page.js'
+import {imgRelPathFor, renderRemotePageMarkdown, renderRemotePageToLocal} from '../shared/render-remote-page.js'
 import {uploadPageAttachments} from './attachment-upload.js'
 import {parentNum, urlOf} from './sync-helpers.js'
 import {SyncEntry} from './sync-entries.js'
 import {ConfluenceClient} from '../../clients/confluence/confluence-client.js'
+import {ConfluencePage} from '../../clients/confluence/clients/pages-client.js'
 import {createOrUpdatePage} from '../../services/confluence/pages.js'
+import {findLookalikePage} from '../../services/confluence/lookalike-page.js'
 import {MergeTool} from '../../services/merge/merge-tool.js'
 import {pushKeywordLabels} from '../../services/confluence/labels.js'
 import {createOrEnsureFolder} from '../../services/confluence/folders.js'
@@ -52,12 +55,12 @@ export interface SyncCtx {
   lock: PublishState
   /** Faux en mode non interactif (CI) : un conflit de merge (maintainedIn both) est alors ignoré, pas résolu. */
   interactive?: boolean
-  /** Pré-passe du sync interactif : les conflits sont résolus et mémorisés (`resolutions`), aucune doc n'est modifiée. */
-  resolveOnly?: boolean
   /** Conflits résolus en pré-passe, par chemin de doc : texte fusionné à marqueurs et texte résolu. */
   resolutions?: Map<string, {marked: string; resolved: string}>
   /** Outil de merge, choisi une fois par sync (au premier conflit). */
   mergeTool?: MergeTool
+  /** Pages `both` lues par les pré-passes (suppressions, conflits), reprises à l'application (cf. takePage). */
+  pages?: PageCache
 }
 
 // ─────────────────────────────── Helpers ───────────────────────────────
@@ -96,6 +99,36 @@ async function renderTarget(
   // site → liens de page Confluence, seulement maintenant (pas au pull).
   const xml = await urlsToPageLinksVia(client, relocatePageUrls(rendered.xml, pageRelocator(ctx, t.env)))
   return {...rendered, xml: retargetPageLinks(xml, prefixedTitles(ctx, t.env.key), t.env.spaceKey)}
+}
+
+/** Conversion à blanc d'une cible (rien n'est publié) : lève si elle ne pourra pas être publiée. */
+export async function checkRenderable(ctx: SyncCtx, client: ConfluenceClient, t: DocTarget): Promise<void> {
+  await renderTarget(ctx, client, t)
+}
+
+/**
+ * Le .md tel qu'il reviendrait d'un publish suivi d'un pull (markdown → storage → markdown), sans rien publier.
+ * Le merge 3-way du sync compare alors trois textes de même forme (base et Confluence sont des rendus) : tableaux,
+ * listes ou indentation réécrits par le convertisseur ne passent plus pour des modifications locales.
+ * `remote` : page actuelle (commentaires inline, emoji) ; `writeImagesDir` : dossier jetable des PNG draw.io générés.
+ */
+export async function roundTripMarkdown(
+  ctx: SyncCtx,
+  client: ConfluenceClient,
+  t: DocTarget,
+  remote: ConfluencePage,
+  writeImagesDir: string,
+): Promise<string> {
+  const {xml} = await renderTarget(ctx, client, t)
+  const page: ConfluencePage = {
+    ...remote,
+    title: t.title,
+    storageXml: restoreInlineCommentMarkers(xml, remote.storageXml).xml,
+    appearance: pageWidth(t.markdown),
+    // Sans marqueur, le publish laisse l'emoji de la page : le pull le réécrit.
+    titleEmoji: pageEmoji(t.markdown) ?? remote.titleEmoji,
+  }
+  return renderRemotePageMarkdown(client, page, t.sourceFile, t.imagesDir, writeImagesDir)
 }
 
 /**
@@ -160,6 +193,12 @@ async function publishPage(
 ): Promise<{id: string; _links?: {webui?: string}; version: number}> {
   const onTitleConflict = (_existingPageId: string, existingUrl: string) =>
     confirm(syncDecisions.adoptPage(t.title, existingUrl))
+  // Première publication : une page au titre proche sous le parent (préfixe, espaces…) est proposée à l'adoption
+  // plutôt que de créer un doublon, que Confluence accepterait puisque les titres diffèrent.
+  if (!existingId && parentId !== undefined) {
+    const candidate = await adoptionCandidate(client, t, String(parentId))
+    if (candidate && (await confirm(candidate.decision))) existingId = candidate.id
+  }
   const body = existingId ? await keepInlineComments(client, existingId, xml, t.title) : xml
   const published = await createOrUpdatePage(client, t.title, body, parentId, existingId, onTitleConflict)
   const revisions = await uploadPageAttachments(client, published.id, body, t.imagesDir, attachments, t)
@@ -171,10 +210,39 @@ async function publishPage(
   })
   if (linked !== body) await client.pages.update(published.id, t.title, linked, parentId)
   await client.pages.setAppearance(published.id, pageWidth(t.markdown))
+  // Sans marqueur, l'emoji du titre est laissé tel quel (pages maintenues côté code incluses).
+  const emoji = pageEmoji(t.markdown)
+  if (emoji) await client.pages.setTitleEmoji(published.id, emoji)
   await pushKeywordLabels(client, published.id, t.keywords)
   // Relu après pièces jointes/labels : base exacte du prochain merge 3-way (maintainedIn both).
   const version = await client.pages.getVersionNumber(published.id)
   return {...published, version}
+}
+
+/**
+ * Page existante que la publication de `t` pourrait adopter : titre proche sous `parentId` (préfixe, espaces,
+ * casse), sinon titre exact dans l'espace. Accompagnée de la question à poser (mêmes libellés en pré-passe et
+ * à l'écriture : la réponse mémorisée est réutilisée).
+ */
+export async function adoptionCandidate(
+  client: ConfluenceClient,
+  t: DocTarget,
+  parentId: string | undefined,
+): Promise<{id: string; decision: ConfirmInput} | undefined> {
+  const {baseUrl, spaceKey} = client.configuration
+  const near = parentId ? await findLookalikePage(client, t.title, parentId, t.titlePrefix) : undefined
+  if (near) {
+    const url = pageUrl(baseUrl, spaceKey, near.id)
+    const decision =
+      near.title === t.title
+        ? syncDecisions.adoptPage(t.title, url)
+        : syncDecisions.adoptLookalike(t.title, near.title, url)
+    return {id: near.id, decision}
+  }
+  const exact = await client.pages.findByTitle(t.title)
+  if (!exact) return undefined
+  const id = String(exact.id)
+  return {id, decision: syncDecisions.adoptPage(t.title, pageUrl(baseUrl, spaceKey, id))}
 }
 
 /** Version Confluence + empreintes du .md publié et de ses .drawio, à mémoriser dans le lock. */
@@ -255,13 +323,15 @@ async function publishMulti(
     log.itemFolder({env: env.key, title: folder.title})
     const {id} = await createOrEnsureFolder(client, folder.title, parentId, existingId)
     resolvedFolderIds.set(`${env.key}:${folder.id}`, id)
-    children.push({
-      title: folder.title,
-      confluencePageId: id,
-      sourceFile: folder.sourceFile,
-      isFolder: true,
-      confluenceUrl: pageUrl(env.baseUrl, env.spaceKey, id),
-    })
+    children.push(
+      makeLockChild({
+        pageId: id,
+        title: folder.title,
+        sourceFile: folder.sourceFile,
+        isFolder: true,
+        url: pageUrl(env.baseUrl, env.spaceKey, id),
+      }),
+    )
   }
 
   for (const file of targets.filter((t) => !t.isFolder)) {
@@ -277,13 +347,15 @@ async function publishMulti(
     const existingId = prevBySource.get(file.sourceFile)?.confluencePageId
     log.itemPublished({env: env.key, isUpdate: Boolean(existingId), title: file.title})
     const published = await publishPage(ctx.confirm, client, file, xml, attachments, parentId, existingId)
-    children.push({
-      title: file.title,
-      confluencePageId: published.id,
-      sourceFile: file.sourceFile,
-      confluenceUrl: pageUrl(env.baseUrl, env.spaceKey, published.id),
-      ...syncMarks(file, published.version),
-    })
+    children.push(
+      makeLockChild({
+        pageId: published.id,
+        title: file.title,
+        sourceFile: file.sourceFile,
+        url: pageUrl(env.baseUrl, env.spaceKey, published.id),
+        ...syncMarks(file, published.version),
+      }),
+    )
   }
 
   // Suppression précise des enfants retirés en local (uniquement ceux qu'on suivait).

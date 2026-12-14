@@ -9,6 +9,7 @@ import {
   detectGeneratedTargets,
   BLOCK_END,
   BLOCK_START,
+  jiraTicketDirs,
   kiroSteeringContent,
   resolveAgentContextTargets,
   writeBlock,
@@ -180,5 +181,26 @@ x
 
   it('renvoie une liste vide sur un projet sans contexte généré', () => {
     assert.deepStrictEqual(detectGeneratedTargets(tmpDir()), [])
+  })
+})
+
+describe('jiraTicketDirs', () => {
+  const issue = (sourceFile: string) => ({entry: 'e', sourceFile, updated: 't', hash: 'h', format: 1})
+
+  it('donne les dossiers projet importés de chaque lot, sinon <path>/<PROJET>', () => {
+    const issues = {
+      'DEP-1': issue('doc/jira/DEP/DEP-1.md'),
+      'DEP-2': issue('doc/jira/DEP/DEP-2.md'),
+      'OPS-1': issue('doc/jira/OPS/OPS-1.md'),
+    }
+    assert.deepStrictEqual(jiraTicketDirs(['doc/jira/', 'doc/bugs/**'], issues), [
+      'doc/bugs/<PROJET>',
+      'doc/jira/DEP',
+      'doc/jira/OPS',
+    ])
+  })
+
+  it('aucun lot : aucun dossier', () => {
+    assert.deepStrictEqual(jiraTicketDirs([], {'DEP-1': issue('doc/jira/DEP/DEP-1.md')}), [])
   })
 })

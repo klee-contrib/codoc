@@ -30,6 +30,7 @@ atlassian:
 #       path: doc/jira
 #       # attachments: false         # ne télécharge pas les pièces jointes
 #       # maxAttachmentSize: 5MB     # défaut 10MB ; au-delà, lien vers Jira
+#       # compressImages: false      # garde les images d'origine (défaut : WebP, 1920 px, qualité 80)
 #   # fields:                        # champs personnalisés ajoutés au front matter
 #   #   storyPoints: customfield_10016
 

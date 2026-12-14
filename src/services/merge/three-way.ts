@@ -6,15 +6,15 @@ import path from 'node:path'
 
 import {execa} from 'execa'
 
-export interface MergeResult {
+import {MERGE_LABELS} from './conflict-hunks.js'
+
+interface MergeResult {
   /** Texte fusionné (LF), avec marqueurs de conflit style diff3 si `conflicts > 0`. */
   text: string
   conflicts: number
 }
 
-export const MERGE_LABELS = {local: 'local', base: 'base', remote: 'confluence'} as const
-
-const toLf = (s: string) => s.replace(/\r\n/g, '\n')
+export const toLf = (s: string) => s.replace(/\r\n/g, '\n')
 
 // Fusionne `local` et `remote` depuis leur ancêtre commun `base`.
 // Ex. `threeWayMerge("a\nb\nc\nD\n", "a\nb\nc\nd\n", "A\nb\nc\nd\n")` → `{text: "A\nb\nc\nD\n", conflicts: 0}`

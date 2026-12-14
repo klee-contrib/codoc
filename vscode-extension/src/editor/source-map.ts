@@ -14,6 +14,8 @@ import type Token from "markdown-it/lib/token.mjs";
 /** Commentaires codoc qui ouvrent/ferment des conteneurs (colonnes…) : HTML déséquilibré, à ne pas envelopper. */
 const CONTAINER_COMMENT = /^<!--\s*\/?(layout|column|toc|excerpt|jira-chart-preview|eazybi-preview)\b/;
 const HTML_TABLE = /^<table\b/i;
+const TOC_OPEN = /^<!--\s*toc\b/;
+const TOC_CLOSE = /^<!--\s*\/toc\b/;
 
 /** Résolution des images relatives (URI de webview), portée par `env`. */
 export interface SourceMapEnv {
@@ -65,6 +67,7 @@ export function sourceMap(md: MarkdownIt): MarkdownIt {
       if (token.type === "html_block" && token.level === 0 && HTML_TABLE.test(token.content.trim()) && tagBalance(token.content, "table") > 0) {
         i = groupHtmlTable(state.Token, tokens, i);
       }
+      if (token.type === "html_block" && token.level === 0 && TOC_OPEN.test(token.content.trim())) i = groupToc(state.Token, tokens, i);
     }
   });
 
@@ -124,6 +127,27 @@ function markInline(children: Token[]): void {
       if (title) child.attrSet("data-title", title);
     }
   }
+}
+
+/**
+ * Sommaire `<!-- toc -->` … `<!-- /toc -->` : un seul bloc (sélection, ↻, suppression des marqueurs avec la liste),
+ * la liste générée n'est ni un bloc ni éditable en place. Renvoie l'index du dernier jeton.
+ */
+function groupToc(TokenCtor: typeof Token, tokens: Token[], first: number): number {
+  const last = tokens.findIndex((t, j) => j > first && t.type === "html_block" && t.level === 0 && TOC_CLOSE.test(t.content.trim()));
+  if (last < 0 || !tokens[first].map || !tokens[last].map) return first;
+  const range = `${tokens[first].map![0]}-${tokens[last].map![1]}`;
+  for (let j = first; j <= last; j++) {
+    const t = tokens[j];
+    t.attrs = t.attrs?.filter(([name]) => name !== "data-block" && name !== "data-text") ?? null;
+  }
+  const open = new TokenCtor("html_block", "", 0);
+  open.content = `<div class="codoc-toc-block" data-block="${range}">\n`;
+  const close = new TokenCtor("html_block", "", 0);
+  close.content = "</div>\n";
+  tokens.splice(last + 1, 0, close);
+  tokens.splice(first, 0, open);
+  return last + 2;
 }
 
 /**

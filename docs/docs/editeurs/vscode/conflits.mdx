@@ -1,35 +1,66 @@
 ---
 title: Conflits
 sidebar_position: 5
-description: Résoudre un conflit de codoc sync avec l'éditeur de merge de VS Code / Kiro et l'aperçu local / Confluence.
+description: Résoudre un conflit de codoc sync avec l'éditeur de merge codoc de VS Code / Kiro / IntelliJ (rendu Confluence ou Markdown).
 ---
 
 # Résoudre un conflit
 
-Quand `codoc sync` trouve un conflit sur une doc `maintainedIn: both`, il ouvre l'éditeur de merge natif de l'IDE qui l'a lancé (`kiro --merge` / `code --merge`). → [Conflits](/commandes/synchroniser/sync#conflits)
+Quand `codoc sync` trouve un conflit sur une doc `maintainedIn: both`, il ouvre l'**éditeur de merge codoc** dans l'IDE qui l'a lancé (VS Code ou Kiro, extension installée ; IntelliJ, plugin installé et `CODOC_MERGE_TOOL=idea-codoc`). → [Conflits](/commandes/synchroniser/sync#conflits)
 
-| Position | Fichier |
+L'éditeur est sombre, quel que soit le thème de l'IDE (il reprend les couleurs de l'IDE quand celui-ci est en thème sombre).
+
+Il s'ouvre dans sa propre fenêtre, devant l'IDE. Dans VS Code / Kiro, les merges ouverts depuis la liste s'y ajoutent en onglets ; le réglage `codoc.merge.openInWindow` (désactivé) les garde dans les onglets de la fenêtre principale. Dans IntelliJ, chaque merge a sa fenêtre, au-dessus de celle de la liste.
+
+## Liste des docs en conflit
+
+L'éditeur s'ouvre sur la liste des docs en conflit : une ligne par doc (titre, chemin, conflits résolus, état).
+
+- **Double-clic** sur une ligne (ou **Entrée**, ou **Fusionner…**) ouvre le merge de la doc.
+- **Garder local** / **Garder Confluence** règlent d'un coup les conflits restants de la doc sélectionnée.
+- **Terminer** enregistre et ferme la liste et les merges : le sync reprend. S'il reste des conflits, l'éditeur demande confirmation.
+
+## Merge d'une doc
+
+L'éditeur suit la structure de l'outil de merge d'IntelliJ, sur trois colonnes :
+
+| Colonne | Contenu |
 |---|---|
-| Gauche | `nom.local.md` |
-| Droite | `nom.confluence.md` |
-| Dessous | Résultat : `nom.merge.md` |
+| Gauche | Version locale (votre `.md`) |
+| Milieu | Résultat : version commune (dernier sync) tant que le conflit n'est pas réglé |
+| Droite | Version Confluence |
 
-:::info[Médias]
-Un média modifié des deux côtés apparaît comme une ligne en conflit (`flux.png` / `flux.confluence.png`).
-:::
+Les parties identiques sont estompées et repliées quand elles sont longues ; chaque conflit est encadré.
 
 <div className="steps">
 
-### Comparer visuellement
+### Choisir l'affichage
 
-Cliquer sur **Aperçu local / Confluence** (icône d'aperçu dans la barre de titre, aussi proposé par une notification à l'ouverture) : les deux versions s'ouvrent dans l'aperçu Markdown à droite, avec le rendu des composants codoc et les images.
+**Rendu Confluence** (par défaut) : composants codoc, tableaux, images, comme sur la page. **Markdown** : la source, lignes différentes surlignées. Le choix est mémorisé.
 
-### Éditer le résultat
+### Régler chaque conflit
 
-Régler les différences dans `nom.merge.md`.
+- **»** (colonne de gauche) garde la version locale, **«** (colonne de droite) celle de Confluence.
+- **Les deux** garde la version locale puis celle de Confluence.
+- **Éditer…** saisit le texte du résultat (Ctrl+Entrée valide, Échap annule).
+- **Annuler** remet le conflit.
 
-### Terminer
+**Suivant** va au prochain conflit à régler ; **Tout local** / **Tout Confluence** règlent tous les conflits restants. **Texte** ouvre le fichier de merge brut, avec ses marqueurs.
 
-**Complete Merge** enregistre le résultat et ferme l'onglet : le sync passe au conflit suivant, puis met à jour les docs une fois tous les conflits réglés.
+<kbd>Ctrl</kbd>+<kbd>Z</kbd> annule le dernier choix (ou « Tout local » / « Tout Confluence »), <kbd>Ctrl</kbd>+<kbd>Y</kbd> ou <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>Z</kbd> le rétablit (<kbd>Cmd</kbd> sur macOS). Pendant la saisie d'un texte libre, ils agissent sur le texte saisi.
+
+### Revenir à la liste
+
+**Retour à la liste** enregistre le résultat, ferme l'onglet et réaffiche la liste, à jour.
+
+Les fichiers de travail sont dans `.codoc/merge-conflicts/<chemin de la doc>/` (un dossier par doc), supprimés à la fin du sync.
 
 </div>
+
+:::info[Médias]
+Un média modifié des deux côtés apparaît comme un conflit (`flux.png` / `flux.confluence.png`).
+:::
+
+## Éditeur de merge natif
+
+`CODOC_MERGE_TOOL=code-native` (ou `kiro-native`) ouvre à la place l'éditeur de merge 3 volets de l'IDE (`code --merge`) : local à gauche, Confluence à droite, résultat `nom.merge.md` en dessous. Le bouton **Aperçu local / Confluence** (barre de titre) affiche les deux versions dans l'aperçu codoc ; **Complete Merge** valide. → [Outil de merge](/configuration/identifiants#outil-de-merge)

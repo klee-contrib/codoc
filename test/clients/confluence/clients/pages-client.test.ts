@@ -156,3 +156,89 @@ describe('ConfluencePagesClient.create', () => {
     assert.deepEqual(postCall.opts.json.ancestors, [{id: '111'}])
   })
 })
+
+describe('ConfluencePagesClient.update (versions)', () => {
+  it("deux PUT d'affilée : la 2e version part de la 1re écrite même si la relecture est en retard", async () => {
+    const sent: number[] = []
+    const {http} = fakeHttp({
+      get: () => ({id: '1', title: 'T', version: {number: 47}}), // relecture figée (retard Confluence)
+      put: (_p, opts) => {
+        sent.push(opts.json.version.number)
+        return {id: '1', version: {number: opts.json.version.number}}
+      },
+    })
+    const client = new ConfluencePagesClient(http, config)
+
+    await client.update('1', 'T', '<p>a</p>')
+    await client.update('1', 'T', '<p>b</p>')
+
+    assert.deepEqual(sent, [48, 49])
+    assert.strictEqual(await client.getVersionNumber('1'), 49)
+  })
+
+  it('réessaie un PUT refusé en 409 avec la version relue', async () => {
+    const sent: number[] = []
+    const {http} = fakeHttp({
+      get: (_p, _o, i) => ({id: '1', title: 'T', version: {number: i === 0 ? 47 : 48}}),
+      put: (_p, opts) => {
+        sent.push(opts.json.version.number)
+        if (sent.length === 1) throw Object.assign(new Error('409'), {response: {status: 409}})
+        return {id: '1', version: {number: opts.json.version.number}}
+      },
+    })
+
+    await new ConfluencePagesClient(http, config).update('1', 'T', '<p>a</p>')
+
+    assert.deepEqual(sent, [48, 49])
+  })
+
+  it("ne réessaie pas les autres erreurs", async () => {
+    let puts = 0
+    const {http} = fakeHttp({
+      get: () => ({id: '1', title: 'T', version: {number: 1}}),
+      put: () => {
+        puts++
+        throw Object.assign(new Error('400'), {response: {status: 400}})
+      },
+    })
+
+    await assert.rejects(new ConfluencePagesClient(http, config).update('1', 'T', 'x'), /400/)
+    assert.strictEqual(puts, 1)
+  })
+})
+
+describe('ConfluencePagesClient : emoji du titre', () => {
+  it('fetchPage le demande et le lit', async () => {
+    const {http, calls} = fakeHttp({
+      get: () => ({
+        id: '1',
+        title: 'T',
+        version: {number: 3},
+        metadata: {properties: {'emoji-title-published': {value: '1f7e2'}}},
+      }),
+    })
+    const page = await new ConfluencePagesClient(http, config).fetchPage('1')
+    assert.strictEqual(page.titleEmoji, '1f7e2')
+    assert.match(calls[0].opts.searchParams.expand, /metadata\.properties\.emoji-title-published/)
+  })
+
+  it('setTitleEmoji : crée la propriété absente, met à jour l’autre, ignore celle déjà à jour', async () => {
+    const {http, calls} = fakeHttp({get: () => ({value: '1f44d', version: {number: 2}})})
+    const get = (http.v1 as any).get
+    ;(http.v1 as any).get = (path: string, opts?: any) => {
+      if (!path.endsWith('emoji-title-draft')) return get(path, opts)
+      calls.push({method: 'GET', path})
+      return {json: async () => Promise.reject(Object.assign(new Error('404'), {response: {status: 404}}))}
+    }
+    await new ConfluencePagesClient(http, config).setTitleEmoji('1', '1f7e2')
+    const writes = calls.filter((c) => c.method !== 'GET').map((c) => [c.method, c.path, c.opts.json])
+    assert.deepEqual(writes, [
+      ['PUT', 'content/1/property/emoji-title-published', {key: 'emoji-title-published', value: '1f7e2', version: {number: 3, minorEdit: true}}],
+      ['POST', 'content/1/property', {key: 'emoji-title-draft', value: '1f7e2'}],
+    ])
+
+    const {http: upToDate, calls: none} = fakeHttp({get: () => ({value: '1f7e2', version: {number: 1}})})
+    await new ConfluencePagesClient(upToDate, config).setTitleEmoji('1', '1f7e2')
+    assert.ok(none.every((c) => c.method === 'GET'))
+  })
+})

@@ -298,12 +298,6 @@ Couleurs : `Green`, `Yellow`, `Red`, `Blue`, `Purple`, `Grey`.
 Statut du ticket : <span data-confluence-status="Green">DONE</span> depuis hier.
 ```
 
-Le pull ajoute un `style` pour l'aperçu local (ignoré au publish) :
-
-```md
-<span data-confluence-status="Green" style="background-color:#E3FCEF;color:#006644;padding:2px 6px;border-radius:3px;font-weight:bold">DONE</span>
-```
-
 ---
 
 ## Date
@@ -416,11 +410,11 @@ Icône en ligne ![ok](img/ok.png) au milieu du texte.
 
 ![Avec espaces](<img/capture écran (1).png>)
 
-<img src="img/photo.png" alt="photo.png" width="500" data-layout="align-start">
+<img src="img/photo.png" width="500" data-layout="align-start">
 
-<img src="img/plan.png" alt="plan.png" width="400" data-layout="wrap-right">
+<img src="img/plan.png" width="400" data-layout="wrap-right">
 
-<img src="img/bandeau.png" alt="bandeau.png" data-layout="full-width">
+<img src="img/bandeau.png" data-layout="full-width">
 ```
 
 ---
@@ -569,17 +563,16 @@ Tableau simple : syntaxe GFM.
 | commentaire | texte | :cross_mark: |
 ```
 
-Le pull écrit **toujours** les tableaux en HTML pour conserver : largeur (`data-table-width`), alignement (`data-layout` : `default`, `align-start`, `wide`, `full-width`…), largeurs de colonnes (`<colgroup>`), fusions (`colspan`, `rowspan`), couleur de fond (`data-highlight-colour`), alignement du texte et contenu riche (statuts, liens, images…).
+Le pull écrit **toujours** les tableaux en HTML pour conserver : largeur (`data-table-width`), alignement (`data-layout` : `default`, `align-start`, `wide`, `full-width`…), largeurs de colonnes en px (`data-widths`), fusions (`colspan`, `rowspan`), couleur de fond (`data-bg`), alignement du texte et contenu riche (statuts, liens, images…). Forme compacte, sans perte : le publish la redéveloppe (`<colgroup>`, `<tbody>`, `data-highlight-colour`) ; l'ancienne forme reste acceptée.
+
+Un tableau source d'un **graphique Confluence** porte `data-fragment` (et `data-fragment-name` s'il est nommé) : identifiant qui relie le graphique à ses données. Ne pas le retirer ni le modifier. Le graphique lui-même est conservé comme une [macro non gérée](#macros-non-gérées).
 
 ```html
-<table data-table-width="1800" data-layout="align-start">
-<colgroup><col style="width: 226.0px;"><col style="width: 532.0px;"></colgroup>
-<tbody>
+<table data-table-width="1800" data-layout="align-start" data-widths="226 532">
 <tr><th>Composant</th><th>État</th></tr>
-<tr><td rowspan="2" data-highlight-colour="#f4f5f7">API</td><td style="text-align: right;"><span data-confluence-status="Green">OK</span></td></tr>
+<tr><td rowspan="2" data-bg="#f4f5f7">API</td><td style="text-align: right;"><span data-confluence-status="Green">OK</span></td></tr>
 <tr><td style="text-align: right;"><span data-confluence-status="Yellow">LENT</span></td></tr>
 <tr><td colspan="2"><strong>Total</strong> : 2 contrôles</td></tr>
-</tbody>
 </table>
 ```
 

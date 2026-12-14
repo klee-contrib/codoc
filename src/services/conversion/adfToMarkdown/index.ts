@@ -6,8 +6,6 @@
 import type { AdfNode } from "../../../clients/jira/jira-types.js";
 import { JIRA_KEY_PATTERN } from "../shared/jira.js";
 import { PANEL_MARKERS } from "../shared/macro-types.js";
-import { escapeAttr } from "../shared/xml-escaping.js";
-import { statusStyle } from "../confluenceToMarkdown/preprocess/macro-converters.js";
 
 /** Attributs d'un nœud `media` / `mediaInline` ADF. */
 export interface AdfMediaAttrs {
@@ -30,6 +28,10 @@ export interface AdfToMarkdownContext {
   mediaHref?: (attrs: AdfMediaAttrs) => string | undefined;
   /** Niveaux ajoutés aux titres (plafonnés à 6) : contenu inséré sous des titres du document hôte. */
   headingOffset?: number;
+  /** Mentions en texte simple (`@Nom`), sans l'id du compte : `[@Nom](user:<id>)` sinon. */
+  plainMentions?: boolean;
+  /** Blocs de code tronqués au-delà de `maxLines` lignes, avec un lien vers la version complète (`url`). */
+  truncateCode?: { maxLines: number; url: string };
 }
 
 /** Correspondance des panneaux ADF vers les marqueurs codoc ; `custom` et inconnus → `info`. */
@@ -54,6 +56,16 @@ export function adfToMarkdown(doc: AdfNode | null | undefined, ctx: AdfToMarkdow
 
 class AdfRenderer {
   constructor(private readonly ctx: AdfToMarkdownContext) {}
+
+  /** Ex. log de 200 lignes, `maxLines: 30` → 30 premières lignes, puis `*… 170 lignes de plus : [voir dans Jira](url)*` */
+  private codeBlock(code: string, language: unknown): string {
+    const max = this.ctx.truncateCode?.maxLines;
+    const lines = code.split("\n");
+    if (!max || lines.length <= max) return codeFence(code, language);
+    const more = lines.length - max;
+    const url = linkDestination(this.ctx.truncateCode?.url ?? "");
+    return `${codeFence(lines.slice(0, max).join("\n"), language)}\n\n*… ${more} ligne(s) de plus : [voir dans Jira](${url})*`;
+  }
 
   // ---- Blocs ---------------------------------------------------------------------------------------------
 
@@ -89,7 +101,7 @@ class AdfRenderer {
       case "decisionList":
         return content.map((item) => prefixLines(`✔ ${this.inline(item.content ?? [])}`, "- ", "  ")).join("\n");
       case "codeBlock":
-        return codeFence(textOf(node), node.attrs?.language);
+        return this.codeBlock(textOf(node), node.attrs?.language);
       case "blockquote":
         return prefixLines(this.blocks(content), "> ", "> ");
       case "rule":
@@ -240,7 +252,7 @@ class AdfRenderer {
         return inTable ? "<br>" : "\\\n";
       case "mention": {
         const name = String(attrs.text ?? "").replace(/^@/, "") || "utilisateur";
-        return attrs.id ? `[@${escapeText(name)}](user:${attrs.id})` : `@${escapeText(name)}`;
+        return attrs.id && !this.ctx.plainMentions ? `[@${escapeText(name)}](user:${attrs.id})` : `@${escapeText(name)}`;
       }
       case "emoji":
         return attrs.text || attrs.shortName || "";
@@ -249,7 +261,7 @@ class AdfRenderer {
       case "status": {
         const colour = STATUS_COLOUR[attrs.color] ?? "Grey";
         const text = escapeHtml(String(attrs.text ?? "").toUpperCase());
-        return text ? `<span data-confluence-status="${colour}" style="${escapeAttr(statusStyle(colour))}">${text}</span>` : "";
+        return text ? `<span data-confluence-status="${colour}">${text}</span>` : "";
       }
       case "inlineCard":
         return this.card(attrs.url);

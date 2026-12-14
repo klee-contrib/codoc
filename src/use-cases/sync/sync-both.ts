@@ -2,7 +2,7 @@
 // (version Confluence + empreinte du .md et de ses .drawio), merge 3-way si les deux ont bougé, une seule nouvelle
 // version publiée. Base du merge = la version Confluence mémorisée, re-rendue en markdown (aucune copie locale de la doc).
 // Les diagrammes .drawio et les médias sont repris entiers d'un côté ou de l'autre ; modifiés des deux côtés, leur
-// conflit est porté par la page (cf. media-merge.ts).
+// conflit est porté par la page (cf. media-merge.ts). Résolution des conflits : sync-conflicts.ts.
 
 import fs from 'node:fs'
 import os from 'node:os'
@@ -15,13 +15,13 @@ import {syncDecisions} from '../../config/codoc-inputs.js'
 import {PROJECT_ROOT} from '../../config/codoc-paths.js'
 import {getFolderRef} from '../../services/confluence/folders.js'
 import {fileExists, readFile, removePath, toPosixPath, writeBinaryFile, writeFile} from '../../services/files-service.js'
-import {hashBinary, LockChild, PageState, SyncBase} from '../../services/lock/lock-file.js'
+import {hashBinary, LockChild, makeLockChild, PageState, SyncBase} from '../../services/lock/lock-file.js'
 import {log} from '../../services/log/logger.js'
-import {resolveConflicts, resolveMergeTool} from '../../services/merge/merge-tool.js'
-import {threeWayMerge} from '../../services/merge/three-way.js'
+import {ConfirmInput} from '../../services/resolve-inputs.js'
+import {threeWayMerge, toLf} from '../../services/merge/three-way.js'
 import {fetchAttachmentText} from '../../services/confluence/attachments.js'
 import {embeddedAttachments} from '../../services/conversion/shared/image-attachments.js'
-import {fetchPageOrUndefined} from '../shared/fetch-page.js'
+import {peekPage, takePage} from '../shared/fetch-page.js'
 import {expandDocEntry} from '../shared/list-documents.js'
 import {docSourceMarks, DocSourceMarks, hashDocSource, referencedMedia} from '../shared/local-drawio-files.js'
 import {fetchFolderDescendants, folderLocalPaths, imagesDirForPage} from '../shared/pull-folder.js'
@@ -32,19 +32,17 @@ import {
   renderRemotePageToLocal,
 } from '../shared/render-remote-page.js'
 import {planDrawioMerge, remoteDrawioChanged, takeTheirsDrawio} from './drawio-merge.js'
+import {drawioConflict, markMediaConflicts, mediaVersionCheck, planMediaMerge, takeTheirs} from './media-merge.js'
+import {deleteRemote, publishCode, pullPageToLocal, roundTripMarkdown, SyncCtx} from './sync-actions.js'
 import {
-  applyMediaChoices,
-  discardStaged,
-  drawioConflict,
-  MediaConflict,
-  markMediaConflicts,
-  mediaMergeInputs,
-  mediaVersionCheck,
-  planMediaMerge,
-  stageConflicts,
-  takeTheirs,
-} from './media-merge.js'
-import {deleteRemote, publishCode, pullPageToLocal, SyncCtx} from './sync-actions.js'
+  applyResolution,
+  collectConflict,
+  docConflict,
+  dropStashes,
+  PendingConflict,
+  resolvePending,
+  skipUnresolvable,
+} from './sync-conflicts.js'
 import {SyncEntry} from './sync-entries.js'
 
 /** Marques du lock après un sync réussi : état local, plus versions des pièces jointes vérifiées (cf. lock-file). */
@@ -58,7 +56,6 @@ type Outcome =
   /** Conflit non résolu : rien n'est touché, le lock reste tel quel. */
   | {kind: 'skip'}
 
-const toLf = (s: string) => s.replace(/\r\n/g, '\n')
 
 /** Un média connu du lock a changé : son contenu (`current`, nom → octets) diffère de son empreinte `base`. */
 function mediaDiffers(current: Map<string, Buffer>, base: Record<string, string> | undefined): boolean {
@@ -126,30 +123,48 @@ async function renderBase(
   return renderRemotePageMarkdown(client, page, relPath, imagesDir, writeDir)
 }
 
-/** Réconcilie un .md local existant avec sa page Confluence existante. */
-async function reconcileFile(
-  ctx: SyncCtx,
-  client: ConfluenceClient,
-  envKey: string,
-  remote: ConfluencePage,
-  relPath: string,
-  imagesDir: string | undefined,
-  prev: SyncBase,
-  publishedAt: string | undefined,
-): Promise<Outcome> {
-  const abs = path.resolve(PROJECT_ROOT, relPath)
-  const local = readFile(abs)
-  const remoteVersion = remote.version ?? 0
-  const baseVersion = prev.confluenceVersion ?? (await legacyBaseVersion(client, remote.id, publishedAt))
+/** Doc `both` présente en local et sur Confluence, à réconcilier. */
+interface BothFile {
+  client: ConfluenceClient
+  envKey: string
+  remote: ConfluencePage
+  relPath: string
+  imagesDir: string | undefined
+  /** État du lock au dernier sync. */
+  prev: SyncBase
+  publishedAt: string | undefined
+}
 
+/**
+ * Doc modifiée en local depuis le dernier sync, d'après l'empreinte `sourceHash` du .md et de ses .drawio (absente :
+ * modifiée). Sert aussi à la pré-passe (conversion à blanc des seules docs à republier).
+ */
+export function sourceChanged(
+  markdown: string,
+  imagesDir: string | undefined,
+  relPath: string,
+  sourceHash: string | undefined,
+): boolean {
+  return !sourceHash || hashDocSource(markdown, imagesDir, relPath) !== sourceHash
+}
+
+/** Côté local : .md lu, version Confluence de référence (base du merge), modification depuis le dernier sync. */
+async function localSide(
+  f: BothFile,
+): Promise<{local: string; baseVersion: number | undefined; localChanged: boolean}> {
+  const local = readFile(path.resolve(PROJECT_ROOT, f.relPath))
+  const baseVersion = f.prev.confluenceVersion ?? (await legacyBaseVersion(f.client, f.remote.id, f.publishedAt))
   // Empreinte du .md, de ses .drawio et de ses médias locaux : un diagramme ou une image modifiés seuls comptent
   // comme une modification locale.
   const localChanged =
-    !prev.sourceHash ||
-    hashDocSource(local, imagesDir, relPath) !== prev.sourceHash ||
-    mediaDiffers(readMedia(referencedMedia(local, imagesDir, relPath)), prev.mediaHashes)
-  // Pré-passe : seule une doc modifiée des deux côtés peut avoir des conflits à résoudre.
-  if (ctx.resolveOnly && !localChanged) return {kind: 'skip'}
+    sourceChanged(local, f.imagesDir, f.relPath, f.prev.sourceHash) ||
+    mediaDiffers(readMedia(referencedMedia(local, f.imagesDir, f.relPath)), f.prev.mediaHashes)
+  return {local, baseVersion, localChanged}
+}
+
+/** Côté Confluence : modification depuis le dernier sync (page, diagrammes ou médias connus du lock). */
+async function remoteSide(f: BothFile, baseVersion: number | undefined) {
+  const {client, remote, prev} = f
   // Version de page inchangée : un diagramme ou un média peut tout de même avoir été modifié sur Confluence (pièce
   // jointe seule). Seuls les médias connus du lock dont la version de pièce jointe a bougé sont téléchargés (une
   // fois, réutilisés par le pull).
@@ -164,12 +179,30 @@ async function reconcileFile(
   const knownRemoteMedia = async () => (remoteMedia ??= await fetchPageMedia(client, remote, check.stale))
   const remoteChanged =
     baseVersion === undefined ||
-    remoteVersion !== baseVersion ||
+    (remote.version ?? 0) !== baseVersion ||
     (await remoteDrawioChanged(remote.storageXml, prev.drawioHashes, (name) =>
       fetchAttachmentText(client.attachments, remote.id, name),
     )) ||
     mediaDiffers(await knownRemoteMedia(), prev.mediaHashes)
-  if (ctx.resolveOnly && !remoteChanged) return {kind: 'skip'}
+  return {check, knownRemoteMedia, remoteChanged}
+}
+
+/** Exécute `run` avec un dossier de travail jetable (rendus Confluence du merge), supprimé ensuite. */
+async function inWorkDir<T>(run: (work: string) => Promise<T>): Promise<T> {
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'codoc-merge-'))
+  try {
+    return await run(work)
+  } finally {
+    fs.rmSync(work, {recursive: true, force: true})
+  }
+}
+
+/** Réconcilie un .md local existant avec sa page Confluence existante. */
+async function reconcileFile(ctx: SyncCtx, f: BothFile): Promise<Outcome> {
+  const {client, envKey, remote, relPath, imagesDir} = f
+  const {local, baseVersion, localChanged} = await localSide(f)
+  const {check, knownRemoteMedia, remoteChanged} = await remoteSide(f, baseVersion)
+  const remoteVersion = remote.version ?? 0
 
   if (!localChanged && !remoteChanged) {
     log.itemKept(`Inchangée : ${relPath}`)
@@ -187,36 +220,44 @@ async function reconcileFile(
 
   // Modifiée des deux côtés → merge 3-way. Rendus Confluence (version courante et base) dans un dossier jetable :
   // un .drawio local n'est remplacé qu'après comparaison à son empreinte au dernier sync (cf. planDrawioMerge).
-  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'codoc-merge-'))
-  try {
-    return await mergeBothSides(ctx, client, remote, relPath, imagesDir, local, baseVersion, prev, work)
-  } finally {
-    fs.rmSync(work, {recursive: true, force: true})
-  }
+  return inWorkDir((work) => mergeBothSides(ctx, f, local, baseVersion, work))
 }
 
 /**
- * Local et Confluence modifiés depuis le dernier sync : merge 3-way du .md (base = version Confluence `baseVersion`
- * re-rendue) ; .drawio et médias repris entiers d'un côté ou de l'autre (base = empreintes du lock : Confluence ne
- * sert que la dernière version d'une pièce jointe). Modifiés des deux côtés, ils deviennent des conflits de la page.
+ * Pré-passe : conflits du merge d'une doc relevés dans `pending`, rien n'est écrit. Seule une doc modifiée des deux
+ * côtés peut en avoir (mêmes critères que reconcileFile).
  */
-async function mergeBothSides(
+async function collectFileConflicts(ctx: SyncCtx, pending: PendingConflict[], f: BothFile): Promise<void> {
+  const {local, baseVersion, localChanged} = await localSide(f)
+  if (!localChanged) return
+  if (!(await remoteSide(f, baseVersion)).remoteChanged) return
+  await inWorkDir(async (work) => {
+    const {conflict} = await planMerge(ctx, f, local, baseVersion, work, await renderTheirs(f, work))
+    if (conflict && !skipUnresolvable(ctx, conflict)) collectConflict(pending, conflict)
+  })
+}
+
+/** Version Confluence courante de la page rendue en markdown, ses diagrammes draw.io dans `work`/theirs. */
+async function renderTheirs(f: BothFile, work: string): Promise<{theirs: string; theirsDir: string}> {
+  const theirsDir = path.join(work, 'theirs')
+  return {theirs: await renderRemotePageMarkdown(f.client, f.remote, f.relPath, f.imagesDir, theirsDir), theirsDir}
+}
+
+/**
+ * Merge d'une doc modifiée des deux côtés, sans rien écrire hors de `work` : .md fusionné en 3-way (base = version
+ * Confluence `baseVersion` re-rendue) ; .drawio et médias repris entiers d'un côté ou de l'autre (base = empreintes du
+ * lock : Confluence ne sert que la dernière version d'une pièce jointe). Modifiés des deux côtés, ils deviennent des
+ * conflits de la page (`conflict`).
+ */
+async function planMerge(
   ctx: SyncCtx,
-  client: ConfluenceClient,
-  remote: ConfluencePage,
-  relPath: string,
-  imagesDir: string | undefined,
+  f: BothFile,
   local: string,
   baseVersion: number | undefined,
-  prev: SyncBase,
   work: string,
-): Promise<Outcome> {
-  const abs = path.resolve(PROJECT_ROOT, relPath)
-  const theirsDir = path.join(work, 'theirs')
-  const theirs = await renderRemotePageMarkdown(client, remote, relPath, imagesDir, theirsDir)
-  if (baseVersion === undefined && !ctx.resolveOnly) {
-    log.warning2(`${relPath} : version de référence Confluence introuvable - merge sans ancêtre commun.`)
-  }
+  {theirs, theirsDir}: {theirs: string; theirsDir: string},
+) {
+  const {client, remote, relPath, imagesDir, prev} = f
   // Même version de page : seules des pièces jointes ont bougé sur Confluence, le .md local est gardé tel quel.
   const samePage = baseVersion !== undefined && baseVersion === remote.version
   const base = samePage
@@ -233,39 +274,56 @@ async function mergeBothSides(
     writeBinaryFile(path.join(mediaDir, name), data)
   }
   const media = planMediaMerge(localMedia, mediaDir, prev.mediaHashes)
-  const merged =
-    samePage || toLf(theirs) === toLf(local) ? {text: local, conflicts: 0} : await threeWayMerge(local, base, theirs)
+  // Côté local mis dans la forme des rendus Confluence (base et theirs) : seules les vraies modifications diffèrent.
+  const ours = samePage ? local : await roundTripLocal(ctx, f, local, path.join(work, 'ours'))
+  const merged = samePage
+    ? {text: local, conflicts: 0}
+    : toLf(theirs) === toLf(ours)
+      ? {text: theirs, conflicts: 0}
+      : await threeWayMerge(ours, base, theirs)
   const marked = markMediaConflicts(merged.text, [
     ...diagrams.conflicts.map((name) => drawioConflict(name, absImagesDir!, theirsDir)),
     ...media.conflicts,
   ])
-  const conflicts = merged.conflicts + marked.added
+  const abs = path.resolve(PROJECT_ROOT, relPath)
+  const conflict = docConflict({abs, relPath, ours, base, theirs, textConflicts: merged.conflicts, marked})
+  return {abs, theirs, theirsDir, absImagesDir, diagrams, media, marked, conflict}
+}
 
-  if (conflicts > 0 && !(ctx.interactive ?? Boolean(process.stdin.isTTY))) {
-    const what = [
-      ...(merged.conflicts > 0 ? [`${merged.conflicts} conflit(s) de texte`] : []),
-      ...(marked.marked.length > 0 ? [`${marked.marked.length} média(s) modifié(s) des deux côtés`] : []),
-    ]
-    log.warning2(
-      `[CONFLIT] ${relPath} : ${what.join(', ')} local/Confluence - ignorée (relance \`codoc sync\` en interactif).`,
-    )
-    return {kind: 'skip'}
+/**
+ * Local et Confluence modifiés depuis le dernier sync : merge (cf. planMerge), conflits résolus (cf.
+ * sync-conflicts.ts), puis .md, .drawio et médias écrits en local.
+ */
+async function mergeBothSides(
+  ctx: SyncCtx,
+  f: BothFile,
+  local: string,
+  baseVersion: number | undefined,
+  work: string,
+): Promise<Outcome> {
+  const {client, remote, relPath, imagesDir} = f
+  const rendered = await renderTheirs(f, work)
+  if (baseVersion === undefined) {
+    log.warning2(`${relPath} : version de référence Confluence introuvable - merge sans ancêtre commun.`)
   }
-
-  // Pré-passe : seuls les conflits sont à résoudre, rien n'est écrit.
-  if (ctx.resolveOnly && conflicts === 0) return {kind: 'skip'}
+  const {abs, theirs, theirsDir, absImagesDir, diagrams, media, marked, conflict} = await planMerge(
+    ctx,
+    f,
+    local,
+    baseVersion,
+    work,
+    rendered,
+  )
+  if (conflict && skipUnresolvable(ctx, conflict)) return {kind: 'skip'}
 
   let text = marked.text
   // Médias en conflit pour lesquels la version locale reste (seule ou avec la version Confluence) : à publier.
   let keptMedia = 0
-  if (conflicts > 0) {
-    const inputs = mediaMergeInputs(base, theirs, marked.marked)
-    const resolved = await resolvedText(ctx, {abs, relPath, local, ...inputs, marked, conflicts})
-    if (resolved === undefined || ctx.resolveOnly) return {kind: 'skip'}
-    stageConflicts(marked.marked)
-    const applied = applyMediaChoices(resolved, marked.marked)
-    text = applied.text
-    keptMedia = marked.marked.length - applied.taken.length
+  if (conflict) {
+    const resolved = await applyResolution(ctx, conflict)
+    if (resolved === undefined) return {kind: 'skip'}
+    text = resolved.text
+    keptMedia = resolved.keptMedia
   } else {
     log.success4(`[MERGE] ${relPath} : modifications locales et Confluence fusionnées sans conflit.`)
   }
@@ -283,110 +341,98 @@ async function mergeBothSides(
   return {kind: 'publish'}
 }
 
-/** Un merge a été abandonné pendant la pré-passe : le sync est annulé, aucune doc n'a été modifiée. */
-export class MergeAborted extends Error {
-  constructor(relPath: string) {
-    super(`Merge abandonné : ${relPath}`)
-  }
-}
-
 /**
- * Texte résolu d'une doc en conflit. Application (après la pré-passe) : résolution mémorisée, valable si le merge
- * donne toujours le même texte à marqueurs (sinon doc ignorée). Pré-passe : outil de merge sur un fichier de travail
- * (le .md n'est pas touché), copies Confluence des médias posées le temps de la résolution ; abandon → MergeAborted.
+ * .md local passé par markdown → storage → markdown (cf. roundTripMarkdown). Doc hors des cibles du sync ou
+ * conversion en échec → .md tel quel (le merge reste possible, avec les écarts de forme).
  */
-async function resolvedText(
-  ctx: SyncCtx,
-  p: {
-    abs: string
-    relPath: string
-    local: string
-    base: string
-    theirs: string
-    marked: {text: string; marked: MediaConflict[]}
-    conflicts: number
-  },
-): Promise<string | undefined> {
-  const stored = ctx.resolutions?.get(p.relPath)
-  if (stored && !ctx.resolveOnly) {
-    if (stored.marked === p.marked.text) {
-      log.success4(`[MERGE] ${p.relPath} : conflits résolus appliqués.`)
-      return stored.resolved
-    }
-    log.warning2(`[CONFLIT] ${p.relPath} : la doc ou la page a changé depuis la résolution - ignorée (relance \`codoc sync\`).`)
-    return undefined
-  }
-  stageConflicts(p.marked.marked)
-  ctx.mergeTool ??= await resolveMergeTool()
-  let resolved: string | undefined
+async function roundTripLocal(ctx: SyncCtx, f: BothFile, local: string, writeDir: string): Promise<string> {
+  const {client, envKey, remote, relPath} = f
+  const file = toPosixPath(relPath)
+  const target = [...ctx.codeTargetsByCodocId.values()]
+    .flat()
+    .find((t) => t.env.key === envKey && toPosixPath(t.sourceFile) === file)
+  if (!target) return local
   try {
-    resolved = await resolveConflicts({
-      tool: ctx.mergeTool,
-      absDoc: p.abs,
-      relPath: p.relPath,
-      markedText: p.marked.text,
-      localText: p.local,
-      baseText: p.base,
-      remoteText: p.theirs,
-      conflicts: p.conflicts,
-      onInterrupt: () => discardStaged(p.marked.marked),
-    })
-  } finally {
-    // Copies Confluence reposées au moment d'appliquer la résolution.
-    discardStaged(p.marked.marked)
+    return await roundTripMarkdown(ctx, client, {...target, markdown: local}, remote, writeDir)
+  } catch (error) {
+    log.warning4(`${relPath} : mise en forme Confluence du .md impossible (${(error as Error).message}) - merge sur le .md brut.`)
+    return local
   }
-  if (resolved === undefined) {
-    if (ctx.resolveOnly) throw new MergeAborted(p.relPath)
-    log.itemKept(`Merge abandonné : ${p.relPath} (local et Confluence inchangés)`)
-    return undefined
+}
+
+/** Docs suivies d'une entrée `both` : la page, ou les pages (hors sous-dossiers) du dossier / glob. */
+export function bothDocs(
+  entry: SyncEntry,
+  lock: PageState,
+): Array<{relPath: string; title: string; imagesDir?: string; base: SyncBase; pageId: string}> {
+  if (entry.kind === 'page')
+    return [{relPath: entry.relPath, title: lock.title, imagesDir: entry.imagesDir, base: lock, pageId: lock.confluencePageId}]
+  return (lock.children ?? [])
+    .filter((c) => !c.isFolder)
+    .map((c) => ({
+      relPath: c.sourceFile,
+      title: c.title,
+      imagesDir: entry.imagesDir ? imagesDirForPage(entry.imagesDir, entry.relPath, c.sourceFile) : undefined,
+      base: c,
+      pageId: c.confluencePageId,
+    }))
+}
+
+/** Situation d'une doc `both` suivie : présente des deux côtés, absente des deux, ou supprimée d'un seul côté. */
+export type BothDocCase =
+  | {kind: 'gone'}
+  | {kind: 'present'; remote: ConfluencePage}
+  /** Page supprimée de Confluence : supprimer aussi la doc locale ? (sinon page recréée) */
+  | {kind: 'remoteDeleted'; decision: ConfirmInput}
+  /** .md supprimé en local : supprimer aussi la page ? (sinon doc locale régénérée) */
+  | {kind: 'localDeleted'; remote: ConfluencePage; decision: ConfirmInput}
+
+/**
+ * Classe une doc `both` (`remote` : sa page, absente si supprimée), question comprise : mêmes libellés en pré-passe
+ * et à l'application, la réponse mémorisée est réutilisée. `title` : titre affiché dans la question.
+ */
+export function bothDocCase(
+  remote: ConfluencePage | undefined,
+  localExists: boolean,
+  title: string,
+  relPath: string,
+): BothDocCase {
+  if (!remote) {
+    return localExists
+      ? {kind: 'remoteDeleted', decision: syncDecisions.bothRemoteDeleted(title, relPath)}
+      : {kind: 'gone'}
   }
-  ctx.resolutions?.set(p.relPath, {marked: p.marked.text, resolved})
-  return resolved
+  if (!localExists) return {kind: 'localDeleted', remote, decision: syncDecisions.bothLocalDeleted(title, relPath)}
+  return {kind: 'present', remote}
 }
 
 /**
- * Pré-passe du sync interactif : les conflits de toutes les docs `both` suivies (pages et pages des dossiers) sont
- * résolus avant toute modification, puis appliqués doc par doc. Retourne false si un merge a été abandonné (sync à
- * annuler : rien n'a été modifié).
+ * Pré-passe du sync interactif, comme git : toutes les docs `both` suivies (pages et pages des dossiers) sont analysées,
+ * leurs conflits relevés puis résolus en une fois, avant toute modification ; les résolutions sont ensuite appliquées
+ * doc par doc. Retourne false si la résolution a été abandonnée (sync à annuler : rien n'a été modifié).
  */
 export async function resolveAllConflicts(
   ctx: SyncCtx,
   matched: Array<{entry: SyncEntry; lock: PageState}>,
 ): Promise<boolean> {
   ctx.resolutions = new Map()
-  ctx.resolveOnly = true
+  const pending: PendingConflict[] = []
   try {
     for (const {entry, lock} of matched) {
       if (entry.maintainedIn !== 'both') continue
       const client = await ctx.registry.connect(entry.env)
-      const docs =
-        entry.kind === 'page'
-          ? [{relPath: entry.relPath, imagesDir: entry.imagesDir, base: lock, pageId: lock.confluencePageId}]
-          : (lock.children ?? [])
-              .filter((c) => !c.isFolder)
-              .map((c) => ({
-                relPath: c.sourceFile,
-                imagesDir: entry.imagesDir ? imagesDirForPage(entry.imagesDir, entry.relPath, c.sourceFile) : undefined,
-                base: c,
-                pageId: c.confluencePageId,
-              }))
-      for (const d of docs) {
+      for (const d of bothDocs(entry, lock)) {
         if (!fileExists(path.resolve(PROJECT_ROOT, d.relPath))) continue
-        const remote = await fetchPageOrUndefined(client, d.pageId)
+        const remote = await peekPage(ctx.pages, client, entry.env.key, d.pageId)
         if (!remote) continue
-        await reconcileFile(ctx, client, entry.env.key, remote, d.relPath, d.imagesDir, d.base, lock.publishedAt)
+        const {relPath, imagesDir, base: prev} = d
+        const f = {client, envKey: entry.env.key, remote, relPath, imagesDir, prev, publishedAt: lock.publishedAt}
+        await collectFileConflicts(ctx, pending, f)
       }
     }
-    if (ctx.resolutions.size) {
-      log.blank()
-      log.info0(`Conflits résolus (${ctx.resolutions.size} doc(s)) : mise à jour des docs.`)
-    }
-    return true
-  } catch (error) {
-    if (error instanceof MergeAborted) return false
-    throw error
+    return await resolvePending(ctx, pending)
   } finally {
-    ctx.resolveOnly = false
+    dropStashes(pending)
   }
 }
 
@@ -402,15 +448,16 @@ export async function syncBothPage(ctx: SyncCtx, entry: SyncEntry, lock: PageSta
   const client = await ctx.registry.connect(entry.env)
   const cpid = lock.confluencePageId
   const localExists = fileExists(entry.localPath)
-  const remote = await fetchPageOrUndefined(client, cpid)
+  const remote = await takePage(ctx.pages, client, entry.env.key, cpid)
   const title = remote?.title ?? lock.title
+  const side = bothDocCase(remote, localExists, title, entry.relPath)
 
-  if (!remote && !localExists) {
+  if (side.kind === 'gone') {
     log.warning2(`"${title}" : absente en local et sur Confluence - conservée dans le lock.`)
     return lock
   }
-  if (!remote) {
-    if (await ctx.confirm(syncDecisions.bothRemoteDeleted(title, entry.relPath))) {
+  if (side.kind === 'remoteDeleted') {
+    if (await ctx.confirm(side.decision)) {
       removePath(entry.localPath)
       log.itemCleaned(`Doc locale supprimée : ${entry.relPath}`)
       return null
@@ -418,8 +465,8 @@ export async function syncBothPage(ctx: SyncCtx, entry: SyncEntry, lock: PageSta
     await refreshTargets(ctx, entry)
     return (await publishCode(ctx, entry)) ?? lock
   }
-  if (!localExists) {
-    if (await ctx.confirm(syncDecisions.bothLocalDeleted(title, entry.relPath))) {
+  if (side.kind === 'localDeleted') {
+    if (await ctx.confirm(side.decision)) {
       await deleteRemote(client, lock)
       log.itemDeleted({env: entry.env.key, title})
       return null
@@ -428,16 +475,15 @@ export async function syncBothPage(ctx: SyncCtx, entry: SyncEntry, lock: PageSta
     return pullPageToLocal(ctx, entry, client, cpid)
   }
 
-  const outcome = await reconcileFile(
-    ctx,
+  const outcome = await reconcileFile(ctx, {
     client,
-    entry.env.key,
-    remote,
-    entry.relPath,
-    entry.imagesDir,
-    lock,
-    lock.publishedAt,
-  )
+    envKey: entry.env.key,
+    remote: side.remote,
+    relPath: entry.relPath,
+    imagesDir: entry.imagesDir,
+    prev: lock,
+    publishedAt: lock.publishedAt,
+  })
   if (outcome.kind === 'skip') return lock
   if (outcome.kind === 'synced') {
     return {
@@ -465,18 +511,21 @@ export async function syncBothFolder(ctx: SyncCtx, entry: SyncEntry, lock: PageS
     if (c.isFolder) continue
     const abs = path.resolve(PROJECT_ROOT, c.sourceFile)
     const localExists = fileExists(abs)
-    const remote = await fetchPageOrUndefined(client, c.confluencePageId)
+    const page = await takePage(ctx.pages, client, env.key, c.confluencePageId)
+    // Titre Confluence d'abord, comme la pré-passe : sinon une page renommée reposerait la question déjà répondue.
+    const side = bothDocCase(page, localExists, page?.title ?? c.title, c.sourceFile)
 
-    if (!remote && !localExists) continue // disparue des deux côtés → retirée du lock
-    if (!remote) {
-      if (await ctx.confirm(syncDecisions.bothRemoteDeleted(c.title, c.sourceFile))) {
+    if (side.kind === 'gone') continue // disparue des deux côtés → retirée du lock
+    if (side.kind === 'remoteDeleted') {
+      if (await ctx.confirm(side.decision)) {
         removePath(abs)
         log.itemCleaned(`Doc locale supprimée : ${c.sourceFile}`)
       }
       continue // sinon republiée (nouvelle page) par publishCode
     }
-    if (!localExists) {
-      if (await ctx.confirm(syncDecisions.bothLocalDeleted(c.title, c.sourceFile))) continue // supprimée par publishCode
+    const {remote} = side
+    if (side.kind === 'localDeleted') {
+      if (await ctx.confirm(side.decision)) continue // supprimée par publishCode
       log.itemPulled({env: env.key, title: remote.title, dest: c.sourceFile})
       const md = await renderRemotePageToLocal(client, remote, c.sourceFile, imagesDirOf(c.sourceFile))
       const marks = docSourceMarks(md, imagesDirOf(c.sourceFile), c.sourceFile)
@@ -484,16 +533,15 @@ export async function syncBothFolder(ctx: SyncCtx, entry: SyncEntry, lock: PageS
       continue
     }
 
-    const outcome = await reconcileFile(
-      ctx,
+    const outcome = await reconcileFile(ctx, {
       client,
-      env.key,
+      envKey: env.key,
       remote,
-      c.sourceFile,
-      imagesDirOf(c.sourceFile),
-      c,
-      lock.publishedAt,
-    )
+      relPath: c.sourceFile,
+      imagesDir: imagesDirOf(c.sourceFile),
+      prev: c,
+      publishedAt: lock.publishedAt,
+    })
     if (outcome.kind === 'skip') keepAsIs.set(c.sourceFile, c)
     else if (outcome.kind === 'synced') {
       keepAsIs.set(c.sourceFile, {...c, title: outcome.title, confluenceVersion: outcome.version, ...outcome.marks})
@@ -533,13 +581,16 @@ async function pullNewRemotePages(
     const page = await client.pages.fetchPage(d.id)
     log.itemPulled({env: entry.env.key, title: page.title, dest: sourceFile})
     const md = await renderRemotePageToLocal(client, page, sourceFile, imagesDirOf(sourceFile))
-    keepAsIs.set(sourceFile, {
-      title: page.title,
-      confluencePageId: page.id,
+    keepAsIs.set(
       sourceFile,
-      confluenceUrl: pageUrl(entry.env.baseUrl, entry.env.spaceKey, page.id),
-      ...(page.version !== undefined ? {confluenceVersion: page.version} : {}),
-      ...docSourceMarks(md, imagesDirOf(sourceFile), sourceFile),
-    })
+      makeLockChild({
+        pageId: page.id,
+        title: page.title,
+        sourceFile,
+        url: pageUrl(entry.env.baseUrl, entry.env.spaceKey, page.id),
+        confluenceVersion: page.version,
+        ...docSourceMarks(md, imagesDirOf(sourceFile), sourceFile),
+      }),
+    )
   }
 }

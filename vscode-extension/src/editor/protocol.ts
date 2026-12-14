@@ -9,6 +9,8 @@ export interface PaletteItem {
   text: string;
   /** Bloc (sur ses propres lignes) ou en ligne (au curseur d'un bloc en édition). */
   block: boolean;
+  /** Aperçu : `text` rendu en HTML, comme dans la page (affiché au survol dans la palette). */
+  html?: string;
 }
 
 /** Extension → webview. */
@@ -24,7 +26,9 @@ export type HostMessage =
       /** URI (webview) du dossier du document, pour les images et vidéos relatives du HTML brut. */
       base?: string;
     }
-  | { type: "palette"; items: PaletteItem[] };
+  | { type: "palette"; items: PaletteItem[] }
+  /** Source `.drawio` voisine du PNG `src` (`xml` absent : pas de diagramme), ou diagramme enregistré (`saved`). */
+  | { type: "drawio"; src: string; xml?: string; saved?: boolean };
 
 /** Webview → extension. */
 export type WebviewMessage =
@@ -35,15 +39,22 @@ export type WebviewMessage =
   | { type: "swap"; version: number; first: [number, number]; second: [number, number] }
   | { type: "toggleTask"; version: number; line: number }
   | { type: "move"; version: number; start: number; end: number; to: number }
+  /** Multi-sélection : supprime plusieurs blocs, ou les regroupe avant la ligne `to` (dans l'ordre du document). */
+  | { type: "deleteMany"; version: number; ranges: [number, number][] }
+  | { type: "moveMany"; version: number; ranges: [number, number][]; to: number }
   | { type: "media"; version: number; start: number; end: number; src: string; width?: number; layout?: "center" | "wide" | "full-width" }
   /** Met à jour les sommaires de la page, ou en insère un à la ligne `line` s'il n'y en a pas. */
   | { type: "toc"; version: number; line: number }
   | { type: "openSource"; line: number }
   | { type: "openLink"; href: string }
   | { type: "undo" }
-  | { type: "redo" };
+  | { type: "redo" }
+  /** Lit le `.drawio` voisin du PNG `src` (relatif au document). Ex. `img/Archi.png` → `img/Archi.drawio`. */
+  | { type: "drawioLoad"; src: string }
+  /** Enregistre le diagramme modifié dans draw.io : `.drawio` (XML) et PNG (`png` : data URL). */
+  | { type: "drawioSave"; src: string; xml: string; png: string };
 
 /** Page → plugin IntelliJ (`codocBridge`, cf. CodocVisualEditor.java) : remplacement de lignes ou navigation. */
 export type JavaMessage =
   | { type: "edit"; stamp: number; start: number; end: number; lines: string[] }
-  | Extract<WebviewMessage, { type: "ready" | "openSource" | "openLink" | "undo" | "redo" }>;
+  | Extract<WebviewMessage, { type: "ready" | "openSource" | "openLink" | "undo" | "redo" | "drawioLoad" | "drawioSave" }>;

@@ -18,6 +18,9 @@ test-results/*.xml
 *.log
 npm-debug.log*
 
+# Identifiants (tokens de publication des extensions, cf. scripts/release-extensions.mjs)
+.env-codoc
+
 # OS
 .DS_Store
 Thumbs.db

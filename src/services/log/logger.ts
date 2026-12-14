@@ -1,5 +1,20 @@
-const raw = (text: string): void => console.log(text)
-const warnRaw = (text: string): void => console.warn(text)
+let muted = 0
+const raw = (text: string): void => {
+  if (!muted) console.log(text)
+}
+const warnRaw = (text: string): void => {
+  if (!muted) console.warn(text)
+}
+
+/** Exécute `fn` sans rien afficher (ex. conversion à blanc dont les avertissements seront redits au vrai passage). */
+export async function quietly<T>(fn: () => Promise<T>): Promise<T> {
+  muted++
+  try {
+    return await fn()
+  } finally {
+    muted--
+  }
+}
 
 export const ansi = {
   dim: (s: string) => `\x1b[2m${s}\x1b[0m`,

@@ -1,26 +1,65 @@
-// Tableaux : décoration du rendu, sélection de cellules, barre d'outils, menu contextuel, édition de cellule.
-import { fromCell, toCell } from "../../table-model.js";
-import type { Align, Rect } from "../../table-ops.js";
-import { button, docEl, h, handle, hideFloating, placeAbove, tableBar } from "../dom.js";
-import { closeMenus } from "../palette-ui.js";
-import { editSource, richEdit } from "../rich-edit.js";
+// Tableaux : décoration du rendu, redimensionnement des colonnes, sélection de cellules et barre du tableau.
+// Voir aussi grid.ts (géométrie), cell-edit.ts (édition de cellule), keys.ts (clavier, presse-papiers), menu.ts.
+import { button, docEl, h, handle, placeAbove, tableBar } from "../dom.js";
 import { select } from "../block-select.js";
-import { beginEdit, endEdit, state } from "../state.js";
-import { cleanCellHtml, toMarkdown } from "../serialize.js";
+import { state } from "../state.js";
+import { editCell } from "./cell-edit.js";
 import { ctls, type Pos, type TableCtl, tableOp } from "./ctl.js";
+import { inRect, single } from "./grid.js";
+import { tableActions, tableMenu } from "./menu.js";
 
-const inRect = (r: Rect, p: Pos) => p.row >= r.top && p.row <= r.bottom && p.col >= r.left && p.col <= r.right;
-const single = (r: Rect) => r.top === r.bottom && r.left === r.right;
+/** Largeurs affichées des colonnes, en pixels (mesurées sur une cellule non fusionnée de chaque colonne). */
+function columnWidths(ctl: TableCtl): number[] {
+  return Array.from({ length: ctl.width }, (_, col) => {
+    for (let row = 0; row < ctl.height; row++) {
+      const cell = ctl.cellAt(row, col);
+      if (cell?.colSpan === 1) return cell.getBoundingClientRect().width;
+    }
+    return 80;
+  });
+}
+
+/** Glisser le bord droit de la colonne `col` : aperçu en direct, puis largeurs enregistrées (`data-widths`). */
+function resizeColumn(ctl: TableCtl, col: number, x0: number): void {
+  const widths = columnWidths(ctl);
+  const start = widths[col];
+  const { el } = ctl;
+  let moved = false;
+  const preview = () => {
+    el.querySelector(":scope > colgroup")?.remove();
+    el.prepend(h("colgroup", {}, ...widths.map((w) => {
+      const c = h("col");
+      c.style.width = `${w}px`;
+      return c;
+    })));
+    Object.assign(el.style, { tableLayout: "fixed", width: `${widths.reduce((a, b) => a + b, 0)}px`, minWidth: "0" });
+  };
+  const move = (e: MouseEvent) => {
+    moved = true;
+    widths[col] = Math.max(30, start + e.clientX - x0);
+    preview();
+  };
+  document.body.style.cursor = "col-resize";
+  document.addEventListener("mousemove", move);
+  document.addEventListener(
+    "mouseup",
+    () => {
+      document.removeEventListener("mousemove", move);
+      document.body.style.cursor = "";
+      if (moved) tableOp(ctl, { op: "widths", widths }, state.active?.ctl === ctl ? state.active.anchor : undefined);
+    },
+    { once: true },
+  );
+}
 
 export function decorateTable(ctl: TableCtl): void {
   ctls.push(ctl);
   const { el: table } = ctl;
   table.classList.add("codoc-table");
   const wrap = h("div", { className: "codoc-table-wrap" });
-  const host = ctl.kind === "gfm" ? table : table;
-  host.replaceWith(wrap);
+  table.replaceWith(wrap);
   wrap.append(
-    host,
+    table,
     button("+", "Ajouter une colonne à droite", () => tableOp(ctl, { op: "insertCol", at: ctl.width }), "codoc-table-add codoc-add-col"),
     button("+", "Ajouter une ligne en bas", () => tableOp(ctl, { op: "insertRow", at: ctl.height }, { row: ctl.height, col: 0, edit: true }), "codoc-table-add codoc-add-row"),
   );
@@ -36,9 +75,29 @@ export function decorateTable(ctl: TableCtl): void {
     const cell = (e.target as HTMLElement).closest<HTMLTableCellElement>("td, th");
     return cell && cell.closest("table") === table ? cell : undefined;
   };
-  table.addEventListener("mousedown", (e) => {
+  /** Colonne dont le bord droit est sous le pointeur (redimensionnement). */
+  const edgeAt = (e: MouseEvent): number | undefined => {
     const cell = cellOf(e);
-    if (!cell || state.editing || e.button !== 0) return;
+    const p = cell && ctl.pos(cell);
+    if (!cell || !p) return undefined;
+    const r = cell.getBoundingClientRect();
+    if (r.right - e.clientX <= 5) return p.col + cell.colSpan - 1;
+    return p.col > 0 && e.clientX - r.left <= 3 ? p.col - 1 : undefined;
+  };
+  table.addEventListener("mousemove", (e) => {
+    if (!state.editing && e.buttons === 0) table.style.cursor = edgeAt(e) === undefined ? "" : "col-resize";
+  });
+  table.addEventListener("mousedown", (e) => {
+    const edge = !state.editing && e.button === 0 ? edgeAt(e) : undefined;
+    if (edge !== undefined) {
+      e.preventDefault();
+      e.stopPropagation();
+      resizeColumn(ctl, edge, e.clientX);
+      return;
+    }
+    const cell = cellOf(e);
+    // Ctrl+clic : multi-sélection de blocs (selection.ts), pas de cellule.
+    if (!cell || state.editing || e.button !== 0 || e.ctrlKey || e.metaKey) return;
     const p = ctl.pos(cell);
     if (!p) return;
     // Pas de sélection de texte ni de glisser-déposer natif : le glissé sélectionne des cellules.
@@ -65,7 +124,11 @@ export function decorateTable(ctl: TableCtl): void {
   });
   table.addEventListener("dblclick", (e) => {
     const cell = cellOf(e);
-    if (cell && !state.editing) {
+    if (!state.editing && edgeAt(e) !== undefined) {
+      // Double-clic sur un bord de colonne : largeurs automatiques.
+      e.preventDefault();
+      if (ctl.kind === "html") tableOp(ctl, { op: "widths", widths: undefined });
+    } else if (cell && !state.editing) {
       e.preventDefault();
       e.stopPropagation();
       editCell(ctl, cell);
@@ -100,58 +163,6 @@ export function setActive(ctl: TableCtl, anchor: Pos, focus: Pos = anchor): void
   showTableBar();
 }
 
-function rowsOf(r: Rect) {
-  return Array.from({ length: r.bottom - r.top + 1 }, (_, i) => r.top + i);
-}
-function colsOf(r: Rect) {
-  return Array.from({ length: r.right - r.left + 1 }, (_, i) => r.left + i);
-}
-
-/** Actions possibles sur la sélection courante (barre et menu contextuel). */
-function tableActions(): { label: string; title: string; run: () => void; enabled: boolean; danger?: boolean }[] {
-  const active = state.active;
-  if (!active) return [];
-  const { ctl, rect, anchor } = active;
-  const gfm = ctl.kind === "gfm";
-  const rows = rowsOf(rect);
-  const cols = colsOf(rect);
-  const nRows = rows.length > 1 ? ` (${rows.length})` : "";
-  const nCols = cols.length > 1 ? ` (${cols.length})` : "";
-  const delRows = rows.length < ctl.height && !(gfm && rect.top === 0);
-  return [
-    { label: "＋ Ligne ↑", title: "Insérer une ligne au-dessus", enabled: !(gfm && rect.top === 0), run: () => tableOp(ctl, { op: "insertRow", at: rect.top }, { row: rect.top, col: rect.left }) },
-    { label: "＋ Ligne ↓", title: "Insérer une ligne en dessous", enabled: true, run: () => tableOp(ctl, { op: "insertRow", at: rect.bottom + 1 }, { row: rect.bottom + 1, col: rect.left }) },
-    { label: "＋ Col. ←", title: "Insérer une colonne à gauche", enabled: true, run: () => tableOp(ctl, { op: "insertCol", at: rect.left }, { row: rect.top, col: rect.left }) },
-    { label: "＋ Col. →", title: "Insérer une colonne à droite", enabled: true, run: () => tableOp(ctl, { op: "insertCol", at: rect.right + 1 }, { row: rect.top, col: rect.right + 1 }) },
-    {
-      label: `🗑 Ligne${nRows}`,
-      title: gfm && rect.top === 0 ? "La ligne d'en-tête d'un tableau Markdown ne peut pas être supprimée" : "Supprimer la ou les lignes sélectionnées",
-      enabled: delRows,
-      danger: true,
-      run: () => tableOp(ctl, rows.reverse().map((row) => ({ op: "deleteRow", row })), { row: Math.min(rect.top, ctl.height - rows.length - 1), col: rect.left }),
-    },
-    {
-      label: `🗑 Colonne${nCols}`,
-      title: "Supprimer la ou les colonnes sélectionnées",
-      enabled: cols.length < ctl.width,
-      danger: true,
-      run: () => tableOp(ctl, cols.reverse().map((col) => ({ op: "deleteCol", col })), { row: rect.top, col: Math.min(rect.left, ctl.width - cols.length - 1) }),
-    },
-    {
-      label: "⊞ Fusionner",
-      title: gfm ? "Fusionner les cellules (le tableau passe en HTML, seul format qui le permet)" : "Fusionner les cellules sélectionnées",
-      enabled: !single(rect),
-      run: () => tableOp(ctl, { op: "merge", rect }, { row: rect.top, col: rect.left }),
-    },
-    {
-      label: "⊟ Diviser",
-      title: "Diviser la cellule fusionnée",
-      enabled: ctl.merged(anchor.row, anchor.col),
-      run: () => tableOp(ctl, { op: "split", row: anchor.row, col: anchor.col }, anchor),
-    },
-  ];
-}
-
 export function showTableBar(): void {
   const active = state.active;
   if (!active || state.editing) return;
@@ -165,6 +176,10 @@ export function showTableBar(): void {
       return b;
     }),
     ...count,
+    button("⋯", "Autres actions : en-têtes, alignement, déplacement, couleur de fond, largeurs", (e) => {
+      const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+      tableMenu(active.ctl, r.left, r.bottom + 2);
+    }),
   );
   tableBar.style.display = "flex";
   placeAbove(tableBar, active.ctl.el);
@@ -180,122 +195,6 @@ export function showTableBar(): void {
       tableBar.style.top = `${top + window.scrollY}px`;
     }
   }
-}
-
-export function editCell(ctl: TableCtl, cell: HTMLTableCellElement): void {
-  const p = ctl.pos(cell);
-  if (!p || state.editing) return;
-  const raw = ctl.raw(p.row, p.col);
-  const neighbour = (e: KeyboardEvent): Pos | undefined => {
-    if (e.key === "Enter" && !e.shiftKey) return p.row + 1 < ctl.height ? { row: p.row + 1, col: p.col } : undefined;
-    const index = p.row * ctl.width + p.col + (e.shiftKey ? -1 : 1);
-    return index >= 0 && index < ctl.height * ctl.width ? { row: Math.floor(index / ctl.width), col: index % ctl.width } : undefined;
-  };
-  let next: Pos | undefined;
-  const navigate = (e: KeyboardEvent) => {
-    if (e.key !== "Tab" && !(e.key === "Enter" && !e.shiftKey)) return undefined;
-    next = neighbour(e);
-    return "commit" as const;
-  };
-  const save = (value: string) => {
-    tableOp(ctl, { op: "set", row: p.row, col: p.col, value }, next && { ...next, edit: true });
-  };
-  const afterNoChange = () => {
-    if (!state.editing && next) {
-      const target = ctl.cellAt(next.row, next.col);
-      next = undefined;
-      if (target) editCell(ctl, target);
-    }
-  };
-
-  if (ctl.kind === "gfm" && toCell(toMarkdown(cell, "<br>")) === raw) {
-    richEdit(cell, { br: "<br>", multiline: true, commit: (value) => save(value), navigate, onDone: afterNoChange, markdown: () => plainCell(ctl, cell, p, fromCell(raw)) });
-  } else if (ctl.kind === "html" && !/\n\s*\n/.test(raw)) {
-    richEdit(cell, { br: "<br>", multiline: true, value: () => cleanCellHtml(cell), commit: (value) => save(value), navigate, onDone: afterNoChange });
-  } else {
-    plainCell(ctl, cell, p, ctl.kind === "gfm" ? fromCell(raw) : raw);
-  }
-}
-
-/** Édition du source brut d'une cellule (Markdown ou HTML) quand l'édition en place n'est pas sûre. */
-function plainCell(ctl: TableCtl, cell: HTMLTableCellElement, p: Pos, source: string): void {
-  beginEdit();
-  hideFloating();
-  const rendered = cell.innerHTML;
-  cell.textContent = source;
-  cell.contentEditable = "plaintext-only";
-  cell.classList.add("codoc-cell-editing");
-  cell.focus();
-  getSelection()?.selectAllChildren(cell);
-  let done = false;
-  const finish = (save: boolean) => {
-    if (done) return;
-    done = true;
-    cell.contentEditable = "false";
-    cell.classList.remove("codoc-cell-editing");
-    const text = cell.innerText.replace(/\n$/, "");
-    if (save && text !== source) return tableOp(ctl, { op: "set", row: p.row, col: p.col, value: ctl.kind === "gfm" ? text : text.trim() }, p);
-    endEdit();
-    cell.innerHTML = rendered;
-  };
-  cell.addEventListener("blur", () => finish(true), { once: true });
-  cell.addEventListener("keydown", (e) => {
-    e.stopPropagation();
-    if (e.key === "Escape") {
-      e.preventDefault();
-      finish(false);
-    } else if ((e.key === "Enter" && (e.ctrlKey || !e.shiftKey) && ctl.kind === "gfm") || (e.key === "Enter" && e.ctrlKey)) {
-      e.preventDefault();
-      finish(true);
-    }
-  });
-}
-
-function tableMenu(ctl: TableCtl, x: number, y: number): void {
-  closeMenus();
-  if (!state.active) return;
-  const { anchor } = state.active;
-  const item = (label: string, run: () => void, enabled = true, title = "") =>
-    h("button", {
-      className: "codoc-menu-item",
-      type: "button",
-      textContent: label,
-      title,
-      disabled: !enabled,
-      onclick: () => {
-        closeMenus();
-        run();
-      },
-    });
-  const sep = () => h("hr");
-  const cell = ctl.cellAt(anchor.row, anchor.col);
-  const gfm = ctl.kind === "gfm";
-  const align = (label: string, value: Align) => item(label, () => tableOp(ctl, { op: "align", col: anchor.col, align: value }, anchor));
-  const menu = (state.menuEl = h(
-    "div",
-    { className: "codoc-menu" },
-    item("Modifier la cellule", () => cell && editCell(ctl, cell)),
-    sep(),
-    ...tableActions().map((a) => item(a.label.replace(/^[＋🗑⊞⊟] /u, (m) => m), a.run, a.enabled, a.title)),
-    ...(gfm
-      ? [
-          sep(),
-          item("Monter la ligne", () => tableOp(ctl, { op: "moveRow", row: anchor.row, to: anchor.row - 1 }, { row: anchor.row - 1, col: anchor.col }), anchor.row > 1),
-          item("Descendre la ligne", () => tableOp(ctl, { op: "moveRow", row: anchor.row, to: anchor.row + 1 }, { row: anchor.row + 1, col: anchor.col }), anchor.row > 0 && anchor.row < ctl.height - 1),
-          sep(),
-          align("Aligner à gauche", "left"),
-          align("Centrer", "center"),
-          align("Aligner à droite", "right"),
-          align("Alignement par défaut", null),
-        ]
-      : []),
-    sep(),
-    item("Modifier le source du tableau", () => editSource(ctl.box, ctl.range)),
-  ));
-  document.body.append(menu);
-  const { offsetWidth: w, offsetHeight: hgt } = menu;
-  menu.style.left = `${Math.min(x, window.innerWidth - w - 4) + window.scrollX}px`;
-  menu.style.top = `${Math.min(y, window.innerHeight - hgt - 4) + window.scrollY}px`;
 }
 
 /** Écouteur global : un clic hors du tableau, de sa barre et du menu efface la sélection de cellules. */

@@ -17,4 +17,10 @@ En CI, codoc échoue dès le départ en listant tout ce qui manque. → [Intégr
 
 `pull` et `publish` marchent aussi **sans `codoc.yaml`**, ou vers un Confluence qui n'y est pas déclaré : c'est alors une commande ponctuelle, qui ne modifie ni `codoc.yaml` ni `codoc.lock`. Si `codoc.yaml` existe, codoc propose d'y ajouter l'environnement.
 
+Identifiants d'une commande ponctuelle, dans l'ordre :
+
+1. `CONFLUENCE_<CLÉ>_USERNAME` / `CONFLUENCE_<CLÉ>_API_TOKEN`, propres au domaine (`<CLÉ>` = sous-domaine, ex. `CONFLUENCE_ACME_USERNAME` pour `acme.atlassian.net`), utilisés sans question ;
+2. `CONFLUENCE_USERNAME` / `CONFLUENCE_API_KEY`, les identifiants par défaut : codoc demande s'il faut les utiliser (non → saisie, sans sauvegarde) ;
+3. sinon, saisie en console, puis sauvegarde proposée sous `CONFLUENCE_USERNAME` / `CONFLUENCE_API_KEY` (`.env-codoc` du projet ou `~/.env-codoc`).
+
 Même chose avec `--no-in-config` : le fichier et la page existent, mais la doc n'est pas suivie.

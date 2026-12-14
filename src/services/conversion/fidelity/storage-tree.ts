@@ -4,6 +4,7 @@
 import {decodeHtmlEntities} from '../shared/xml-escaping.js'
 import {emoticonIdentity} from '../shared/emoticons.js'
 import {isPlainSection} from '../shared/layouts.js'
+import {canonicalHighlight} from '../shared/table-compact.js'
 
 export interface XElement {
   type: 'el'
@@ -201,7 +202,7 @@ function normalizeAttrs(name: string, attrs: Record<string, string>): Record<str
   const out: Record<string, string> = {}
   for (const [k, raw] of Object.entries(attrs)) {
     if (VOLATILE_ATTRS.has(k) || DERIVED_ATTRS.has(k)) continue
-    const v = k === 'style' ? normalizeStyle(raw) : raw.trim()
+    const v = k === 'style' ? normalizeStyle(raw) : k === 'data-highlight-colour' ? canonicalHighlight(raw) : raw.trim()
     if (k === 'style' && !v) continue
     if (DEFAULT_ATTRS[name]?.[k] === v) continue
     out[k] = v

@@ -7,34 +7,25 @@
 // Page → Java : `codocBridge(json)` (JBCefJSQuery) avec `{ type: "ready" | "openSource" | "openLink", href? }`.
 import { renderJiraIssue } from "../jira/jira-issue-view.js";
 import type { JiraHostMessage, JiraViewMessage } from "../jira/protocol.js";
+import { javaBridge, provideVsCodeApi, resolveUrl, setCodocHost } from "./bridge.js";
 import { applyThemeCss } from "./theme.js";
+
+interface JiraHost {
+  setText(text: string): void;
+  init(options: { base?: string; css?: string }): void;
+}
 
 let text = "";
 let base = "";
-const queue: string[] = [];
 
-const toJava = (message: JiraViewMessage) => {
-  const json = JSON.stringify(message);
-  if (window.codocBridge) window.codocBridge(json);
-  else queue.push(json);
-};
-window.codocBridgeReady = () => queue.splice(0).forEach((json) => window.codocBridge!(json));
+const toJava = javaBridge<JiraViewMessage>();
 
 function render(): void {
-  const html = renderJiraIssue(text, {
-    resolveImage(src) {
-      if (!base) return undefined;
-      try {
-        return new URL(src, base).toString();
-      } catch {
-        return undefined;
-      }
-    },
-  });
+  const html = renderJiraIssue(text, { resolveImage: (src) => resolveUrl(base, src) });
   window.postMessage({ type: "render", html } satisfies JiraHostMessage, "*");
 }
 
-window.codocHost = {
+setCodocHost<JiraHost>({
   setText(next) {
     text = next.replace(/\r\n/g, "\n");
     render();
@@ -46,8 +37,6 @@ window.codocHost = {
       if (text) render();
     }
   },
-};
-
-(window as unknown as { acquireVsCodeApi(): { postMessage(message: JiraViewMessage): void } }).acquireVsCodeApi = () => ({
-  postMessage: toJava,
 });
+
+provideVsCodeApi(toJava);

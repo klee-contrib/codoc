@@ -4,6 +4,7 @@
 //
 // Grille : `grid[r][c]` est l'objet cellule qui couvre la position ; une cellule fusionnée est le même objet sur toute
 // sa zone, ses `colspan` / `rowspan` se déduisent de son étendue à l'écriture.
+import { parseWidths } from "../../../src/services/conversion/shared/table-compact.js";
 import type { TableModel } from "./table-model.js";
 import type { Rect, TableOp } from "./table-ops.js";
 
@@ -225,9 +226,28 @@ function normalize(table: HtmlTable): void {
   for (let c = (grid[0]?.length ?? 0) - 1; c > 0; c--) {
     if (grid.every((row) => row[c] === row[c - 1])) {
       grid.forEach((row) => row.splice(c, 1));
-      table.colgroup = spliceCols(table.colgroup, grid[0].length + 1, c, 1);
+      spliceColumns(table, grid[0].length + 1, c, 1);
     }
   }
+}
+
+/** Largeurs de colonnes (`<colgroup>` ou forme compacte `data-widths`) suivant l'ajout (largeur de la voisine) / le retrait d'une colonne. */
+function spliceColumns(table: HtmlTable, width: number, at: number, remove: number): void {
+  table.colgroup = spliceCols(table.colgroup, width, at, remove);
+  table.open = editWidths(table.open, width, (w) => w.splice(at, remove, ...(remove ? [] : [w[Math.max(0, at - 1)]])));
+}
+
+/**
+ * `data-widths` modifié par `edit` s'il décrit bien `width` colonnes (sinon inchangé).
+ * Ex. `editWidths(open, 2, (w) => w.splice(1, 0, w[0]))` : `<table data-widths="100 200">` → `<table data-widths="100 100 200">`
+ */
+function editWidths(open: string, width: number, edit: (widths: string[]) => void): string {
+  return open.replace(/(\sdata-widths=")([^"]*)"/i, (whole, attr: string, value: string) => {
+    const widths = parseWidths(value);
+    if (widths.length !== width) return whole;
+    edit(widths);
+    return `${attr}${widths.join(" ")}"`;
+  });
 }
 
 /** Retire (`remove`) ou ajoute (`remove` = 0) une `<col>` du colgroup s'il décrit bien `width` colonnes. */
@@ -236,6 +256,54 @@ function spliceCols(colgroup: string, width: number, at: number, remove: number)
   if (!cols || cols.length !== width) return colgroup;
   cols.splice(at, remove, ...(remove ? [] : ["<col />"]));
   return colgroup.replace(/<colgroup\b([^>]*)>[\s\S]*<\/colgroup>/i, `<colgroup$1>${cols.join("")}</colgroup>`);
+}
+
+/** Attributs avec `name` remplacé, ou retiré (`undefined`). Ex. `withAttr(' class="x"', "data-bg", "#fff")` → ` class="x" data-bg="#fff"` */
+function withAttr(attrs: string, name: string, value: string | undefined): string {
+  const without = attrs.replace(new RegExp(`\\s+${name}\\s*=\\s*(?:"[^"]*"|'[^']*'|[^\\s>]+)`, "i"), "");
+  return value === undefined ? without : `${without} ${name}="${value}"`;
+}
+
+/** Attributs avec la propriété CSS `prop` du `style` remplacée, ou retirée (`undefined`). */
+function withStyle(attrs: string, prop: string, value: string | undefined): string {
+  const style = attrs.match(/\sstyle\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
+  const rules = (style?.[1] ?? style?.[2] ?? "")
+    .split(";")
+    .map((r) => r.trim())
+    .filter((r) => r && r.split(":")[0].trim().toLowerCase() !== prop);
+  if (value !== undefined) rules.push(`${prop}: ${value}`);
+  return withAttr(attrs, "style", rules.length ? `${rules.join("; ")};` : undefined);
+}
+
+/** Remplace partout dans la grille une cellule (partagée par sa zone fusionnée) par `next`. */
+function replaceCell(grid: HtmlCell[][], cell: HtmlCell, next: HtmlCell): void {
+  grid.forEach((row) => row.forEach((c, i) => c === cell && (row[i] = next)));
+}
+
+/** Cellules distinctes touchées par un rectangle. */
+function cellsIn(grid: HtmlCell[][], rect: Rect): HtmlCell[] {
+  const out = new Set<HtmlCell>();
+  for (let r = rect.top; r <= Math.min(rect.bottom, grid.length - 1); r++) for (let c = rect.left; c <= Math.min(rect.right, (grid[r]?.length ?? 0) - 1); c++) out.add(grid[r][c]);
+  return [...out];
+}
+
+/** Ligne et colonne d'en-tête : toutes leurs cellules sont des `<th>`. */
+export function htmlHeaders(table: HtmlTable): { row: boolean; col: boolean } {
+  const { grid } = table;
+  return { row: !!grid[0]?.every((c) => c.tag === "th"), col: grid.length > 0 && grid.every((row) => row[0]?.tag === "th") };
+}
+
+const retag = (cell: HtmlCell, tag: "td" | "th"): HtmlCell =>
+  cell.tag === tag ? cell : { ...cell, tag, attrs: cell.attrs.replace(/\bconfluenceT[dh]\b/, tag === "th" ? "confluenceTh" : "confluenceTd") };
+
+/** Déplace une valeur de `data-widths` / une `<col>` du colgroup avec sa colonne. */
+function moveColumnWidths(table: HtmlTable, width: number, from: number, to: number): void {
+  table.open = editWidths(table.open, width, (w) => w.splice(to, 0, ...w.splice(from, 1)));
+  const cols = table.colgroup.match(/<col\b[^>]*>/gi);
+  if (cols?.length === width) {
+    cols.splice(to, 0, ...cols.splice(from, 1));
+    table.colgroup = table.colgroup.replace(/<colgroup\b([^>]*)>[\s\S]*<\/colgroup>/i, `<colgroup$1>${cols.join("")}</colgroup>`);
+  }
 }
 
 const clone = (table: HtmlTable): HtmlTable => ({
@@ -284,13 +352,13 @@ export function applyHtmlTableOp(source: HtmlTable, op: TableOp): HtmlTable | un
         const right = row[at];
         row.splice(at, 0, left && left === right ? left : emptyCell((left ?? right)?.tag));
       });
-      table.colgroup = spliceCols(table.colgroup, width, at, 0);
+      spliceColumns(table, width, at, 0);
       break;
     }
     case "deleteCol":
       if (width <= 1 || op.col >= width) return undefined;
       grid.forEach((row) => row.splice(op.col, 1));
-      table.colgroup = spliceCols(table.colgroup, width, op.col, 1);
+      spliceColumns(table, width, op.col, 1);
       break;
     case "merge": {
       const { top, left, bottom, right } = op.rect;
@@ -305,9 +373,54 @@ export function applyHtmlTableOp(source: HtmlTable, op: TableOp): HtmlTable | un
       for (let r = top; r <= bottom; r++) for (let c = left; c <= right; c++) grid[r][c] = keeper;
       break;
     }
-    case "align":
-    case "moveRow":
-      return undefined; // propres aux tableaux GFM
+    case "align": {
+      if (op.col >= width) return undefined;
+      for (const cell of cellsIn(grid, { top: 0, bottom: height - 1, left: op.col, right: op.col })) {
+        replaceCell(grid, cell, { ...cell, attrs: withStyle(cell.attrs, "text-align", op.align ?? undefined) });
+      }
+      break;
+    }
+    case "moveRow": {
+      if (!grid[op.row] || !grid[op.to] || op.row === op.to) return undefined;
+      // Pas de cellule fusionnée verticalement entre les deux positions : la ligne se déplace d'un bloc.
+      const [lo, hi] = [Math.min(op.row, op.to), Math.max(op.row, op.to)];
+      for (let r = lo; r <= hi; r++) if (grid[r].some((cell, c) => grid[r - 1]?.[c] === cell || grid[r + 1]?.[c] === cell)) return undefined;
+      grid.splice(op.to, 0, ...grid.splice(op.row, 1));
+      table.rowAttrs.splice(op.to, 0, ...table.rowAttrs.splice(op.row, 1));
+      break;
+    }
+    case "moveCol": {
+      if (op.col >= width || op.to < 0 || op.to >= width || op.col === op.to) return undefined;
+      const [lo, hi] = [Math.min(op.col, op.to), Math.max(op.col, op.to)];
+      if (grid.some((row) => row.some((cell, c) => c >= lo && c <= hi && (row[c - 1] === cell || row[c + 1] === cell)))) return undefined;
+      grid.forEach((row) => row.splice(op.to, 0, ...row.splice(op.col, 1)));
+      moveColumnWidths(table, width, op.col, op.to);
+      break;
+    }
+    case "header": {
+      const flags = htmlHeaders(table);
+      flags[op.axis] = op.on;
+      grid.forEach((row, r) =>
+        row.forEach((cell, c) => {
+          if ((r > 0 && c > 0) || !isOrigin(grid, r, c)) return;
+          replaceCell(grid, cell, retag(cell, (flags.row && r === 0) || (flags.col && c === 0) ? "th" : "td"));
+        }),
+      );
+      // Plus de ligne d'en-tête : la section `thead` rejoint le corps du tableau.
+      if (!flags.row && table.sections[0] === "thead") {
+        const body = table.sections.find((s) => s !== "thead") || "tbody";
+        table.sections = table.sections.map((s) => (s === "thead" ? body : s));
+      }
+      break;
+    }
+    case "widths":
+      if (op.widths && op.widths.length !== width) return undefined;
+      table.open = table.open.replace(/^<table\b([^>]*)>/i, (_, attrs: string) => `<table${withAttr(attrs, "data-widths", op.widths?.map((w) => Math.max(20, Math.round(w))).join(" "))}>`);
+      table.colgroup = "";
+      break;
+    case "bg":
+      for (const cell of cellsIn(grid, op.rect)) replaceCell(grid, cell, { ...cell, attrs: withAttr(cell.attrs, "data-bg", op.color) });
+      break;
     case "split": {
       const cell = grid[op.row]?.[op.col];
       if (!cell) return undefined;

@@ -75,6 +75,10 @@ export const toCell = (text: string): string =>
 /** Cellule Markdown → texte à éditer (inverse de `toCell`). */
 export const fromCell = (cell: string): string => cell.replace(/<br\s*\/?>/gi, "\n");
 
+/** L'opération exige-t-elle le format HTML (le Markdown n'a ni fusion, ni largeurs, ni fonds, ni colonne d'en-tête) ? */
+export const needsHtml = (op: TableOp): boolean =>
+  op.op === "merge" || op.op === "widths" || op.op === "bg" || (op.op === "header" && (op.axis === "col" ? op.on : !op.on));
+
 /** Applique une opération (copie) ; undefined si elle est impossible (dernière colonne, en-tête…). */
 export function applyTableOp(model: TableModel, op: TableOp): TableModel | undefined {
   const rows = model.rows.map((r) => [...r]);
@@ -113,9 +117,22 @@ export function applyTableOp(model: TableModel, op: TableOp): TableModel | undef
       rows.splice(op.to, 0, row);
       break;
     }
+    case "moveCol": {
+      if (op.col >= width || op.to < 0 || op.to >= width) return undefined;
+      const [align] = aligns.splice(op.col, 1);
+      aligns.splice(op.to, 0, align);
+      rows.forEach((r) => r.splice(op.to, 0, ...r.splice(op.col, 1)));
+      break;
+    }
+    case "header":
+      // Ligne d'en-tête toujours présente, jamais de colonne d'en-tête : le reste passe par le HTML.
+      if (needsHtml(op)) return undefined;
+      break;
     case "merge":
     case "split":
-      return undefined; // pas de cellules fusionnées en Markdown : cf. `applyTableOps`
+    case "widths":
+    case "bg":
+      return undefined; // pas de fusion, largeur ni fond en Markdown : cf. `applyTableOps`
   }
   return { prefix: model.prefix, aligns, rows };
 }

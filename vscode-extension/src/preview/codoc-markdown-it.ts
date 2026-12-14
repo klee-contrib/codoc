@@ -10,6 +10,7 @@ import { atlassianEmojiGlyph, isAtlassianEmoji } from "../../../src/services/con
 import { LAYOUT_CELL_COUNTS } from "../../../src/services/conversion/shared/layouts.js";
 import { BLOCK_WIDTH_SUFFIX_PATTERN } from "../../../src/services/conversion/shared/block-width.js";
 import { RICH_BODY_MARKERS_PATTERN } from "../../../src/services/conversion/shared/macro-types.js";
+import { highlightHex, parseWidths, widthPx } from "../../../src/services/conversion/shared/table-compact.js";
 
 /** Panneau reconnu sur un `blockquote_open` / `blockquote_close`. */
 interface PanelMeta {
@@ -86,7 +87,7 @@ export function codocMarkdownIt(md: MarkdownIt): MarkdownIt {
     const content = tokens[idx].content;
     const comment = content.trim().match(COMMENT_RE);
     if (comment) return renderComment(comment, env as CodocEnv, esc) ?? defaultHtmlBlock(tokens, idx, options, env, self);
-    return defaultHtmlBlock(tokens, idx, options, env, self).replace(UNHANDLED_MACRO, (m, b64) => labelMacro(m, b64, esc));
+    return viewTables(defaultHtmlBlock(tokens, idx, options, env, self)).replace(UNHANDLED_MACRO, (m, b64) => labelMacro(m, b64, esc));
   };
   const defaultHtmlInline = md.renderer.rules.html_inline!;
   md.renderer.rules.html_inline = (tokens, idx, options, env, self) =>
@@ -150,6 +151,24 @@ function wideHrs(state: StateCore): void {
 // ─── Blocs HTML ──────────────────────────────────────────────────────────────
 
 const UNHANDLED_MACRO = /<div data-confluence-macro="([A-Za-z0-9+/=]+)"/g;
+
+/**
+ * Forme compacte des tableaux rendue à l'écran (le source n'est pas modifié) : `data-widths` → `<colgroup>`,
+ * `data-bg` → couleur de fond. Ajouts marqués `data-codoc-view`, retirés à la sérialisation (cf. `cleanCellHtml`).
+ * Ex. `<table data-widths="226 50.5">` → `<table data-widths="226 50.5"><colgroup data-codoc-view><col style="width:226px">…`
+ */
+export function viewTables(html: string): string {
+  if (!/\sdata-(?:widths|bg)="/.test(html)) return html;
+  return html
+    .replace(/<table\b[^>]*?\sdata-widths="([^"]*)"[^>]*>/gi, (open, widths: string) => {
+      const cols = parseWidths(widths).map((w) => `<col style="width:${widthPx(w)}px">`);
+      return `${open}<colgroup data-codoc-view>${cols.join("")}</colgroup>`;
+    })
+    .replace(/<(td|th)\b([^>]*?)\sdata-bg="([^"]*)"([^>]*)>/gi, (tag, name: string, before: string, value: string, after: string) => {
+      const hex = highlightHex(value);
+      return !hex || /\sstyle=/i.test(before + after) ? tag : `<${name}${before} data-bg="${value}"${after} style="background-color:${hex}" data-codoc-view>`;
+    });
+}
 
 /** Ajoute le nom de la macro (décodé du XML base64) pour l'afficher en CSS. */
 function labelMacro(match: string, b64: string, esc: (s: string) => string): string {

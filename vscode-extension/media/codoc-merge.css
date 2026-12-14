@@ -1,0 +1,244 @@
+/* Éditeur de merge codoc (cf. src/merge/merge-view.ts, merge-list-view.ts). Toujours sombre : palette fixe, remplacée
+   par les couleurs du thème VS Code (--vscode-*) quand celui-ci est sombre. */
+:root {
+  color-scheme: dark;
+  --merge-fg: #cccccc;
+  --merge-muted: #9d9d9d;
+  --merge-bg: #1e1e1e;
+  --merge-border: rgba(255, 255, 255, 0.12);
+  --merge-surface: #252526;
+  --merge-btn-bg: #3a3d41;
+  --merge-btn-fg: #cccccc;
+  --merge-btn-hover: #45494e;
+  --merge-primary-bg: #0e639c;
+  --merge-primary-fg: #ffffff;
+  --merge-local: rgba(64, 200, 174, 0.5);
+  --merge-remote: rgba(64, 166, 255, 0.5);
+  --merge-removed: rgba(255, 0, 0, 0.2);
+  --merge-added: rgba(155, 185, 85, 0.2);
+  --merge-todo: #cca700;
+  --merge-done: #73c991;
+  --merge-link: #3794ff;
+  --merge-select: rgba(14, 99, 156, 0.45);
+  /* Composants codoc (codoc-preview.css) lisibles sur fond sombre. */
+  --codoc-info: #579dff;
+  --codoc-info-bg: rgba(87, 157, 255, 0.14);
+  --codoc-success: #4bce97;
+  --codoc-success-bg: rgba(75, 206, 151, 0.14);
+  --codoc-warning: #f5cd47;
+  --codoc-warning-bg: rgba(245, 205, 71, 0.14);
+  --codoc-error: #f87168;
+  --codoc-error-bg: rgba(248, 113, 104, 0.14);
+  --codoc-note: #9f8fef;
+  --codoc-note-bg: rgba(159, 143, 239, 0.16);
+  --codoc-border: rgba(255, 255, 255, 0.18);
+  --codoc-muted: #9d9d9d;
+}
+body.vscode-dark,
+body.vscode-high-contrast:not(.vscode-high-contrast-light) {
+  --merge-fg: var(--vscode-foreground, #cccccc);
+  --merge-muted: var(--vscode-descriptionForeground, #9d9d9d);
+  --merge-bg: var(--vscode-editor-background, #1e1e1e);
+  --merge-border: var(--vscode-panel-border, rgba(255, 255, 255, 0.12));
+  --merge-surface: var(--vscode-sideBar-background, #252526);
+  --merge-btn-bg: var(--vscode-button-secondaryBackground, #3a3d41);
+  --merge-btn-fg: var(--vscode-button-secondaryForeground, #cccccc);
+  --merge-btn-hover: var(--vscode-button-secondaryHoverBackground, #45494e);
+  --merge-primary-bg: var(--vscode-button-background, #0e639c);
+  --merge-primary-fg: var(--vscode-button-foreground, #ffffff);
+  --merge-local: var(--vscode-merge-currentHeaderBackground, rgba(64, 200, 174, 0.5));
+  --merge-remote: var(--vscode-merge-incomingHeaderBackground, rgba(64, 166, 255, 0.5));
+  --merge-removed: var(--vscode-diffEditor-removedLineBackground, rgba(255, 0, 0, 0.2));
+  --merge-added: var(--vscode-diffEditor-insertedLineBackground, rgba(155, 185, 85, 0.2));
+  --merge-todo: var(--vscode-editorWarning-foreground, #cca700);
+  --merge-done: var(--vscode-testing-iconPassed, #73c991);
+  --merge-link: var(--vscode-textLink-foreground, #3794ff);
+  --merge-select: var(--vscode-list-activeSelectionBackground, rgba(14, 99, 156, 0.45));
+}
+
+body {
+  margin: 0;
+  padding: 0 12px 40px;
+  color: var(--merge-fg);
+  background: var(--merge-bg);
+  font-family: var(--vscode-font-family, -apple-system, "Segoe UI", sans-serif);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* Barre d'outils et titres des colonnes, fixés en haut. */
+.merge-bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin: 0 -12px 0;
+  padding: 0 12px;
+  background: var(--merge-bg);
+  border-bottom: 1px solid var(--merge-border);
+}
+.merge-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 0; }
+.merge-spacer { flex: 1; }
+.merge-modes { display: inline-flex; border: 1px solid var(--merge-border); border-radius: 4px; overflow: hidden; }
+.merge-mode { border: none; padding: 3px 10px; background: transparent; color: var(--merge-fg); cursor: pointer; font: inherit; font-size: 13px; }
+.merge-mode.active { background: var(--merge-primary-bg); color: var(--merge-primary-fg); }
+.merge-count { color: var(--merge-todo); font-weight: 600; font-size: 13px; }
+.merge-count.done { color: var(--merge-done); }
+
+.merge-btn {
+  border: none;
+  border-radius: 3px;
+  padding: 3px 10px;
+  background: var(--merge-btn-bg);
+  color: var(--merge-btn-fg);
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+}
+.merge-btn:hover { background: var(--merge-btn-hover); }
+.merge-btn.primary { background: var(--merge-primary-bg); color: var(--merge-primary-fg); }
+.merge-btn.primary:hover { filter: brightness(1.1); }
+
+/* Grille : local | résultat | Confluence (comme l'outil de merge d'IntelliJ). */
+.merge-columns, .merge-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1fr); }
+.merge-columns > div { padding: 4px 10px; font-size: 12px; font-weight: 600; }
+.merge-columns .local { background: var(--merge-local); }
+.merge-columns .result { text-align: center; background: var(--merge-surface); }
+.merge-columns .remote { background: var(--merge-remote); text-align: right; }
+
+.merge-doc { border-bottom: 1px solid var(--merge-border); }
+.merge-none { color: var(--merge-muted); }
+.merge-cell { min-width: 0; border-left: 1px solid var(--merge-border); }
+.merge-cell:last-child { border-right: 1px solid var(--merge-border); }
+.merge-cell.result { background: var(--merge-surface); }
+
+/* Parties communes : identiques dans les trois colonnes, estompées. */
+.merge-row.common { opacity: 0.55; }
+.merge-row.common:hover { opacity: 0.8; }
+.merge-fold > summary {
+  padding: 2px 10px;
+  cursor: pointer;
+  color: var(--merge-muted);
+  font-size: 12px;
+  text-align: center;
+  border-left: 1px solid var(--merge-border);
+  border-right: 1px solid var(--merge-border);
+  background: var(--merge-surface);
+}
+
+.merge-source {
+  margin: 0;
+  padding: 4px 0;
+  font-family: var(--vscode-editor-font-family, Consolas, monospace);
+  font-size: var(--vscode-editor-font-size, 13px);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: transparent;
+}
+.merge-line { padding: 0 8px; min-height: 1.5em; }
+.merge-line.removed { background: var(--merge-removed); }
+.merge-line.added { background: var(--merge-added); }
+.merge-empty { padding: 6px 10px; color: var(--merge-muted); font-style: italic; }
+
+/* Conflits : une ligne de la grille encadrée, côtés teintés, résultat au milieu. */
+.merge-row.merge-conflict {
+  margin: 6px 0;
+  outline: 2px solid var(--merge-todo);
+  outline-offset: -1px;
+  scroll-margin-top: 90px;
+}
+.merge-row.merge-conflict.resolved { outline-color: var(--merge-border); outline-width: 1px; }
+.merge-conflict .merge-cell.local { background: color-mix(in srgb, var(--merge-local) 35%, transparent); }
+.merge-conflict .merge-cell.remote { background: color-mix(in srgb, var(--merge-remote) 35%, transparent); }
+.merge-conflict.resolved .merge-cell.local:not(.taken),
+.merge-conflict.resolved .merge-cell.remote:not(.taken) { opacity: 0.45; }
+.merge-cell-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+  padding: 3px 8px;
+  border-bottom: 1px solid var(--merge-border);
+  font-size: 12px;
+}
+.merge-cell.local .merge-cell-head { background: var(--merge-local); justify-content: space-between; }
+.merge-cell.remote .merge-cell-head { background: var(--merge-remote); justify-content: space-between; }
+.merge-cell-label { font-weight: 600; }
+.merge-arrow {
+  border: 1px solid var(--merge-border);
+  border-radius: 3px;
+  padding: 0 8px;
+  background: var(--merge-bg);
+  color: var(--merge-fg);
+  cursor: pointer;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.merge-arrow:hover { background: var(--merge-btn-hover); }
+.merge-arrow.active { background: var(--merge-primary-bg); color: var(--merge-primary-fg); border-color: transparent; }
+.merge-conflict-title { font-weight: 600; }
+.merge-badge { font-size: 11px; padding: 0 6px; border-radius: 3px; }
+.merge-badge.todo { color: var(--merge-todo); border: 1px solid var(--merge-todo); }
+.merge-badge.done { color: var(--merge-done); border: 1px solid var(--merge-done); }
+.merge-actions { margin-left: auto; display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.merge-actions .merge-btn { padding: 1px 8px; font-size: 12px; }
+.merge-base-label { padding: 4px 10px 0; color: var(--merge-muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.03em; }
+.merge-base { opacity: 0.6; }
+
+.merge-rendered { padding: 4px 12px; overflow-x: auto; }
+.merge-rendered > :first-child { margin-top: 0; }
+.merge-rendered > :last-child { margin-bottom: 0; }
+.merge-rendered img { max-width: 100%; }
+.merge-rendered table { border-collapse: collapse; margin: 8px 0; }
+.merge-rendered th, .merge-rendered td { padding: 4px 10px; border: 1px solid var(--codoc-border, var(--merge-border)); vertical-align: top; }
+.merge-rendered th { background: var(--merge-surface); text-align: left; }
+.merge-rendered pre { padding: 8px 10px; background: var(--merge-surface); border-radius: 3px; overflow-x: auto; }
+
+.merge-edit { padding: 8px 10px; }
+.merge-edit textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 6px 8px;
+  color: var(--vscode-input-foreground, inherit);
+  background: var(--vscode-input-background, transparent);
+  border: 1px solid var(--vscode-input-border, var(--merge-border));
+  font-family: var(--vscode-editor-font-family, Consolas, monospace);
+  font-size: var(--vscode-editor-font-size, 13px);
+  resize: vertical;
+}
+.merge-edit-buttons { display: flex; gap: 6px; margin-top: 6px; }
+
+/* Fenêtre étroite : les trois colonnes s'empilent (local, résultat, Confluence). */
+/* Liste des docs en conflit (première page, cf. merge-list-view.ts). */
+.merge-list-title { font-weight: 600; }
+.merge-list-main { padding-top: 12px; }
+.merge-list { width: 100%; border-collapse: collapse; font-size: 13px; }
+.merge-list th {
+  text-align: left;
+  font-weight: 600;
+  font-size: 12px;
+  color: var(--merge-muted);
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--merge-border);
+}
+.merge-list td { padding: 6px 10px; border-bottom: 1px solid var(--merge-border); vertical-align: middle; }
+.merge-list-row { cursor: default; user-select: none; }
+.merge-list-row:hover { background: var(--merge-surface); }
+.merge-list-row.selected { background: var(--merge-select); }
+.merge-list-row:focus { outline: 1px solid var(--vscode-focusBorder, #007fd4); outline-offset: -1px; }
+.merge-list-row.resolved .merge-list-name { color: var(--merge-muted); }
+.merge-list-name { font-weight: 600; margin-right: 10px; }
+.merge-list-path { color: var(--merge-muted); font-family: var(--vscode-editor-font-family, monospace); font-size: 12px; }
+.merge-list-num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.merge-hint { color: var(--merge-muted); font-size: 12px; margin-top: 14px; }
+.merge-rendered a { color: var(--merge-link); }
+
+@media (max-width: 760px) {
+  .merge-columns { display: none; }
+  .merge-row { grid-template-columns: minmax(0, 1fr); }
+  .merge-row.common > .merge-cell:not(.result) { display: none; }
+  .merge-cell { border-right: 1px solid var(--merge-border); }
+  .merge-cell + .merge-cell { border-top: 1px solid var(--merge-border); }
+}

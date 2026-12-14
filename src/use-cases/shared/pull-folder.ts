@@ -4,7 +4,7 @@ import path from 'path'
 import {ConfluenceClient} from '../../clients/confluence/confluence-client.js'
 import {PROJECT_ROOT} from '../../config/codoc-paths.js'
 import {pageUrl} from '../../clients/confluence/utils/confluence-url.js'
-import {LockChild, SyncBase, syncBaseFields} from '../../services/lock/lock-file.js'
+import {LockChild, makeLockChild, SyncBase} from '../../services/lock/lock-file.js'
 import {dirName, slugify} from '../../services/slugify.js'
 import {isDirectory, removePath, toPosixPath} from '../../services/files-service.js'
 import {docSourceMarks} from './local-drawio-files.js'
@@ -86,13 +86,9 @@ export interface PulledPage extends SyncBase {
 // Pages tirées → entrées LockChild pour le fichier de lock.
 // Ex. `pulledPagesToChildren([{id:"123",title:"Ma Page",localPath:"doc/ma-page.md"}], "https://x.atlassian.net", "DOCS")` → `[{title:"Ma Page", confluencePageId:"123", sourceFile:"doc/ma-page.md", confluenceUrl:"https://x.atlassian.net/wiki/spaces/DOCS/pages/123"}]`
 export function pulledPagesToChildren(pages: PulledPage[], baseUrl: string, spaceKey: string): LockChild[] {
-  return pages.map((p) => ({
-    title: p.title,
-    confluencePageId: p.id,
-    sourceFile: p.localPath,
-    confluenceUrl: pageUrl(baseUrl, spaceKey, p.id),
-    ...syncBaseFields(p),
-  }))
+  return pages.map((p) =>
+    makeLockChild({...p, pageId: p.id, sourceFile: p.localPath, url: pageUrl(baseUrl, spaceKey, p.id)}),
+  )
 }
 
 export async function pullFolderToLocal(params: {

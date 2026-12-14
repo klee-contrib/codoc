@@ -11,7 +11,7 @@ import java.util.regex.Pattern;
 
 /** Tickets importés par {@code codoc jira pull} : {@code .md} dont le front matter commence par {@code jira:}. */
 final class JiraIssueFiles {
-    /** Même test que {@code isJiraIssueText} côté page (jira-issue-view.ts), sur le début du fichier. */
+    /** Même motif que {@code JIRA_HEAD_RE} (src/services/jira/issue-format.ts, partagé CLI / pages), sur le début du fichier. */
     private static final Pattern HEAD = Pattern.compile("^\\uFEFF?---\\r?\\njira:\\r?\\n");
     private static final int HEAD_CHARS = 32;
 

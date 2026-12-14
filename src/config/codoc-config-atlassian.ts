@@ -25,8 +25,7 @@ function resolveAtlassianEnvironment(
   const baseUrl = envYaml?.baseUrl
   const spaceKey = envYaml?.spaceKey
 
-  const userVar = `CONFLUENCE_${key.toUpperCase().replace(/[^A-Z0-9]/g, '_')}_USERNAME`
-  const tokenVar = `CONFLUENCE_${key.toUpperCase().replace(/[^A-Z0-9]/g, '_')}_API_TOKEN`
+  const {userVar, tokenVar} = confluenceEnvVarNames(key)
   const username = process.env[userVar]
   const apiToken = process.env[tokenVar]
 

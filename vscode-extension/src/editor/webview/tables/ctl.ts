@@ -1,5 +1,5 @@
 // Tableaux : contrôleur (TableCtl) qui relie un tableau rendu à ses lignes source, en GFM ou en HTML.
-import { coverRect, domIndex, locateCell, parseHtmlTable } from "../../html-table-model.js";
+import { coverRect, domIndex, htmlHeaders, locateCell, parseHtmlTable } from "../../html-table-model.js";
 import { parseTable } from "../../table-model.js";
 import { applyTableOps, type Rect, type TableOp as Op } from "../../table-ops.js";
 import { inlineMd, parseRange, type Range } from "../dom.js";
@@ -25,10 +25,11 @@ export interface TableCtl {
   apply(ops: Op[]): string[] | undefined;
   /** Valeur éditable de la cellule (Markdown pour GFM, HTML pour HTML). */
   raw(row: number, col: number): string;
+  /** Ligne et colonne d'en-tête présentes. */
+  headers: { row: boolean; col: boolean };
 }
 
 export const ctls: TableCtl[] = [];
-export const tables = () => ctls;
 
 export function gfmCtl(el: HTMLTableElement): TableCtl {
   const range = parseRange(el.dataset.table)!;
@@ -54,6 +55,7 @@ export function gfmCtl(el: HTMLTableElement): TableCtl {
     cover: (a, b) => ({ top: Math.min(a.row, b.row), left: Math.min(a.col, b.col), bottom: Math.max(a.row, b.row), right: Math.max(a.col, b.col) }),
     merged: () => false,
     raw: (row, col) => m?.rows[row]?.[col] ?? "",
+    headers: { row: true, col: false },
     apply(ops) {
       const gfm = model();
       return gfm && applyTableOps({ kind: "gfm", model: gfm }, ops, (cell) => inlineMd.renderInline(cell));
@@ -92,6 +94,7 @@ export function htmlCtl(box: HTMLElement): TableCtl | undefined {
       return !!cell && (model.grid[row][col + 1] === cell || model.grid[row + 1]?.[col] === cell || model.grid[row][col - 1] === cell || model.grid[row - 1]?.[col] === cell);
     },
     raw: (row, col) => model.grid[row]?.[col]?.html ?? "",
+    headers: htmlHeaders(model),
     apply: (ops) => applyTableOps({ kind: "html", table: model }, ops, (cell) => inlineMd.renderInline(cell)),
   };
 }

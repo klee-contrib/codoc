@@ -50,7 +50,7 @@ L'aperçu Markdown intégré (**Ctrl+Shift+V**, **Ctrl+K V**) affiche les compos
 
 Quand `codoc sync` trouve un conflit sur une doc `maintainedIn: both`, il ouvre l'éditeur de merge natif de l'IDE qui l'a lancé (`kiro --merge` / `code --merge`) : `nom.local.md` à gauche, `nom.confluence.md` à droite, le résultat (`nom.merge.md`) en dessous. Un média modifié des deux côtés y apparaît comme une ligne en conflit (`flux.png` / `flux.confluence.png`).
 
-L'extension ajoute à cet éditeur le bouton **Aperçu local / Confluence** (icône d'aperçu dans la barre de titre, aussi proposé par une notification à l'ouverture) : les deux versions s'ouvrent dans l'aperçu Markdown à droite, avec le rendu des composants codoc et les images. **Complete Merge** enregistre le résultat et ferme l'onglet : le sync passe au conflit suivant, puis met à jour les docs une fois tous les conflits réglés.
+L'extension ajoute à cet éditeur le bouton **Aperçu local / Confluence** (icône d'aperçu dans la barre de titre, aussi proposé par une notification à l'ouverture) : les deux versions s'ouvrent dans l'aperçu Markdown à droite, avec le rendu des composants codoc et les images. **Complete Merge** enregistre le résultat et ferme l'onglet. Toutes les docs en conflit s'ouvrent ensemble, un onglet par doc ; le sync met à jour les docs une fois tous les onglets validés. Les fichiers de travail sont dans `.codoc/merge-conflicts/<chemin de la doc>/`.
 
 ## Éditeur visuel
 
@@ -66,7 +66,7 @@ synchronisation avec l'éditeur texte ouvert à côté).
 - **Insertion** : palette de composants (panneaux, colonnes, sommaire, extraits, statuts, dates, mentions…), en bloc
   ou dans le texte.
 - **Tableaux** : clic = cellule active, Maj+clic ou glisser = plage ; barre au-dessus du tableau (ajout et
-  suppression de lignes et colonnes, fusion, division) ; double-clic = édition de la cellule. Tableaux GFM et HTML.
+  suppression de lignes et colonnes, fusion, division) ; double-clic = édition de la cellule. Tableaux GFM et HTML (largeurs `data-widths` tenues à jour à l'ajout ou la suppression de colonnes, couleurs `data-bg` affichées).
 - **Images et vidéos** : clic = barre de largeur et de mise en page, poignée de redimensionnement.
 - **Tâches et sommaire** : cases cochables directement ; bouton ↻ sur un sommaire pour le remettre à jour avec les titres de la page.
 

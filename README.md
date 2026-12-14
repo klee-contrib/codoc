@@ -34,6 +34,12 @@ Génère la config initiale (`codoc.yaml`, `.env-codoc`, guide de démarrage).
 
 Génère le contexte agent IA (basé sur `codoc.yaml`, qui doit déjà exister et être rempli) pour une ou plusieurs cibles.
 
+Le contexte, chargé à chaque échange, reste court : il oriente l'agent vers la doc, le code ou les tickets, et ne donne
+que le point d'entrée de chacun. Les index sont dans `.codoc/index/`, hors des dossiers de doc : `doc.md` (une ligne
+par doc et par surcharge, avec sujets et URL Confluence) et `jira/` (un index par projet importé). L'agent ne lit un
+index que s'il choisit cette source. L'index de la doc est réécrit par `agent-context`, `sync`, `pull` et `publish` ;
+une surcharge `keywordOverrides` dont le chemin n'existe pas est ignorée et signalée.
+
 | Cible | Fichier | Écriture |
 |---|---|---|
 | `copilot` — Copilot instructions (Copilot Chat / agent de code GitHub) | `.github/copilot-instructions.md` | bloc balisé dans un fichier potentiellement partagé |
@@ -63,11 +69,11 @@ Synchronise chaque doc dans les deux sens selon son `maintainedIn` :
   `<<<<<<< local` / `=======` / `>>>>>>> confluence`. Garder la ligne Confluence remplace le fichier local, garder
   les deux conserve les deux fichiers, garder la ligne locale supprime la copie.
 
-  En cas de conflit, le sync se met en pause et l'outil de merge s'ouvre (`mergeTool` dans `codoc.yaml` ou
+  Le sync analyse d'abord toutes les docs (conversion à blanc, questions posées une seule fois) sans rien modifier ; s'il y a des conflits, l'outil de merge s'ouvre pour toutes les docs en conflit à la fois (fichiers de travail dans `.codoc/merge-conflicts/<doc>/`) (`mergeTool` dans `codoc.yaml` ou
   `CODOC_MERGE_TOOL` : `vscode`, `kiro`, `idea`, `none` ou commande avec `$BASE $LOCAL $REMOTE $MERGED` ; par défaut
   l'IDE dont le terminal lance codoc — Kiro, VS Code ou IntelliJ —, sinon le premier trouvé dans le PATH, sinon
   résolution manuelle des marqueurs). C'est l'éditeur de merge natif de l'IDE qui s'ouvre (local, Confluence, résultat) ; dans
-  Kiro / VS Code, l'extension Codoc Klee propose l'aperçu codoc des deux versions. Valider le merge reprend le sync,
+  Kiro / VS Code, l'extension Codoc Klee propose l'aperçu codoc des deux versions. Valider tous les merges reprend le sync (abandonner ne modifie rien),
   qui publie. Un `.md` qui contient encore des marqueurs n'est jamais publié.
   Hors terminal interactif (CI), une doc en conflit est ignorée.
 
@@ -105,8 +111,13 @@ confirmation).
 | `--dry-run` | Affiche les tickets à écrire et à supprimer, sans rien écrire |
 | `-f`, `--confirm` / `--no-confirm` | Supprime (ou garde) sans demander les tickets sortis de leur requête. Non fourni : demande |
 
-Les contextes agent (`codoc agent-context`) listent les dossiers de tickets importés : l'agent sait y chercher un
-ticket, et le citer par son URL Jira.
+Pas d'index des tickets : chaque ticket porte statut, sprints, assigné, parent et versions dans son front matter
+`jira:`, qu'un agent cherche par grep. Les contextes agent (`codoc agent-context`) donnent le dossier des tickets et
+ces consignes.
+
+Pour alléger la lecture par un agent, les commits
+liés sont regroupés en une commande `git log --all --grep=<CLÉ>`, les mentions s'écrivent `@Nom` et les longs blocs de
+code des commentaires sont tronqués avec un lien vers Jira.
 
 ### `codoc pull [url]`
 
@@ -134,6 +145,10 @@ Publie un `.md` local vers Confluence (interactif). L'environnement est déduit 
 | `--title <titre>` | Titre de la page Confluence (fichier unique), utilisé si le .md n'a pas de `# Titre` en tête (sinon c'est ce H1 qui fait le titre) |
 | `--prefix <préfixe>` | Préfixe ajouté devant le titre (fichier unique) ou devant celui de chaque page générée (dossier). Défaut : config existante, sinon aucun (prompt, vide accepté) |
 | `--maintained-in <both\|code\|confluence>` | Source de vérité enregistrée pour les prochains `sync` : `both`, `code` ou `confluence`. Défaut : `both`. N'affecte pas cette publication (toujours un envoi local → Confluence) |
+
+### `codoc migrate`
+
+Après une montée de version de codoc qui change le format produit par `pull`, remet les `.md` suivis par `codoc.lock` au format courant : en local, sans appel à Confluence, mise en page publiée inchangée. Un `.md` non modifié depuis le dernier sync le reste, un `.md` modifié le reste aussi : le sync suivant ne signale pas de conflit de pure forme. Fins de ligne conservées ; relancer ne change rien. `sync`, `pull` et `publish` avertissent tant qu'elle n'a pas été lancée. Committez ensuite les `.md` et `codoc.lock`.
 
 ### `codoc tree`
 
@@ -181,8 +196,11 @@ d'identifiants :
   la commande est ponctuelle.
 - **Pas de `codoc.yaml`** dans le dossier courant : rien n'est configuré, la commande est ponctuelle.
 
-Une commande ponctuelle demande les identifiants sans proposer de les sauvegarder, et ne modifie ni
-`codoc.yaml`, ni `codoc.lock`, ni `.env-codoc` (`--in-config` est ignoré). Le `spaceKey` est déduit de
+Une commande ponctuelle ne modifie ni `codoc.yaml` ni `codoc.lock` (`--in-config` est ignoré). Ses
+identifiants : `CONFLUENCE_<CLÉ>_USERNAME` / `_API_TOKEN` propres au domaine (clé déduite du sous-domaine)
+s'ils sont définis ; sinon les identifiants par défaut `CONFLUENCE_USERNAME` / `CONFLUENCE_API_KEY`,
+après confirmation (sur non : saisie sans sauvegarde ; hors terminal : utilisés d'office) ; sinon saisie,
+avec l'offre de sauvegarde habituelle sous ces noms par défaut. Le `spaceKey` est déduit de
 l'URL au format Confluence Cloud standard (`/spaces/<clé>/pages|folder/...`), sinon demandé -
 obligatoire pour `publish`, optionnel pour `pull` (il ne sert qu'à l'URL affichée en fin de commande).
 Sans `--parent-page` ni environnement déclaré, `publish` demande la page parente, puis l'URL de base
@@ -209,6 +227,8 @@ exemple prêt à copier pour chacun, est dans [COMPOSANTS.md](COMPOSANTS.md). Pr
 | `<!-- excerpt:nom -->` … `<!-- /excerpt -->` | Extrait réutilisable (macro `excerpt`) |
 | Suffixe `{wide 1800}` sur un panneau, un bloc dépliable, un bloc de code ou un séparateur `---` | Largeur du bloc (`default`, `wide`, `full-width`, en px) |
 | `<!-- page-width: fixed -->` sous le H1 | Page en largeur fixe (pleine largeur par défaut) |
+| `<!-- page-emoji: 🟢 -->` sous le H1 | Emoji du titre de la page (sans marqueur : inchangé) |
+| `<table data-widths="226 532">`, `<td data-bg="#f4f5f7">`, `rowspan`/`colspan` | Tableau (largeurs de colonnes, couleurs de cellules, fusions) |
 | `![a](img/a.png "Légende")` | Image avec légende |
 | `[@Nom](user:…)`, `📅 2026-12-15`, `data-confluence-status`, `:check_mark:` | Mention, date, statut, émoticône |
 | ` ```mermaid `, `.drawio` voisin d'un PNG | Diagramme draw.io |
@@ -255,7 +275,7 @@ Pour garder un aperçu lisible **hors Confluence** (dépôt Git, éditeur), plac
 | `gitlab.baseUrl` / `gitlab.defaultBranch` | Réécrit les liens vers du code en URLs GitLab dans les pages publiées (optionnel) |
 | `jira.serverId` / `jira.server` | Rend les liens de tickets Jira sous forme de macro Confluence native (optionnel) |
 | `jira.baseUrl` | URL Jira Cloud de l'import des tickets. Défaut : celle de l'unique environnement Atlassian |
-| `jira.issues[]` | Lots de tickets importés (`codoc jira pull`, `sync`) : `jql`, `path`, `codocId`, `attachments` (défaut `true`), `maxAttachmentSize` (défaut `10MB`) |
+| `jira.issues[]` | Lots de tickets importés (`codoc jira pull`, `sync`) : `jql`, `path`, `codocId`, `attachments` (défaut `true`), `maxAttachmentSize` (défaut `10MB`), `compressImages` (WebP, défaut `true`), `imageMaxWidth` (défaut `1920`), `imageQuality` (défaut `80`). Fichiers sensibles (`.keystore`, `.pem`, `.env`…) jamais téléchargés |
 | `jira.fields` | Champs personnalisés ajoutés au front matter : nom → id Jira (ex. `storyPoints: customfield_10016`) |
 | `docs[]` | Liste des documents synchronisés : `path`, `env`, `maintainedIn` (`code`, `confluence`, `both` - défaut), `imagesDir` (dossier des images et pièces jointes tirées), `confluence.title` / `parentPageId` / `titlePrefix`, mots-clés de routage… |
 | `autoUpdate` | `false` désactive la mise à jour automatique de codoc. Défaut : `true` |
@@ -287,3 +307,8 @@ référencé (`drawioHashes`, `mediaHashes`, `mediaVersions`).
 
 Pour les tickets Jira importés (`jiraIssues`, par clé) : lot d'origine, fichier, date `updated` Jira, empreinte du
 `.md` et pièces jointes téléchargées.
+
+Il retient aussi la version de codoc du format des `.md` suivis (`codocVersion`). Après une montée de version qui
+change ce format, `sync`, `pull` et `publish` avertissent et indiquent la commande à lancer, [`codoc migrate`](#codoc-migrate) :
+rien n'est migré d'office (une vieille branche peut rester telle quelle). Un codoc plus ancien que celui qui a écrit
+le lock refuse de travailler : mettez-le à jour.

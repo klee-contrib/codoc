@@ -7,7 +7,9 @@ plugins {
 }
 
 group = "com.kleegroup.codoc"
-version = "0.1.0"
+// Version alignée sur l'extension VS Code / Kiro : une seule source, vscode-extension/package.json.
+@Suppress("UNCHECKED_CAST")
+version = (groovy.json.JsonSlurper().parse(file("../vscode-extension/package.json")) as Map<String, Any>)["version"] as String
 
 repositories {
     mavenCentral()
@@ -43,6 +45,13 @@ intellijPlatform {
             untilBuild = provider { null }
         }
     }
+    // Vérification de compatibilité (Plugin Verifier) contre les IDE recommandés : `./gradlew verifyPlugin`.
+    // Télécharge plusieurs IDE au premier lancement.
+    pluginVerification {
+        ides { recommended() }
+    }
+    // Pas de signature ni de publication Marketplace : le zip est distribué par les Releases GitHub
+    // (updatePlugins.xml, workflow release-extensions.yml).
 }
 
 // Page de l'éditeur : bundle JS + CSS de l'extension VS Code, copiés dans les ressources du plugin.
@@ -70,6 +79,12 @@ val npmBuild by tasks.registering(Exec::class) {
     inputs.dir(layout.projectDirectory.dir("../src"))
     outputs.file(extensionDir.file("dist/jetbrains/webview.js"))
     outputs.file(extensionDir.file("dist/jetbrains/jira-webview.js"))
+    outputs.file(extensionDir.file("dist/jetbrains/merge-webview.js"))
+    outputs.file(extensionDir.file("dist/jetbrains/merge-list-webview.js"))
+    // Moteurs de diagrammes copiés à côté de webview.js (scripts/copy-diagram-libs.mjs).
+    inputs.file(layout.projectDirectory.file("../assets/drawio-viewer/viewer-static.min.js"))
+    outputs.file(extensionDir.file("dist/jetbrains/mermaid.js"))
+    outputs.file(extensionDir.file("dist/jetbrains/drawio-viewer.js"))
     outputs.file(extensionDir.file("dist/jetbrains/codoc.schema.json"))
 }
 
@@ -79,7 +94,11 @@ val webview by tasks.registering(Copy::class) {
     into("codoc-webview") {
         from(extensionDir.file("dist/jetbrains/webview.js"))
         from(extensionDir.file("dist/jetbrains/jira-webview.js"))
-        from(extensionDir.dir("media")) { include("codoc-preview.css", "codoc-editor.css", "codoc-jira.css") }
+        from(extensionDir.file("dist/jetbrains/merge-webview.js"))
+        from(extensionDir.file("dist/jetbrains/merge-list-webview.js"))
+        from(extensionDir.file("dist/jetbrains/mermaid.js"))
+        from(extensionDir.file("dist/jetbrains/drawio-viewer.js"))
+        from(extensionDir.dir("media")) { include("codoc-preview.css", "codoc-editor.css", "codoc-jira.css", "codoc-merge.css") }
     }
     // Schéma JSON de codoc.yaml (scripts/generate-schema.ts), servi par CodocSchemaProviderFactory.
     into("schemas") { from(extensionDir.file("dist/jetbrains/codoc.schema.json")) }

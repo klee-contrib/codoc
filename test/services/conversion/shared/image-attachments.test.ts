@@ -59,11 +59,20 @@ describe('sanitizeAttachmentFilename (limite de chemin git)', () => {
     assert.equal(sanitizeAttachmentFilename('schema.png'), 'schema.png')
   })
 
-  it('media card : nom local ≤ 84 caractères (suffixe .png)', () => {
+  it('media card : nom local court `media-<hash>.png`, stable', () => {
     const cdn = 'cdn?allowAnimated=true&client=927e15d2-d889-465e-9791-d8f136206554&collection=contentId-4135682052&height=125&max-age=2592000'
     const local = localAttachmentFilename(cdn, true)
-    assert.ok(local.length <= 84 && local.endsWith('.png'))
+    assert.match(local, /^media-[0-9a-f]{8}\.png$/)
+    assert.equal(localAttachmentFilename(cdn, true), local)
+    assert.notEqual(localAttachmentFilename(cdn.replace('125', '126'), true), local)
     assert.equal(attachmentNameForImage(local, cdn), cdn)
+  })
+
+  it('media card : reconnaît encore le nom tronqué à 80 caractères (`cdn_…-<hash>.png`)', () => {
+    const cdn = 'cdn?allowAnimated=true&client=927e15d2-d889-465e-9791-d8f136206554&collection=contentId-4135682052&height=125&max-age=2592000'
+    const old = localAttachmentNames(cdn).find((n) => n.startsWith('cdn_') && n.length <= 84)
+    assert.ok(old)
+    assert.equal(attachmentNameForImage(old, cdn), cdn)
   })
 
   it("reconnaît encore les noms tirés avec l'ancienne limite de 120 caractères", () => {

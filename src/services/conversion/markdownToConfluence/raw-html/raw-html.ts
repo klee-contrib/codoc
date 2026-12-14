@@ -1,4 +1,4 @@
-import { decodeHtmlEntities, escapeAttr, escapeXml, unescapeXml } from "../../shared/xml-escaping.js";
+import { decodeHtmlEntities, escapeAttr, escapeXml, unescapeAttr } from "../../shared/xml-escaping.js";
 import { JIRA_KEY_PATTERN } from "../../shared/jira.js";
 import { ADF_PANEL_MARKERS, RICH_BODY_MARKERS_PATTERN, macroForMarker } from "../../shared/macro-types.js";
 import { adfPanelXml } from "../../shared/adf-panel.js";
@@ -47,7 +47,7 @@ function restorePreservedMacros(html: string, keep: (xml: string) => string = (x
   if (s.includes("data-confluence-macro-preserved")) {
     s = s.replace(
       /<div[^>]*data-confluence-macro-preserved[^>]*>([\s\S]*?)<\/div>/gi,
-      (_, escaped: string) => keep(unescapeXml(escaped)),
+      (_, escaped: string) => keep(unescapeAttr(escaped)),
     );
   }
   return s;
@@ -90,7 +90,7 @@ function rawJiraLinksToMacros(s: string): string {
 const rawUserMentionsToMacros = (s: string): string =>
   s.replace(
     /<a\s[^>]*?\bhref="user:([^"]+)"[^>]*>[\s\S]*?<\/a>/gi,
-    (_, accountId: string) => buildUserMention(unescapeXml(accountId.replace(/&quot;/g, '"'))),
+    (_, accountId: string) => buildUserMention(unescapeAttr(accountId)),
   );
 
 // Lien de page (forme écrite au pull, ex. dans un tableau) → `<ac:link>` + `<ri:page>`.
@@ -104,10 +104,10 @@ const rawPageLinksToAcLinks = (s: string): string =>
 // Balise `<ac:image>` d'un `<img>` : texte alternatif, largeur et mise en page (`data-layout`) gardés au pull.
 // Sans mise en page ni largeur : image dans le texte (`ac:inline`) ; largeur seule : image ancien éditeur.
 // Ex. `<img src="img/a.png" alt="a" width="400" data-layout="center">` → `<ac:image ac:align="center" ac:alt="a" ac:custom-width="true" ac:layout="center" ac:width="400">`
-function rawImageOpenTag(tag: string): string {
+function rawImageOpenTag(tag: string, alt = tagAttr(tag, "alt")): string {
   const layout = tagAttr(tag, "data-layout");
   const width = tagAttr(tag, "width");
-  return acImageOpenTag({ alt: tagAttr(tag, "alt"), width, layout, inline: !layout && !width });
+  return acImageOpenTag({ alt, width, layout, inline: !layout && !width });
 }
 
 function tagAttr(tag: string, name: string): string | undefined {
@@ -134,15 +134,16 @@ function rawLocalVideosToAttachments(s: string): string {
   return /<video\b/i.test(out) ? out : out.replace(/<\/video>/gi, "");
 }
 
-// Ex. `<img src="img/photo.png">` → `<ac:image ac:inline="true"><ri:attachment ri:filename="photo.png" /></ac:image>`
+// Ex. `<img src="img/photo.png">` → `<ac:image ac:alt="photo.png" ac:inline="true"><ri:attachment ri:filename="photo.png" /></ac:image>`
 // `title="confluence-page:…"` (image d'une autre page, écrit au pull) → `<ri:attachment>` contenant le `<ri:page>` source.
 function rawLocalImagesToAttachments(s: string): string {
   return s.replace(/<img\s[^>]*src="(?!https?:\/\/)([^"]+)"[^>]*\/?>/gi, (tag: string, src: string) => {
     const local = decodeHtmlEntities(src.split("/").pop() ?? src);
-    const filename = attachmentNameForImage(local, tagAttr(tag, "alt"));
+    const alt = tagAttr(tag, "alt") ?? local; // sans alt : nom du fichier (alt par défaut, non écrit au pull)
+    const filename = attachmentNameForImage(local, alt);
     const title = tagAttr(tag, "title");
     const sourcePage = title ? parsePageHref(title) : undefined;
-    const open = rawImageOpenTag(tag);
+    const open = rawImageOpenTag(tag, alt);
     if (sourcePage) return crossPageImageXml(filename, sourcePage, open);
     return `${open}<ri:attachment ri:filename="${escapeAttr(filename)}" />${captionXml(title)}</ac:image>`;
   });
@@ -188,11 +189,12 @@ const stripNonColorSpans = (s: string): string =>
     .replace(/<span(?![^>]*\b(?:color|data-confluence-status)\b)[^>]*>/gi, "");
 
 // Attributs propriétaires retirés (whitelist : data-card-appearance, data-layout, data-table-width, data-confluence-status,
-// data-highlight-colour = couleur de fond d'une cellule).
+// data-highlight-colour / data-bg = couleur de fond d'une cellule, data-widths = largeurs de colonnes,
+// data-fragment(-name) = source d'un graphique ; cf. table-compact.ts).
 // Ex. `<p local-id="abc" data-foo="x">Texte</p>` → `<p>Texte</p>`
 const stripProprietaryAttributes = (s: string): string =>
   s.replace(
-    /\s+(?:local-id|ac:local-id|data-(?!(?:card-appearance|layout|table-width|confluence-status|highlight-colour)\b)[\w-]+)="[^"]*"/gi,
+    /\s+(?:local-id|ac:local-id|data-(?!(?:card-appearance|layout|table-width|confluence-status|highlight-colour|bg|widths|fragment)\b)[\w-]+)="[^"]*"/gi,
     "",
   );
 

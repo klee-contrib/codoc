@@ -28,6 +28,7 @@ import { confluenceLanguage } from "../../shared/languages.js";
 import { emoticonText } from "../../shared/emoticons.js";
 import { formatLayoutSpec, isPlainSection } from "../../shared/layouts.js";
 import { tocMarker } from "../../shared/toc.js";
+import { markTableFragments } from "../../shared/table-compact.js";
 
 // Cases à cocher → <div> porteurs.
 // Ex. `<ac:task-list><ac:task>...</ac:task></ac:task-list>` → `<div data-ac-task-list="1">...</div>`
@@ -457,6 +458,7 @@ export function preprocessStorage(
     stripEmptyParagraphs,
     markAdjacentLists,
     wrapLooseListItemText,
+    markTableFragments, // avant stripFinalArtifacts, qui retire les balises ac:
     normalizeTables,
     collapseSingleParagraphCells,
     collapseSingleParagraphListItems,

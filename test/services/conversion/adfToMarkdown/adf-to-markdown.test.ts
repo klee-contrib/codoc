@@ -52,6 +52,8 @@ describe('adfToMarkdown : texte et marques', () => {
       ),
     )
     assert.equal(md, '[@Jean Dupont](user:abc) 2026-03-05 😄')
+    const mention = doc(p({type: 'mention', attrs: {id: 'abc', text: '@Jean Dupont'}}))
+    assert.equal(adfToMarkdown(mention, {plainMentions: true}), '@Jean Dupont')
     const status = adfToMarkdown(doc(p({type: 'status', attrs: {text: 'en cours', color: 'blue'}})))
     assert.match(status, /^<span data-confluence-status="Blue"[^>]*>EN COURS<\/span>$/)
   })

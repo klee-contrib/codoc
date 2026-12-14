@@ -1,0 +1,127 @@
+name: Release extensions
+
+# Tag `codoc-extensions/x.y.z` (x.y.z = "version" de vscode-extension/package.json, reprise par le plugin IntelliJ) :
+#   - extension VS Code / Kiro : .vsix dans la Release GitHub, et publication sur Open VSX si le secret OVSX_PAT existe ;
+#   - plugin IntelliJ : .zip et updatePlugins.xml dans la Release GitHub (dépôt de plugins personnalisé, sans
+#     JetBrains Marketplace). Dans l'IDE : Settings › Plugins › ⚙ › Manage Plugin Repositories… →
+#     https://github.com/klee-contrib/codoc/releases/latest/download/updatePlugins.xml
+on:
+  push:
+    tags:
+      - "codoc-extensions/*"
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: version
+        run: |
+          tag="${GITHUB_REF_NAME#codoc-extensions/}"
+          version="$(node -p 'require("./vscode-extension/package.json").version')"
+          if [ "$tag" != "$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME, mais vscode-extension/package.json est en $version"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  vscode:
+    needs: check
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: vscode-extension
+    env:
+      OVSX_PAT: ${{ secrets.OVSX_PAT }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - run: npm ci
+        working-directory: .
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run package
+
+      # ovsx lit le token dans OVSX_PAT. Sans secret, le .vsix n'est que joint à la Release.
+      - if: env.OVSX_PAT != ''
+        run: npx --yes ovsx publish codoc-klee-${{ needs.check.outputs.version }}.vsix
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vscode-extension
+          path: vscode-extension/*.vsix
+          if-no-files-found: error
+
+  intellij:
+    needs: check
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: intellij-plugin
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - run: npm ci
+        working-directory: .
+      # `bash` : le bit exécutable de gradlew peut manquer (dépôt commité sous Windows).
+      - run: bash ./gradlew buildPlugin verifyPluginStructure --console=plain
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: intellij-plugin
+          path: intellij-plugin/build/distributions/*.zip
+          if-no-files-found: error
+
+  release:
+    needs: [check, vscode, intellij]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      # Release créée sans être « latest » : l'URL releases/latest/download/updatePlugins.xml continue de servir
+      # la version précédente tant que le nouveau updatePlugins.xml n'est pas joint.
+      - run: |
+          gh release create "$TAG" artifacts/*.vsix artifacts/*.zip \
+            --title "Extensions $VERSION" --latest=false --notes-file - <<EOF
+          Extension VS Code / Kiro et plugin IntelliJ $VERSION. Nouveautés : [CHANGELOG](https://github.com/${{ github.repository }}/blob/$TAG/CHANGELOG.md).
+
+          - **VS Code / Kiro** : \`codoc-klee-$VERSION.vsix\` (*Extensions › … › Install from VSIX…*), ou Open VSX.
+          - **IntelliJ** : dépôt de plugins \`https://github.com/${{ github.repository }}/releases/latest/download/updatePlugins.xml\`
+            (*Settings › Plugins › ⚙ › Manage Plugin Repositories…*), ou le \`.zip\` (*Install Plugin from Disk…*).
+          EOF
+
+      # URL de téléchargement du zip telle que GitHub la donne (le tag contient un « / »).
+      - run: |
+          zip_url="$(gh release view "$TAG" --json assets --jq '.assets[] | select(.name | endswith(".zip")) | .url')"
+          node scripts/intellij-update-plugins.mjs --url "$zip_url" --out updatePlugins.xml
+          gh release upload "$TAG" updatePlugins.xml
+          gh release edit "$TAG" --latest

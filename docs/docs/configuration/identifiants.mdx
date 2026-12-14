@@ -14,6 +14,8 @@ CONFLUENCE_<CLÉ>_API_TOKEN=ATATT3x…
 
 Le token se crée sur [id.atlassian.com](https://id.atlassian.com/manage-profile/security/api-tokens).
 
+Pour un `pull` ou un `publish` ponctuel (Confluence absent de `codoc.yaml`), codoc propose les identifiants par défaut `CONFLUENCE_USERNAME` / `CONFLUENCE_API_KEY`, à mettre de préférence dans `~/.env-codoc`. → [Résolution des valeurs](/commandes/resolution)
+
 L'import des tickets Jira ([`codoc jira pull`](/commandes/synchroniser/jira-pull)) lit `JIRA_USERNAME` / `JIRA_API_TOKEN`, sinon reprend les identifiants de l'environnement Confluence du même domaine. Ils ne sont pas demandés en console : s'ils manquent, la commande échoue en le signalant.
 
 ## Où les mettre
@@ -32,3 +34,5 @@ La première valeur trouvée gagne. Une valeur demandée en console peut être s
 ## Outil de merge
 
 `CODOC_MERGE_TOOL` choisit l'éditeur ouvert pour [résoudre un conflit](/commandes/synchroniser/sync#conflits) : `vscode`, `kiro`, `idea`, `none` (marqueurs dans le fichier), ou une commande perso (`meld $LOCAL $BASE $REMOTE -o $MERGED`). Sans valeur, codoc te le demande au premier conflit et peut mémoriser ton choix.
+
+Pour VS Code et Kiro, `vscode` / `kiro` ouvrent l'[éditeur de merge codoc](/editeurs/vscode/conflits) si l'extension est installée, sinon l'éditeur natif ; `code-codoc` / `kiro-codoc` ou `code-native` / `kiro-native` imposent l'un ou l'autre. Pour IntelliJ, `idea-codoc` ouvre l'éditeur de merge codoc du plugin et `idea-native` (ou `idea`) l'outil de merge d'IntelliJ ; le plugin n'étant pas détectable depuis le terminal, `idea` seul reste sur l'outil natif.

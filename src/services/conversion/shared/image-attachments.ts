@@ -81,7 +81,7 @@ export function embeddedAttachmentFilenames(storageXml: string): string[] {
 }
 
 // XML Storage Format → pièces jointes embarquées ou liées, avec leur nom local (dédupliquées par nom local).
-// Ex. `<ac:image><ri:attachment ri:filename="cdn?x=1" /></ac:image>` → `[{filename: "cdn?x=1", localFilename: "cdn_x=1.png"}]`
+// Ex. `<ac:image><ri:attachment ri:filename="cdn?x=1" /></ac:image>` → `[{filename: "cdn?x=1", localFilename: "media-<hash>.png"}]`
 export function embeddedAttachments(storageXml: string): Array<{filename: string; localFilename: string}> {
   const found = new Map<string, string>();
   for (const pattern of [...EMBEDDED_ATTACHMENT_PATTERNS, ATTACHMENT_LINK_PATTERN]) {
@@ -108,12 +108,21 @@ const LEGACY_MAX_FILENAME_LENGTH = 120;
 
 const shortHash = (filename: string): string => createHash("sha1").update(filename).digest("hex").slice(0, HASH_LENGTH);
 
+// Media card : le nom de pièce jointe est une URL du CDN Confluence (`cdn?allowAnimated=…&token=…`, jusqu'à 255 car.),
+// sans rien de lisible : nom local réduit à un hash stable.
+const MEDIA_CARD_NAME = /^cdn\?/i;
+
 // Nom utilisable localement (Windows + POSIX) : neutralise les caractères interdits, puis raccourcit à
-// MAX_FILENAME_LENGTH avec un suffixe de hash stable (pas de collision après troncature), extension conservée
-// (certains noms "media card" sont en réalité une URL CDN tronquée à 255 car. côté Confluence).
-// Ex. `sanitizeAttachmentFilename("cdn?allowAnimated=true&name=foo.png")` → `"cdn_allowAnimated=true&name=foo.png"`
+// MAX_FILENAME_LENGTH avec un suffixe de hash stable (pas de collision après troncature), extension conservée.
+// Ex. `sanitizeAttachmentFilename("cdn?allowAnimated=true&client=…")` → `"media-1a2b3c4d"`
 // Ex. `sanitizeAttachmentFilename("<100 × a>.png")` → `"aaa…a-1a2b3c4d.png"` (80 car.)
 export function sanitizeAttachmentFilename(filename: string): string {
+  if (MEDIA_CARD_NAME.test(filename)) return `media-${shortHash(filename)}`;
+  return truncatedAttachmentFilename(filename);
+}
+
+// Ancien nom des media cards (avant MEDIA_CARD_NAME) et nom de toutes les autres pièces jointes.
+function truncatedAttachmentFilename(filename: string): string {
   const safe = filename.replace(ILLEGAL_FILENAME_CHARS, "_");
   if (safe.length <= MAX_FILENAME_LENGTH) return safe;
   const ext = /\.[a-z0-9]{1,10}$/i.exec(safe)?.[0] ?? "";
@@ -130,22 +139,31 @@ function legacySanitizeAttachmentFilename(filename: string): string {
 // un fichier tiré avec l'ancienne limite doit toujours être retrouvé et republié sous son nom d'origine.
 export function localAttachmentNames(filename: string): string[] {
   const media = classifyAttachment(filename) === "other";
-  const names = [sanitizeAttachmentFilename(filename), legacySanitizeAttachmentFilename(filename)];
+  const names = [
+    sanitizeAttachmentFilename(filename),
+    truncatedAttachmentFilename(filename),
+    legacySanitizeAttachmentFilename(filename),
+  ];
   return [...new Set(names.flatMap((n) => (media ? [n, `${n}.png`] : [n])))];
 }
 
 // Nom local d'une pièce jointe. Media card (affichée en image, `inImage`, mais nom sans extension image/vidéo : URL
 // CDN `cdn?…&token=…`) : suffixe `.png` pour qu'elle s'affiche hors Confluence (les visionneuses lisent le contenu
 // réel, PNG ou JPEG) ; le nom d'origine reste dans l'alt et redevient le nom de pièce jointe au publish.
-// Ex. `localAttachmentFilename("cdn?x=1", true)` → `"cdn_x=1.png"`
+// Ex. `localAttachmentFilename("cdn?x=1", true)` → `"media-<hash>.png"`
 export function localAttachmentFilename(filename: string, inImage = false): string {
   const local = sanitizeAttachmentFilename(filename);
   return inImage && classifyAttachment(filename) === "other" ? `${local}.png` : local;
 }
 
+/** Alt par défaut d'une image locale : son nom de fichier (non écrit au pull, repris au publish). Ex. `("img/a.png", "a.png")` → true */
+export function isDefaultImageAlt(src: string, alt: string): boolean {
+  return !/^https?:\/\//i.test(src) && alt === src.split("/").pop();
+}
+
 // Inverse au publish : nom de pièce jointe d'une image locale. L'alt (écrit au pull) porte le nom d'origine quand le
 // nom local en dérive (caractères interdits remplacés, troncature, `.png` des media cards).
-// Ex. `attachmentNameForImage("cdn_x=1.png", "cdn?x=1")` → `"cdn?x=1"` ; `("a.png", "Schéma")` → `"a.png"`
+// Ex. `attachmentNameForImage("media-<hash>.png", "cdn?x=1")` → `"cdn?x=1"` ; `("a.png", "Schéma")` → `"a.png"`
 export function attachmentNameForImage(localFilename: string, alt: string | undefined): string {
   if (!alt || alt === localFilename) return localFilename;
   return localAttachmentNames(alt).includes(localFilename) ? alt : localFilename;

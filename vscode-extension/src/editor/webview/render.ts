@@ -2,10 +2,13 @@
 import { blocks, button, docEl, h, hideFloating, parseRange } from "./dom.js";
 import { closeMenus, openPalette } from "./palette-ui.js";
 import { editBlock } from "./rich-edit.js";
-import { DRAG_TYPE, select } from "./block-select.js";
+import { DRAG_TYPE, restoreSelection, select } from "./block-select.js";
 import { endEdit, send, state } from "./state.js";
-import { ctls, gfmCtl, htmlCtl, tables } from "./tables/ctl.js";
-import { decorateTable, editCell, setActive } from "./tables/ui.js";
+import { ctls, gfmCtl, htmlCtl } from "./tables/ctl.js";
+import { editCell } from "./tables/cell-edit.js";
+import { decorateTable, setActive } from "./tables/ui.js";
+import { applyBusts } from "./drawio.js";
+import { renderDiagrams } from "./diagrams.js";
 
 export function render(html: string, newLines: string[], newVersion: number, focusLine?: number): void {
   const scroll = window.scrollY;
@@ -25,15 +28,11 @@ export function render(html: string, newLines: string[], newVersion: number, foc
       block.scrollIntoView({ block: "nearest" });
       if (!block.querySelector("table")) editBlock(block, true);
     }
-  } else if (state.selected) {
-    const block = blocks().find((b) => b.dataset.block === state.selected);
-    if (block) select(block);
-    else state.selected = undefined;
-  }
+  } else if (state.selected) restoreSelection();
   if (state.pendingCell) {
     const { table, row, col, edit } = state.pendingCell;
     state.pendingCell = undefined;
-    const ctl = tables().find((t) => t.range[0] === table);
+    const ctl = ctls.find((t) => t.range[0] === table);
     const cell = ctl?.cellAt(row, col);
     if (ctl && cell) {
       setActive(ctl, { row, col });
@@ -49,6 +48,8 @@ function decorate(): void {
     media.dataset.src = src;
     if (state.base && !/^[a-z][\w+.-]*:|^\/\/|^#/i.test(src)) media.src = state.base + src.split("/").map(encodeURIComponent).join("/");
   }
+  applyBusts();
+  renderDiagrams();
   ctls.length = 0;
   for (const table of docEl.querySelectorAll<HTMLTableElement>("table[data-table]")) decorateTable(gfmCtl(table));
   for (const wrap of docEl.querySelectorAll<HTMLElement>("[data-html-table]")) {
@@ -87,11 +88,12 @@ function insertZone(line: number): HTMLElement {
   zone.addEventListener("dragleave", () => zone.classList.remove("codoc-drop"));
   zone.addEventListener("drop", (e) => {
     zone.classList.remove("codoc-drop");
-    const range = parseRange(e.dataTransfer?.getData(DRAG_TYPE));
-    if (!range) return;
+    const ranges = (e.dataTransfer?.getData(DRAG_TYPE) ?? "").split(",").map(parseRange).filter((r): r is [number, number] => !!r);
+    if (!ranges.length) return;
     e.preventDefault();
-    send({ type: "move", version: state.version, start: range[0], end: range[1], to: line });
-    state.selected = undefined;
+    if (ranges.length > 1) send({ type: "moveMany", version: state.version, ranges, to: line });
+    else send({ type: "move", version: state.version, start: ranges[0][0], end: ranges[0][1], to: line });
+    select(undefined);
   });
   return zone;
 }

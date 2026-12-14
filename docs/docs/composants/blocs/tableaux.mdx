@@ -45,14 +45,11 @@ Les tableaux deviennent des `<table>` Confluence.
 <Compare>
 
 ```html
-<table data-table-width="1800" data-layout="align-start">
-<colgroup><col style="width: 226.0px;"><col style="width: 532.0px;"></colgroup>
-<tbody>
+<table data-table-width="1800" data-layout="align-start" data-widths="226 532">
 <tr><th>Composant</th><th>État</th></tr>
-<tr><td rowspan="2" data-highlight-colour="#f4f5f7">API</td><td style="text-align: right;"><span data-confluence-status="Green">OK</span></td></tr>
+<tr><td rowspan="2" data-bg="#f4f5f7">API</td><td style="text-align: right;"><span data-confluence-status="Green">OK</span></td></tr>
 <tr><td style="text-align: right;"><span data-confluence-status="Yellow">LENT</span></td></tr>
 <tr><td colspan="2"><strong>Total</strong> : 2 contrôles</td></tr>
-</tbody>
 </table>
 ```
 
@@ -80,10 +77,11 @@ Les tableaux deviennent des `<table>` Confluence.
 | --- | --- |
 | `data-table-width` | largeur du tableau |
 | `data-layout` | alignement : `default`, `align-start`, `wide`, `full-width`… |
-| `<colgroup>` | largeurs de colonnes |
+| `data-widths` | largeurs de colonnes en px, dans l'ordre (`<colgroup>` au publish) |
 | `colspan`, `rowspan` | fusions de cellules |
-| `data-highlight-colour` | couleur de fond |
+| `data-bg` | couleur de fond : `#hex` ou `jeton #hex` (thème Confluence) |
 | `style="text-align: …"` | alignement du texte |
+| `data-fragment`, `data-fragment-name` | identifiant du tableau comme source d'un graphique Confluence : à ne pas modifier |
 | contenu riche | statuts, liens, images… |
 
 :::warning[Aller-retour Confluence vers .md]

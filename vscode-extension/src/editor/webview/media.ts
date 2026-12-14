@@ -1,6 +1,7 @@
 // Images et vidéos : barre de largeur / mise en page et poignée de redimensionnement.
 import { button, grip, h, mediaBar, parseRange, placeAbove } from "./dom.js";
 import { send, state } from "./state.js";
+import { offerDrawio } from "./drawio.js";
 
 type Layout = "center" | "wide" | "full-width" | undefined;
 
@@ -32,6 +33,7 @@ export function showMediaBar(media: HTMLImageElement | HTMLVideoElement): void {
   );
   mediaBar.style.display = "flex";
   placeAbove(mediaBar, media);
+  if (media instanceof HTMLImageElement) offerDrawio(src);
 
   // Poignée de redimensionnement (coin bas-droit)
   const rect = media.getBoundingClientRect();

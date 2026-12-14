@@ -11,6 +11,17 @@ export const JIRA_TOKEN_VAR = 'JIRA_API_TOKEN'
 /** Taille maximale par défaut d'une pièce jointe téléchargée. */
 export const DEFAULT_MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024
 
+/** Réduction par défaut des images téléchargées : 1920 px de large, WebP qualité 80. */
+const DEFAULT_IMAGE_COMPRESSION = {maxWidth: 1920, quality: 80} as const
+
+/** Entier yaml dans [min, max] ; `fallback` si absent. Ex. `intIn("90", 1, 100, 80, 'q')` → 90 */
+function intIn(raw: string | number | undefined, min: number, max: number, fallback: number, at: string): number {
+  if (raw === undefined || raw === '') return fallback
+  const n = Number(raw)
+  if (!Number.isInteger(n) || n < min || n > max) throw new Error(`${at} invalide : « ${raw} » (attendu : entier de ${min} à ${max})`)
+  return n
+}
+
 const SIZE_UNITS: Record<string, number> = {'': 1, b: 1, kb: 1024, mb: 1024 ** 2, gb: 1024 ** 3}
 
 /**
@@ -79,6 +90,14 @@ function parseIssuesEntry(raw: RawJiraIssuesEntry, index: number, missing: strin
     attachments: raw.attachments ?? true,
     maxAttachmentBytes:
       raw.maxAttachmentSize === undefined ? DEFAULT_MAX_ATTACHMENT_BYTES : parseSize(raw.maxAttachmentSize),
+    ...(raw.compressImages === false
+      ? {}
+      : {
+          images: {
+            maxWidth: intIn(raw.imageMaxWidth, 16, 16384, DEFAULT_IMAGE_COMPRESSION.maxWidth, `${at}.imageMaxWidth`),
+            quality: intIn(raw.imageQuality, 1, 100, DEFAULT_IMAGE_COMPRESSION.quality, `${at}.imageQuality`),
+          },
+        }),
   }
 }
 

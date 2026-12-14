@@ -176,7 +176,10 @@ ul.contains-task-list, li.codoc-task-item { list-style: none; }
 .codoc-menu hr { height: 1px; margin: 4px 0; }
 
 /* Tableaux */
-.codoc-table-wrap { position: relative; display: inline-block; max-width: 100%; padding: 0 18px 18px 0; }
+/* Pas de max-width : un tableau plus large que la page élargit son conteneur, dont le contour couvre alors
+   tout le tableau, y compris la partie qui défile horizontalement. */
+.codoc-table-wrap { position: relative; display: inline-block; padding: 0 18px 18px 0; }
+.codoc-html-table { box-sizing: border-box; width: fit-content; min-width: 100%; }
 .codoc-table td, .codoc-table th { cursor: cell; }
 .codoc-cell-editing { outline: 2px solid var(--vscode-focusBorder); outline-offset: -2px; white-space: pre-wrap; cursor: text; }
 .codoc-table-add {
@@ -231,3 +234,53 @@ body.codoc-dragging .codoc-ins::before { opacity: 0.35; top: 8px; }
   background: var(--vscode-focusBorder); border: 1px solid var(--vscode-editor-background); border-radius: 2px;
 }
 .codoc-table-bar-title { font-weight: 600; padding: 0 4px; opacity: 0.8; }
+
+/* Multi-sélection de blocs (Ctrl+clic, Maj+clic) */
+.codoc-handle-count { display: none; padding: 1px 6px; font: 12px var(--vscode-font-family, sans-serif); color: var(--vscode-button-foreground); }
+.codoc-handle-multi .codoc-handle-count { display: inline; }
+.codoc-handle-multi .codoc-single { display: none; }
+.codoc-swatches { display: flex; gap: 4px; padding: 4px 8px; }
+.codoc-swatch { width: 18px; height: 18px; padding: 0; border: 1px solid var(--vscode-widget-border, #8886); border-radius: 3px; cursor: pointer; font-size: 11px; line-height: 16px; color: var(--vscode-foreground); background: transparent; }
+.codoc-swatch:hover { outline: 2px solid var(--vscode-focusBorder); }
+
+/* draw.io embarqué (embed.diagrams.net) en plein écran */
+.codoc-drawio { position: fixed; inset: 0; z-index: 1000; background: var(--vscode-editor-background, #fff); }
+.codoc-drawio-frame { width: 100%; height: 100%; border: 0; }
+
+/* Diagrammes (diagrams.ts) : mermaid sous sa source masquée ; draw.io superposé à son PNG (clics : liens seulement) */
+.codoc-mermaid { margin: 0 0 16px; text-align: center; overflow-x: auto; }
+.codoc-mermaid svg { max-width: 100%; height: auto; }
+.codoc-mermaid a { cursor: pointer; }
+.codoc-diagram-error { margin: -8px 0 16px; padding: 4px 8px; border-left: 3px solid var(--vscode-editorError-foreground, #e51400); font-size: 12px; color: var(--vscode-descriptionForeground); }
+.codoc-drawio-layer { position: absolute; top: 0; left: 0; width: 0; height: 0; z-index: 1; }
+.codoc-drawio-view { position: absolute; overflow: hidden; background: #fff; pointer-events: none; }
+.codoc-drawio-graph { position: absolute; top: 0; left: 0; transform-origin: 0 0; }
+/* !important : le visualiseur met des pointer-events en style inline sur les libellés */
+.codoc-drawio-view * { pointer-events: none !important; }
+.codoc-drawio-view .codoc-drawio-link, .codoc-drawio-view .codoc-drawio-link *, .codoc-drawio-view a { pointer-events: auto !important; cursor: pointer; }
+/* …sauf le foreignObject (100 % du graphe) et la boîte de placement du libellé (padding-top) */
+.codoc-drawio-view .codoc-drawio-link foreignObject, .codoc-drawio-view .codoc-drawio-link foreignObject > div { pointer-events: none !important; }
+
+/* Palette : aperçu du composant survolé (palette-ui.ts), à droite de la liste, ou dessous si la vue est étroite */
+.codoc-palette { width: min(900px, calc(100vw - 32px)); }
+.codoc-palette-body { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); grid-template-rows: minmax(0, 1fr); }
+.codoc-palette-preview { min-height: 0; overflow: auto; padding: 0 10px 10px; border-left: 1px solid var(--vscode-widget-border, var(--codoc-border)); }
+.codoc-palette-preview-title { padding: 4px 0 6px; font-size: 11px; font-weight: 600; text-transform: uppercase; color: var(--vscode-descriptionForeground); }
+.codoc-palette-preview-doc {
+  padding: 10px 14px;
+  overflow-wrap: anywhere;
+  font-size: var(--vscode-markdown-font-size, 14px);
+  line-height: var(--vscode-markdown-line-height, 1.6);
+  color: var(--vscode-editor-foreground);
+  background: var(--vscode-editor-background);
+  border: 1px solid var(--vscode-widget-border, var(--codoc-border));
+  border-radius: 4px;
+}
+.codoc-palette-preview-doc > :first-child { margin-top: 0; }
+.codoc-palette-preview-doc > :last-child { margin-bottom: 0; }
+.codoc-palette-preview-media { display: inline-block; padding: 18px 28px; font-size: 12px; opacity: 0.7; border: 1px dashed var(--codoc-border); border-radius: 4px; }
+@media (max-width: 720px) {
+  .codoc-palette { width: min(520px, calc(100vw - 32px)); }
+  .codoc-palette-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+  .codoc-palette-preview { max-height: 40vh; padding-top: 6px; border-left: 0; border-top: 1px solid var(--vscode-widget-border, var(--codoc-border)); }
+}

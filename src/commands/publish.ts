@@ -2,6 +2,7 @@ import {Args, Command, Flags} from '@oclif/core'
 
 import {INPUTS} from '../config/codoc-inputs.js'
 import {resolveInputs} from '../services/resolve-inputs.js'
+import {checkLocalDocsFormat} from '../use-cases/shared/local-docs-migration.js'
 import {publish} from '../use-cases/publish/publish.js'
 
 export default class Publish extends Command {
@@ -58,6 +59,8 @@ export default class Publish extends Command {
 
   async run() {
     const {args, flags} = await this.parse(Publish)
+    // Publication ponctuelle (--no-in-config) : codoc.lock n'est pas touché.
+    if (flags['in-config'] !== false) checkLocalDocsFormat()
 
     // Identifiants résolus par le use-case, une fois l'environnement cible connu.
     const {docPath} = await resolveInputs(INPUTS, {docPath: {flag: args.path}})

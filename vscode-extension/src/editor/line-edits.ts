@@ -108,6 +108,54 @@ export function moveBlock(lines: readonly string[], start: number, end: number, 
   return { ...diffLines(lines, next), focusLine: undefined };
 }
 
+/** Plages de blocs triées, sans doublon ni plage incluse dans une autre (bloc dans un conteneur aussi sélectionné). */
+export function outerRanges(ranges: readonly (readonly [number, number])[]): [number, number][] {
+  const sorted = [...ranges].sort((a, b) => a[0] - b[0] || b[1] - a[1]);
+  const out: [number, number][] = [];
+  for (const [start, end] of sorted) {
+    const last = out[out.length - 1];
+    if (last && start < last[1]) continue;
+    out.push([start, end]);
+  }
+  return out;
+}
+
+/** Retire plusieurs blocs (du bas vers le haut) ; renvoie les lignes restantes et le nouvel indice de `to`. */
+function removeBlocks(lines: readonly string[], ranges: [number, number][], to: number): { rest: string[]; at: number } {
+  const rest = [...lines];
+  let at = to;
+  for (const [start, end] of [...ranges].reverse()) {
+    const removal = deleteBlock(rest, start, end);
+    rest.splice(removal.start, removal.end - removal.start);
+    if (to > start) at -= removal.end - removal.start;
+  }
+  return { rest, at };
+}
+
+/** Supprime plusieurs blocs (multi-sélection). */
+export function deleteBlocks(lines: readonly string[], ranges: readonly (readonly [number, number])[]): LineEdit | undefined {
+  const outer = outerRanges(ranges);
+  if (!outer.length) return undefined;
+  return diffLines(lines, removeBlocks(lines, outer, lines.length).rest);
+}
+
+/**
+ * Regroupe plusieurs blocs avant la ligne `to` (glisser-déposer d'une multi-sélection), dans l'ordre du document,
+ * séparés par une ligne vide. Une cible à l'intérieur d'un des blocs vaut « à la place de ce bloc ».
+ */
+export function moveBlocks(lines: readonly string[], ranges: readonly (readonly [number, number])[], to: number): LineEdit | undefined {
+  const outer = outerRanges(ranges);
+  if (!outer.length) return undefined;
+  const inside = outer.find(([start, end]) => to >= start && to <= end);
+  const target = inside ? inside[0] : to;
+  const text = outer.map(([start, end]) => lines.slice(start, end).join("\n")).join("\n\n");
+  const { rest, at } = removeBlocks(lines, outer, target);
+  const insertion = insertBlock(rest, at, text);
+  const next = [...rest.slice(0, insertion.start), ...insertion.lines, ...rest.slice(insertion.end)];
+  const edit = diffLines(lines, next);
+  return edit.start === edit.end && !edit.lines.length ? undefined : edit;
+}
+
 /** Plus petite modification de lignes qui transforme `before` en `after`. */
 export function diffLines(before: readonly string[], after: readonly string[]): LineEdit {
   let head = 0;

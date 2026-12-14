@@ -1,0 +1,13 @@
+{
+  "lastPublished": "2026-01-01T00:00:00.000Z",
+  "pages": {
+    "test1": {
+      "confluencePageId": "999",
+      "environment": "default",
+      "title": "Test lock-file",
+      "sourceFile": "doc/test-lock-file.md",
+      "publishedAt": "2026-01-01T00:00:00.000Z",
+      "maintainedIn": "code"
+    }
+  }
+}

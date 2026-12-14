@@ -1,13 +1,16 @@
 import path from 'node:path'
 
 import {getCodocConfig} from '../../config/codoc-config.js'
+import {resolveJiraBaseUrl} from '../../config/codoc-config-jira.js'
 import {loadRawConfig} from '../../config/codoc-config-raw.js'
 import {INPUTS} from '../../config/codoc-inputs.js'
 import {PROJECT_ROOT} from '../../config/codoc-paths.js'
-import {agentMdContent, JiraIssuesSummary} from '../../services/init-templates/agent-md-init.js'
+import {agentMdContent, JiraContext} from '../../services/init-templates/agent-md-init.js'
 import {ensureDir, fileExists, readFile, removePath, writeFile} from '../../services/files-service.js'
-import {loadPublishState} from '../../services/lock/lock-file.js'
+import {JiraIssueState, loadPublishState, PublishState} from '../../services/lock/lock-file.js'
 import {InputsContext, resolveInputs} from '../../services/resolve-inputs.js'
+import {cleanDocPath} from '../shared/doc-path.js'
+import {DOC_INDEX_FILE, writeDocIndex} from './doc-index.js'
 import {
   AGENT_CONTEXT_TARGETS,
   AgentContextTarget,
@@ -29,7 +32,15 @@ export interface AgentContextResult {
 export function agentContext(keys: AgentContextTargetKey[], projectRoot: string = PROJECT_ROOT): AgentContextResult {
   const created: string[] = []
   const warnings: string[] = []
-  for (const key of keys) generateTarget(findTarget(key), projectRoot, created, warnings)
+  if (!keys.length) return {created, warnings}
+  let body: string
+  try {
+    body = prepareContext(projectRoot, warnings)
+  } catch (err) {
+    for (const key of keys) warnings.push(failure(findTarget(key), err))
+    return {created, warnings}
+  }
+  for (const key of keys) generateTarget(findTarget(key), projectRoot, body, created, warnings)
   return {created, warnings}
 }
 
@@ -81,10 +92,26 @@ export async function resolveAgentContextTargets(
   return [...new Set(agentTargets as AgentContextTargetKey[])]
 }
 
-function generateTarget(target: AgentContextTarget, projectRoot: string, created: string[], warnings: string[]): void {
+/** Index de la doc (une fois pour toutes les cibles) et corps du contexte ; surcharges introuvables en avertissement. */
+function prepareContext(projectRoot: string, warnings: string[]): string {
+  const config = getCodocConfig()
+  const state = loadPublishState()
+  for (const p of writeDocIndex(config, projectRoot, state)) {
+    warnings.push(
+      `Index de la doc : surcharge \`${p}\` introuvable, ignorée. Corrige son \`path\` (keywordOverrides) dans codoc.yaml.`,
+    )
+  }
+  return agentMdContent({docIndex: config.docs.length ? DOC_INDEX_FILE : undefined, jira: jiraContext(state)})
+}
+
+function generateTarget(
+  target: AgentContextTarget,
+  projectRoot: string,
+  body: string,
+  created: string[],
+  warnings: string[],
+): void {
   try {
-    const config = getCodocConfig()
-    const body = agentMdContent(config, loadPublishState(), jiraIssuesSummary())
     const content =
       target.key === 'kiro'
         ? kiroSteeringContent(body)
@@ -104,21 +131,37 @@ Si une consigne écrite hors de ce bloc contredit celui-ci, elle prime.
       `${target.label} (${target.relPath}) : ${hadLegacy ? 'déplacé depuis .github/codoc-agent.md' : status}`,
     )
   } catch (err) {
-    warnings.push(
-      `${target.label} (${target.relPath}) : impossible de générer - ${
-        (err as Error).message.split('\n')[0]
-      }. Remplis codoc.yaml puis relance \`codoc agent-context\`.`,
-    )
+    warnings.push(failure(target, err))
   }
 }
 
-/** Lots `jira.issues` de codoc.yaml (sans exiger d'identifiants Jira) ; incomplets ignorés. */
-function jiraIssuesSummary(): JiraIssuesSummary[] {
-  return (loadRawConfig().jira?.issues ?? []).flatMap((e) => {
+const failure = (target: AgentContextTarget, err: unknown): string =>
+  `${target.label} (${target.relPath}) : impossible de générer - ${
+    (err as Error).message.split('\n')[0]
+  }. Remplis codoc.yaml puis relance \`codoc agent-context\`.`
+
+/** Lots `jira.issues` de codoc.yaml et URL Jira (sans exiger d'identifiants Jira) ; lots incomplets ignorés. */
+function jiraContext(state: PublishState): JiraContext {
+  const raw = loadRawConfig()
+  const paths = (raw.jira?.issues ?? []).flatMap((e) => {
     const p = e?.path?.toString().trim()
-    const jql = e?.jql?.toString().trim()
-    return p && jql ? [{path: p, jql}] : []
+    return p && e?.jql?.toString().trim() ? [p] : []
   })
+  return {baseUrl: resolveJiraBaseUrl(raw), dirs: jiraTicketDirs(paths, state.jiraIssues)}
+}
+
+/**
+ * Dossiers des tickets de chaque lot : ceux déjà importés (lock), sinon `<path>/<PROJET>`.
+ * Ex. `["doc/jira/"]` + ticket `doc/jira/DEP/DEP-1.md` → `["doc/jira/DEP"]`
+ */
+export function jiraTicketDirs(paths: string[], issues: Record<string, JiraIssueState> = {}): string[] {
+  const imported = Object.values(issues).map((s) => path.posix.dirname(s.sourceFile))
+  const dirs = paths.flatMap((raw) => {
+    const p = cleanDocPath(raw)
+    const found = imported.filter((d) => path.posix.dirname(d) === p)
+    return found.length ? found : [`${p}/<PROJET>`]
+  })
+  return [...new Set(dirs)].sort()
 }
 
 /** Frontmatter Kiro : doit être la toute première chose du fichier (https://kiro.dev/docs/steering/). */

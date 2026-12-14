@@ -7,6 +7,98 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et ce p
 
 ## [Non publié]
 
+### Ajouté
+
+- Éditeur visuel (VS Code / Kiro et IntelliJ) :
+  - multi-sélection de blocs : Ctrl+clic, Maj+clic, Maj+↑/↓ et Ctrl+A ; suppression, glisser-déposer, copier, couper et coller groupés ;
+  - tableaux édités comme dans Confluence : Tab et Maj+Tab (Tab sur la dernière cellule ajoute une ligne), flèches, F2, Suppr ;
+  - copier-coller de cellules au format tabulé, qui agrandit le tableau si besoin ;
+  - redimensionnement des colonnes à la souris (`data-widths`) ;
+  - menu ⋯ : ligne et colonne d'en-tête, déplacement de ligne et de colonne, alignement, couleur de fond (`data-bg`) et largeurs automatiques ;
+  - diagrammes draw.io : « Modifier dans draw.io » sur un PNG accompagné de son `.drawio` ouvre embed.diagrams.net dans l'onglet ; l'enregistrement met à jour le `.drawio` et le PNG ;
+  - rendu des diagrammes : blocs `mermaid` (bibliothèque mermaid embarquée) et PNG draw.io depuis leur `.drawio` (visualiseur draw.io embarqué), sans accès réseau ; leurs liens s'ouvrent au clic (URL, ou fichier relatif au `.md`) ;
+  - palette « Insérer » / « Composant en ligne » : aperçu visuel du composant survolé ou sélectionné au clavier, rendu comme dans la page.
+
+- Publication des extensions par tag `codoc-extensions/x.y.z` (workflow `release-extensions.yml`) : Release GitHub
+  avec le `.vsix` VS Code / Kiro, le `.zip` IntelliJ et `updatePlugins.xml`, dépôt de plugins à ajouter dans
+  IntelliJ (`https://github.com/klee-contrib/codoc/releases/latest/download/updatePlugins.xml`) à la place du
+  JetBrains Marketplace ; publication Open VSX si le secret `OVSX_PAT` est configuré.
+
+- Éditeur de merge codoc (extension VS Code / Kiro) : les conflits de `sync` s'ouvrent sur trois colonnes, comme
+  l'outil de merge d'IntelliJ (local | résultat | Confluence), en rendu Confluence ou en source Markdown. Choix par
+  conflit (» / « / les deux / texte libre), tout local / tout Confluence. Une première page liste les docs en
+  conflit (une ligne par doc, double-clic pour ouvrir son merge) ; « Terminer » sur la liste reprend le sync. Thème
+  sombre. Ctrl+Z / Ctrl+Y annulent et rétablissent les choix. Le gestionnaire s'ouvre dans sa propre fenêtre
+  (réglage `codoc.merge.openInWindow`).
+  `CODOC_MERGE_TOOL` : `vscode` / `kiro` l'utilisent si l'extension est installée ; `code-codoc`, `kiro-codoc`,
+  `code-native`, `kiro-native` imposent l'éditeur. Aussi dans le plugin IntelliJ, en fenêtres dédiées
+  qui restent devant l'IDE (liste, puis une fenêtre de merge par doc) : `CODOC_MERGE_TOOL=idea-codoc`
+  (`idea-native` ou `idea` : outil de merge natif d'IntelliJ, comme avant).
+- `pull` / `publish` ponctuels : identifiants par défaut `CONFLUENCE_USERNAME` / `CONFLUENCE_API_KEY`, proposés s'ils sont définis, sinon demandés avec sauvegarde proposée sous ces noms.
+- Emoji du titre de la page : le pull l'écrit sous le H1 (`<!-- page-emoji: 🟢 -->`), le publish et le `sync`
+  l'appliquent. Sans marqueur, l'emoji de la page n'est pas modifié.
+- `codoc migrate` : montée de version sans faux conflit. `codoc.lock` retient la version de codoc du format des
+  `.md` suivis (`codocVersion`) ; si ce format a changé, `sync`, `pull` et `publish` avertissent et indiquent
+  `codoc migrate`, qui remet les `.md` au format courant, localement (migrations `.md` → `.md` idempotentes,
+  `markdown-migrations.ts`) : un `.md` non modifié le reste, un `.md` modifié aussi. Rien n'est migré d'office
+  (vieilles branches). Un codoc plus ancien que le lock refuse de travailler. Vérifié : l'ancienne sortie du pull
+  migrée est identique à la nouvelle (72 cas du golden master).
+- `codoc jira pull` : images des pièces jointes réduites en WebP (largeur 1920 px, qualité 80 ; options
+  `compressImages`, `imageMaxWidth`, `imageQuality` des lots `jira.issues`) via le module optionnel `sharp`.
+  Sur un projet réel : 71 Mo → 17 Mo. Les pièces jointes sensibles (`.keystore`, `.jks`, `.p12`, `.pem`, `.key`,
+  `.env`…) ne sont plus téléchargées, seulement liées vers Jira.
+- `codoc agent-context` : nouvelle section « Où chercher ». Elle oriente l'agent selon la question : doc, code ou
+  tickets, avec l'URL du Jira et le dossier des tickets (`doc/jira/DEP/<CLÉ>.md`) : l'agent y cherche par grep,
+  dans le contenu ou le front matter `jira:` (`status:`, `sprints:`…), sans index intermédiaire.
+- Index de la doc pour les agents, `.codoc/index/doc.md` : une ligne par entrée `docs:` (sujets, URL Confluence),
+  ses surcharges en retrait. Réécrit par `agent-context`, `sync`, `pull` et `publish`. Une surcharge
+  `keywordOverrides` dont le chemin n'existe pas est ignorée et signalée.
+
+### Modifié
+
+- `codoc sync` fonctionne comme git : analyse de toutes les docs, puis résolution des conflits, puis écriture.
+  Conversion à blanc des `.md` à publier (toutes les erreurs listées, sync annulé sans rien modifier) ; questions
+  (suppressions, adoptions de pages existantes) posées une seule fois, avant toute écriture ; tous les conflits
+  `both` résolus en une fois à la fin de l'analyse (abandonner ne modifie ni le local ni Confluence).
+- Fichiers de travail des merges rangés dans `.codoc/merge-conflicts/<chemin de la doc>/` (un dossier par doc,
+  liens relatifs réécrits pour que l'aperçu et les images fonctionnent), supprimés à la fin.
+- Forme compacte, sans perte, des composants écrits par `pull` (environ −8 % sur une doc réelle) : tableaux
+  `data-widths="226 532"` au lieu de `<colgroup>`, `data-bg` au lieu de `data-highlight-colour`
+  (`var(--ds-jeton, #hex)` → `jeton #hex`), `<tbody>` seul omis ; statut sans `style` d'aperçu ; `alt` d'image
+  omis quand il vaut le nom du fichier. Le publish redéveloppe tout ; l'ancienne forme reste acceptée. Aperçu et
+  éditeur visuel de l'extension affichent largeurs et couleurs (extension VS Code / Kiro 0.4.2, plugin
+  IntelliJ 0.1.1) ; l'éditeur visuel tient `data-widths` à jour quand on ajoute ou supprime une colonne.
+  Vérifié sur 538 pages : storage publié identique à l'ancienne forme, audit de fidélité inchangé.
+- Tickets Jira plus compacts pour les agents :
+  - commits liés regroupés en une ligne `git log --all --grep=<CLÉ>` ;
+  - merge requests dédoublonnées, sans le préfixe « Merge request - » ;
+  - mentions en `@Nom` ;
+  - blocs de code de plus de 30 lignes des commentaires tronqués, avec un lien vers Jira.
+
+  Tous les tickets sont régénérés au prochain import.
+- Contexte agent réduit à l'aiguillage : il ne liste plus les docs (renvoi vers leur index, lu seulement si l'agent
+  choisit la doc).
+
+### Corrigé
+
+- Éditeur visuel : le cadre de sélection d'un tableau plus large que la page couvre tout le tableau.
+- Éditeur visuel : un sommaire est un bloc à part entière, marqueurs compris : il se sélectionne (même vide), s'actualise
+  avec ↻ et se supprime, se déplace ou se copie d'un coup. Avant, seule sa liste était sélectionnable.
+- `codoc sync` : le premier sync d'une doc `both` (ou `code`) avec `titlePrefix` créait une page en double quand le
+  titre calculé différait de la page existante (préfixe sans espace, espaces, casse). Une page au titre proche sous
+  le même parent est désormais proposée à l'adoption (renommée) au lieu d'en créer une nouvelle.
+- `sync`/`publish` : une page mise à jour deux fois d'affilée (contenu, puis macros draw.io) pouvait échouer en
+  `409` parce que Confluence renvoyait encore l'ancienne version. Codoc part désormais de la dernière version qu'il a
+  écrite et réessaie un `409` (3 fois) avec la version relue.
+- `pull`/`sync` : un tableau dans un panneau, un bloc dépliable ou un élément de liste en sortait au republish
+  (lignes du tableau sans le préfixe `> ` ou sans l'indentation de la puce). Ses lignes reprennent désormais ce préfixe.
+- `pull`/`sync` : un graphique Confluence construit à partir d'un tableau perdait sa source au republish (marque
+  de fragment du tableau et identifiants `local-id` retirés). Le tableau garde désormais `data-fragment` et le
+  graphique est republié à l'identique.
+- Fichiers de travail des merges : un lien dont le chemin contient une parenthèse, une apostrophe ou un
+  guillemet (ou visé entre `<…>`), ou une doc dans un dossier au nom spécial (espace, `#`, parenthèses), était mal
+  réécrit pour l'aperçu de l'outil de merge.
+
 ## [0.4.0] - 2026-12-07
 
 ### Ajouté

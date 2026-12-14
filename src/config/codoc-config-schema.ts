@@ -162,15 +162,33 @@ const JIRA_ISSUES_ENTRY: ConfigField = {
     },
     attachments: {
       type: "boolean",
-      doc: "Télécharge les pièces jointes à côté du ticket (`<CLÉ>.attachments/`). Sinon, seuls des liens vers Jira sont écrits.",
+      doc: "Télécharge les pièces jointes à côté du ticket (`attachments/<CLÉ>/`). Sinon, seuls des liens vers Jira sont écrits.",
       default: "`true`",
       example: "attachments: false",
     },
     maxAttachmentSize: {
       type: "string",
-      doc: "Taille maximale d'une pièce jointe téléchargée (octets, ou `500KB`, `5MB`, `1GB`). Au-delà, un lien vers Jira la remplace.",
+      doc: "Taille maximale d'une pièce jointe téléchargée (octets, ou `500KB`, `5MB`, `1GB`), mesurée avant compression. Au-delà, un lien vers Jira la remplace. Les fichiers sensibles (`.keystore`, `.jks`, `.p12`, `.pem`, `.key`, `.env`…) ne sont jamais téléchargés.",
       default: "`10MB`",
       example: "maxAttachmentSize: 5MB",
+    },
+    compressImages: {
+      type: "boolean",
+      doc: "Réduit les images téléchargées (PNG, JPEG, BMP, TIFF, WebP) : largeur bornée à `imageMaxWidth`, conversion en WebP. Une image que la conversion n'allège pas reste telle quelle ; GIF et SVG ne sont jamais convertis. Nécessite le module optionnel `sharp`, installé avec codoc ; sans lui, les fichiers d'origine sont gardés.",
+      default: "`true`",
+      example: "compressImages: false",
+    },
+    imageMaxWidth: {
+      type: "number",
+      doc: "Largeur maximale (pixels) des images réduites par `compressImages`. Les images plus étroites ne sont pas agrandies.",
+      default: "`1920`",
+      example: "imageMaxWidth: 1280",
+    },
+    imageQuality: {
+      type: "number",
+      doc: "Qualité WebP (1 à 100) des images réduites par `compressImages`. 80 garde des captures d'écran parfaitement lisibles.",
+      default: "`80`",
+      example: "imageQuality: 70",
     },
   } satisfies PropsOf<RawJiraIssuesEntry>,
 };

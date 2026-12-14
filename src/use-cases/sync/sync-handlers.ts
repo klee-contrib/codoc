@@ -2,12 +2,14 @@
 
 import path from 'path'
 
+import {ConfluenceClient} from '../../clients/confluence/confluence-client.js'
 import {syncDecisions} from '../../config/codoc-inputs.js'
 import {PROJECT_ROOT} from '../../config/codoc-paths.js'
 import {getFolderRef} from '../../services/confluence/folders.js'
 import {PageState} from '../../services/lock/lock-file.js'
 import {log} from '../../services/log/logger.js'
 import {fileExists, removePath} from '../../services/files-service.js'
+import {ConfirmInput} from '../../services/resolve-inputs.js'
 import {pulledPagesToChildren, pullFolderToLocal} from '../shared/pull-folder.js'
 import {
   assertParentExists,
@@ -19,7 +21,29 @@ import {
   SyncCtx,
 } from './sync-actions.js'
 import {syncBothFolder, syncBothPage} from './sync-both.js'
-import {SyncEntry} from './sync-entries.js'
+import {publishesLocal, SyncEntry} from './sync-entries.js'
+
+/** Suppression qu'appelle une entrée de lock `confluence` ou `code` retirée de la config. */
+export type OrphanDeletion =
+  /** Doc `confluence` dont la page existe encore : doc locale supprimée sans question. */
+  | {kind: 'local'}
+  /** Doc `confluence` dont la page est introuvable : doc locale supprimée après confirmation. */
+  | {kind: 'confirmLocal'; decision: ConfirmInput}
+  /** Doc `code` : page distante supprimée après confirmation. */
+  | {kind: 'confirmRemote'; decision: ConfirmInput}
+
+/** Suppression et question d'un orphelin du lock (hors `both`) : mêmes libellés en pré-passe et à l'application. */
+export async function orphanDeletion(client: ConfluenceClient, lock: PageState): Promise<OrphanDeletion> {
+  if (lock.maintainedIn === 'confluence') {
+    const exists = lock.isFolder
+      ? Boolean(await getFolderRef(client, lock.confluencePageId))
+      : await pageMeta(client, lock.confluencePageId)
+    if (exists) return {kind: 'local'}
+    return {kind: 'confirmLocal', decision: syncDecisions.deleteLocalDoc(lock.title, lock.sourceFile)}
+  }
+  const localMissing = !fileExists(path.resolve(PROJECT_ROOT, lock.sourceFile))
+  return {kind: 'confirmRemote', decision: syncDecisions.deleteRemotePage(lock.title, localMissing)}
+}
 
 /** Passe 1 - entrée de lock sans config. Retourne l'entrée conservée, ou null si retirée. */
 export async function handleLockOrphan(ctx: SyncCtx, lock: PageState): Promise<PageState | null> {
@@ -36,18 +60,16 @@ export async function handleLockOrphan(ctx: SyncCtx, lock: PageState): Promise<P
     return null
   }
 
-  if (lock.maintainedIn === 'confluence') {
-    const exists = lock.isFolder
-      ? Boolean(await getFolderRef(client, lock.confluencePageId))
-      : await pageMeta(client, lock.confluencePageId)
-    if (exists) {
-      removePath(absLocal)
-      log.itemCleaned(
-        `"${lock.title}" retirée de la config → doc locale supprimée (${lock.sourceFile}). Page Confluence conservée.`,
-      )
-      return null
-    }
-    const ok = await ctx.confirm(syncDecisions.deleteLocalDoc(lock.title, lock.sourceFile))
+  const deletion = await orphanDeletion(client, lock)
+  if (deletion.kind === 'local') {
+    removePath(absLocal)
+    log.itemCleaned(
+      `"${lock.title}" retirée de la config → doc locale supprimée (${lock.sourceFile}). Page Confluence conservée.`,
+    )
+    return null
+  }
+  if (deletion.kind === 'confirmLocal') {
+    const ok = await ctx.confirm(deletion.decision)
     if (ok) {
       removePath(absLocal)
       log.itemCleaned(`Doc locale supprimée : ${lock.sourceFile}`)
@@ -58,7 +80,7 @@ export async function handleLockOrphan(ctx: SyncCtx, lock: PageState): Promise<P
   }
 
   // maintainedIn: code → supprimer la page distante (avec confirmation)
-  const ok = await ctx.confirm(syncDecisions.deleteRemotePage(lock.title, !fileExists(absLocal)))
+  const ok = await ctx.confirm(deletion.decision)
   if (!ok) {
     log.itemKept(`Conservée à distance : ${lock.title}`)
     return lock
@@ -132,7 +154,7 @@ export async function syncNew(ctx: SyncCtx, entry: SyncEntry): Promise<PageState
   const client = await ctx.registry.connect(env)
 
   // both : la doc locale existe → publiée ; sinon tirée depuis Confluence comme une doc `confluence`.
-  if (entry.maintainedIn === 'code' || (entry.maintainedIn === 'both' && fileExists(entry.localPath))) {
+  if (publishesLocal(entry)) {
     return publishCode(ctx, entry)
   }
 

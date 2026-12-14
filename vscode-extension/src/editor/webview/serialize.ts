@@ -82,5 +82,11 @@ export function cleanCellHtml(cell: HTMLElement): string {
     el.removeAttribute("data-src");
   });
   copy.querySelectorAll("[contenteditable]").forEach((el) => el.removeAttribute("contenteditable"));
+  // Rendu des tableaux compacts (cf. `viewTables`) : on rend la forme du source.
+  copy.querySelectorAll("colgroup[data-codoc-view]").forEach((el) => el.remove());
+  copy.querySelectorAll("[data-codoc-view]").forEach((el) => {
+    el.removeAttribute("style");
+    el.removeAttribute("data-codoc-view");
+  });
   return copy.innerHTML.replace(/ /g, "&nbsp;").trim();
 }

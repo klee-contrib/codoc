@@ -23,7 +23,7 @@ import {fetchPageOrUndefined} from '../shared/fetch-page.js'
 import {docSourceMarks} from '../shared/local-drawio-files.js'
 import {fetchFolderDescendants, pulledPagesToChildren, pullFolderToLocal} from '../shared/pull-folder.js'
 import {renderRemotePageToLocal} from '../shared/render-remote-page.js'
-import {cleanDocPath} from '../sync/sync-entries.js'
+import {cleanDocPath} from '../shared/doc-path.js'
 import {parsePageUrl} from '../shared/parse-page-url.js'
 
 export interface PullFlags {

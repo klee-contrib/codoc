@@ -3,6 +3,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 import {PROJECT_ROOT, STATE_FILE} from '../../config/codoc-paths.js'
+import {CODOC_VERSION, compareVersions} from '../../config/codoc-version.js'
+import {pendingMigrations} from '../conversion/markdown-migrations.js'
 import {fileExists, readFile, toPosixPath, writeFile} from '../files-service.js'
 import {log} from '../log/logger.js'
 import {MaintainedIn} from '../../types/codoc-types.js'
@@ -67,6 +69,8 @@ export interface JiraIssueState {
 }
 
 export interface PublishState {
+  /** Version de codoc du format des .md suivis (cf. local-docs-migration et `codoc migrate`). */
+  codocVersion?: string
   lastPublished: string
   pages: Record<string, PageState>
   /** Tickets Jira importés, par clé (ex. `DEP-918`). */
@@ -78,7 +82,8 @@ let cache: PublishState | undefined
 export function loadPublishState(): PublishState {
   if (cache) return cache
   if (!fileExists(STATE_FILE)) {
-    cache = {lastPublished: '', pages: {}}
+    // Nouveau lock : les .md qu'il suivra seront générés par la version courante.
+    cache = {codocVersion: CODOC_VERSION, lastPublished: '', pages: {}}
     return cache
   }
   try {
@@ -92,7 +97,19 @@ export function loadPublishState(): PublishState {
   }
 }
 
-export function savePublishState(state: PublishState): void {
+/**
+ * Version de codoc à écrire dans le lock : la version courante seulement si aucune migration n'est en attente depuis
+ * l'ancienne. Un lock dont les .md sont à un format antérieur le reste jusqu'à `codoc migrate` ; une version plus
+ * récente n'est jamais rétrogradée.
+ */
+function withVersionStamp(input: PublishState): PublishState {
+  const {codocVersion: v, ...rest} = input
+  const stamp = !pendingMigrations(v).length && (!v || compareVersions(v, CODOC_VERSION) < 0)
+  return stamp ? {codocVersion: CODOC_VERSION, ...rest} : input
+}
+
+export function savePublishState(input: PublishState): void {
+  const state = withVersionStamp(input)
   cache = state
   // Fichier temporaire puis renommage : une interruption ne laisse jamais un lock tronqué.
   const tmp = `${STATE_FILE}.tmp`
@@ -178,6 +195,20 @@ export function makePageState(p: {
     publishedAt: p.publishedAt,
     maintainedIn: p.maintainedIn,
     ...(p.isFolder ? {isFolder: true} : {}),
+    ...syncBaseFields(p),
+  }
+}
+
+/** Enfant de dossier pour le lock (mêmes conventions que `makePageState` : pas de clé vide). */
+export function makeLockChild(
+  p: {pageId: string; title: string; url?: string; sourceFile: string; isFolder?: boolean} & SyncBase,
+): LockChild {
+  return {
+    title: p.title,
+    confluencePageId: p.pageId,
+    sourceFile: p.sourceFile,
+    ...(p.isFolder ? {isFolder: true} : {}),
+    confluenceUrl: p.url,
     ...syncBaseFields(p),
   }
 }

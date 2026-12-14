@@ -18,7 +18,10 @@ import java.util.Base64;
  */
 final class WebviewAssets {
     private static final String[] FILES = {
-            "webview.js", "codoc-preview.css", "codoc-editor.css", "jira-webview.js", "codoc-jira.css"};
+            "webview.js", "codoc-preview.css", "codoc-editor.css", "jira-webview.js", "codoc-jira.css",
+            "merge-webview.js", "merge-list-webview.js", "codoc-merge.css",
+            // Moteurs de diagrammes, chargés à la demande par webview.js (même dossier, même nonce).
+            "mermaid.js", "drawio-viewer.js"};
     /**
      * Le document rendu peut contenir du HTML brut : seul {@code webview.js} (nonce) s'exécute, jamais un script ni
      * un gestionnaire {@code on…=} venu du Markdown (il appellerait {@code codocBridge}). Le JS poussé par le plugin
@@ -32,13 +35,34 @@ final class WebviewAssets {
             <meta charset="UTF-8">
             <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-%1$s'; \
             style-src file: 'unsafe-inline'; img-src file: https: data:; media-src file: https: data:; \
-            font-src file: data:; base-uri 'none'; form-action 'none'">
+            font-src file: data:; frame-src https://embed.diagrams.net; base-uri 'none'; form-action 'none'">
             <meta name="viewport" content="width=device-width, initial-scale=1.0">
             <link rel="stylesheet" href="codoc-preview.css">
             <link rel="stylesheet" href="%2$s">
             </head>
             <body class="codoc-jetbrains">
             %3$s<main id="doc" class="markdown-body"></main>
+            <script nonce="%1$s" src="%4$s"></script>
+            </body>
+            </html>
+            """;
+
+    /**
+     * Pages de merge de codoc sync (liste et trois colonnes), comme dans l'extension VS Code : pas de
+     * {@code .markdown-body} englobant. Paramètres : nonce, feuilles de style, classe du body, script.
+     */
+    private static final String MERGE_PAGE = """
+            <!DOCTYPE html>
+            <html lang="fr">
+            <head>
+            <meta charset="UTF-8">
+            <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-%1$s'; \
+            style-src file: 'unsafe-inline'; img-src file: https: data:; media-src file: https: data:; \
+            font-src file: data:; base-uri 'none'; form-action 'none'">
+            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            %2$s</head>
+            <body class="codoc-jetbrains %3$s">
+            <div id="doc"></div>
             <script nonce="%1$s" src="%4$s"></script>
             </body>
             </html>
@@ -57,6 +81,16 @@ final class WebviewAssets {
     /** URL de la page de la vue Jira. */
     static String jiraUrl() {
         return extracted().resolve("jira.html").toUri().toString();
+    }
+
+    /** URL de l'éditeur de merge codoc d'une doc en conflit. */
+    static String mergeUrl() {
+        return extracted().resolve("merge.html").toUri().toString();
+    }
+
+    /** URL de la liste des docs en conflit du sync. */
+    static String mergeListUrl() {
+        return extracted().resolve("merge-list.html").toUri().toString();
     }
 
     /** Pages extraites au premier appel de la session (réécrites à chaque démarrage : mise à jour du plugin). */
@@ -80,6 +114,14 @@ final class WebviewAssets {
             // Vue Jira (lecture seule) d'un ticket importé par `codoc jira pull`.
             Files.writeString(target.resolve("jira.html"),
                     PAGE.formatted(encoded, "codoc-jira.css", "", "jira-webview.js"), StandardCharsets.UTF_8);
+            // Merge de codoc sync : liste des docs en conflit, puis éditeur trois colonnes.
+            String mergeCss = "<link rel=\"stylesheet\" href=\"codoc-merge.css\">\n";
+            Files.writeString(target.resolve("merge.html"),
+                    MERGE_PAGE.formatted(encoded, "<link rel=\"stylesheet\" href=\"codoc-preview.css\">\n" + mergeCss, "",
+                            "merge-webview.js"), StandardCharsets.UTF_8);
+            Files.writeString(target.resolve("merge-list.html"),
+                    MERGE_PAGE.formatted(encoded, mergeCss, "merge-list-page", "merge-list-webview.js"),
+                    StandardCharsets.UTF_8);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

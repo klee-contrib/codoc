@@ -32,6 +32,9 @@ export interface RawJiraIssuesEntry {
   path?: string;
   attachments?: boolean;
   maxAttachmentSize?: string | number;
+  compressImages?: boolean;
+  imageMaxWidth?: number;
+  imageQuality?: number;
 }
 
 export interface RawGitLab {

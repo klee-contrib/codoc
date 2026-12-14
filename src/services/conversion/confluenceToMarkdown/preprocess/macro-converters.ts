@@ -7,24 +7,8 @@ import { blockWidthAttr, macroBlockWidth } from "../../shared/block-width.js";
 
 const JIRA_BROWSE_KEY_RE = new RegExp(`/browse/(${JIRA_KEY_PATTERN})`, "i");
 
-// Couleurs de la macro `status` (lozenge « subtle » Atlassian : fond clair / texte foncé).
-const STATUS_COLOURS: Record<string, { bg: string; fg: string }> = {
-  grey:   { bg: "#DFE1E6", fg: "#42526E" },
-  red:    { bg: "#FFEBE6", fg: "#BF2600" },
-  yellow: { bg: "#FFF0B3", fg: "#172B4D" },
-  green:  { bg: "#E3FCEF", fg: "#006644" },
-  blue:   { bg: "#DEEBFF", fg: "#0747A6" },
-  purple: { bg: "#EAE6FF", fg: "#403294" },
-};
-
-/** Style en ligne du `<span data-confluence-status>` (aussi utilisé pour les statuts ADF de Jira). */
-export function statusStyle(colour: string): string {
-  const c = STATUS_COLOURS[colour.trim().toLowerCase()] ?? STATUS_COLOURS.grey;
-  return `background-color:${c.bg};color:${c.fg};padding:2px 6px;border-radius:3px;font-weight:bold`;
-}
-
-// Macro `status` → <span> surligné.
-// Ex. `<ac:structured-macro ac:name="status"><ac:parameter ac:name="title">Fait</ac:parameter></ac:structured-macro>` → `<span data-confluence-status="Grey" style="...">Fait</span>`
+// Macro `status` → <span> de statut (stylé par l'aperçu d'après sa couleur).
+// Ex. `<ac:structured-macro ac:name="status"><ac:parameter ac:name="title">Fait</ac:parameter></ac:structured-macro>` → `<span data-confluence-status="Grey">Fait</span>`
 export function convertStatusMacros(html: string): string {
   return html.replace(
     /<ac:structured-macro[^>]*ac:name="status"[^>]*>([\s\S]*?)<\/ac:structured-macro>/g,
@@ -32,7 +16,7 @@ export function convertStatusMacros(html: string): string {
       const title = macroParam(inner, "title") ?? "";
       const colour = macroParam(inner, "colou?r") ?? "Grey";
       // `title` est déjà du texte XML (entités comprises, ex. `Tr&egrave;s`) : le ré-échapper doublerait les entités.
-      return `<span data-confluence-status="${escapeAttr(colour)}" style="${statusStyle(colour)}">${title}</span>`;
+      return `<span data-confluence-status="${escapeAttr(colour)}">${title}</span>`;
     },
   );
 }

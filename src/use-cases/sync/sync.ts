@@ -1,5 +1,6 @@
-// Sync piloté par `codocId` (lien stable yaml ↔ lock). En interactif, les conflits de merge de toutes les docs sont
-// d'abord résolus sans rien modifier (abandon → sync annulé). Puis passe 1 : entrées du lock (orphelines →
+// Sync piloté par `codocId` (lien stable yaml ↔ lock). Pré-passe sans rien modifier : conversion à blanc des docs
+// à publier, questions posées d'avance, puis en interactif conflits de toutes les docs résolus ensemble (erreur ou
+// abandon → sync annulé). Puis passe 1 : entrées du lock (orphelines →
 // suppression, appariées → publish/pull), passe 2 : nouvelles entrées yaml. Le lock est enregistré après chaque doc.
 // Enfin, import des tickets Jira (`codoc jira pull`) si codoc.yaml en déclare.
 
@@ -20,6 +21,7 @@ import {SyncCtx} from './sync-actions.js'
 import {associateByCodocId, validateCodocIds} from './sync-associate.js'
 import {buildSyncEntries} from './sync-entries.js'
 import {resolveAllConflicts} from './sync-both.js'
+import {prepareSync} from './sync-prepass.js'
 import {handleLockOrphan, syncMatched, syncNew} from './sync-handlers.js'
 
 export interface SyncOptions {
@@ -87,6 +89,7 @@ export async function sync(opts: SyncOptions = {}): Promise<void> {
     defaultBranch: await getDefaultBranch(),
     lock: previousState,
     interactive: Boolean(process.stdin.isTTY),
+    pages: new Map(),
   }
 
   const newPages: Record<string, PageState> = {...keptOutOfScope}
@@ -104,7 +107,9 @@ export async function sync(opts: SyncOptions = {}): Promise<void> {
   }
 
   try {
-    // Conflits de toutes les docs résolus avant la moindre modification.
+    // Avant la moindre modification : conversion à blanc des docs à publier, questions posées d'avance, puis
+    // conflits de toutes les docs résolus ensemble.
+    await prepareSync(ctx, assoc)
     if (ctx.interactive && !(await resolveAllConflicts(ctx, assoc.matched))) {
       log.endProcess('Sync annulé : aucune doc modifiée (ni en local, ni sur Confluence, ni dans codoc.lock).')
       return
@@ -140,8 +145,10 @@ export async function sync(opts: SyncOptions = {}): Promise<void> {
     }
   } catch (error) {
     // Les pages déjà publiées/tirées restent connues du lock (base du prochain merge 3-way).
-    if (handled.size) saveProgress()
-    log.warning1(`Synchronisation interrompue : codoc.lock enregistré pour les ${handled.size} doc(s) déjà traitée(s).`)
+    if (handled.size) {
+      saveProgress()
+      log.warning1(`Synchronisation interrompue : codoc.lock enregistré pour les ${handled.size} doc(s) déjà traitée(s).`)
+    }
     throw error
   } finally {
     await closeDrawioRenderer()

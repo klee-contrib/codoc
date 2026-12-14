@@ -3,6 +3,7 @@ import {Command, Flags} from '@oclif/core'
 import {loadRawConfig} from '../config/codoc-config-raw.js'
 import {confluenceAccessInputs} from '../config/codoc-inputs.js'
 import {requestAll, resolveInputs} from '../services/resolve-inputs.js'
+import {checkLocalDocsFormat} from '../use-cases/shared/local-docs-migration.js'
 import {sync} from '../use-cases/sync/sync.js'
 
 export default class Sync extends Command {
@@ -33,6 +34,7 @@ export default class Sync extends Command {
 
     const access = confluenceAccessInputs(loadRawConfig().atlassian?.environments)
     await resolveInputs(access, requestAll(access))
+    checkLocalDocsFormat()
 
     await sync({
       env: flags.env,

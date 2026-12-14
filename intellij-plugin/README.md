@@ -21,8 +21,12 @@ depuis son terminal.
 
 ## Installation
 
-*Settings → Plugins → ⚙ → Install Plugin from Disk…* avec le `.zip` (artefact `intellij-plugin` de la CI, ou
-`build/distributions/` après un build local). IntelliJ 2026.2 (build 262) ou plus récent, avec JCEF.
+Le plugin n'est pas sur le JetBrains Marketplace : il est publié dans les Releases GitHub du dépôt. *Settings →
+Plugins → ⚙ → Manage Plugin Repositories…*, ajouter
+`https://github.com/klee-contrib/codoc/releases/latest/download/updatePlugins.xml`, puis installer **Codoc Klee**
+depuis l'onglet *Marketplace* (mises à jour automatiques). Sinon *Install Plugin from Disk…* avec le `.zip` (Release,
+artefact `intellij-plugin` de la CI, ou `build/distributions/` après un build local). IntelliJ 2026.2 (build 262)
+ou plus récent, avec JCEF.
 
 ## Développement
 
