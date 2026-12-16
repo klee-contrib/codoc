@@ -3,49 +3,44 @@ import {describe, it} from 'node:test'
 
 import {agentMdContent} from '../../../src/services/init-templates/agent-md-init.js'
 
-const docIndex = '.codoc/index/doc.md'
+const docIndex = '- `doc/api/` (copie Confluence) : API, auth\n  - `Sécurité/` : jetons, OAuth'
 
 describe('agentMdContent', () => {
-  it("aiguille doc / code vers l'index de la doc, sans mention de tickets sans lot importé", () => {
+  it("intègre l'index de la doc et la règle de modification, sans procédure de recherche ni format de réponse", () => {
     const md = agentMdContent({docIndex})
-    assert.ok(!/tickets/i.test(md))
-    assert.match(
-      md,
-      /## Où chercher\n[\s\S]*\*\*documentation\*\* : commence par `\.codoc\/index\/doc\.md`[\s\S]*\*\*code\*\*[\s\S]*## Réponse/,
-    )
+    assert.match(md, /## Modifier\n[\s\S]*mets à jour dans le même changement la doc qui le décrit[\s\S]*## Index de la doc\n/)
+    assert.ok(md.includes(`${docIndex}\n`))
+    assert.ok(md.includes('Ne modifie pas une doc marquée « copie Confluence » : signale ce qui y devient faux.'))
+    for (const absent of ['Où chercher', 'Sources :', 'grep', '.codoc/index', '## Réponse']) {
+      assert.ok(!md.includes(absent), absent)
+    }
   })
 
-  it("ne liste aucune doc : le détail est dans l'index, lu seulement si l'agent choisit la doc", () => {
-    const md = agentMdContent({docIndex})
-    assert.ok(!md.includes('## Documentation'))
-    assert.ok(!md.includes('Confluence fait foi'))
-  })
-
-  it('sans doc déclarée : le dit au lieu de pointer vers un index absent', () => {
+  it("sans doc déclarée : le dit, sans section d'index", () => {
     const md = agentMdContent()
-    assert.ok(md.includes('**documentation** (aucune doc indexée par codoc)'))
-    assert.ok(!md.includes('.codoc/index'))
+    assert.ok(md.includes('Aucune doc déclarée dans `codoc.yaml`.'))
+    assert.ok(!md.includes('## Index de la doc'))
+    assert.ok(!/tickets?/i.test(md))
   })
 
-  it("tickets : URL Jira, fichiers de chaque dossier et recherche par grep, sans index", () => {
+  it('tickets : dossiers, URL Jira, champs du front matter et commits liés ; copie à ne pas modifier', () => {
     const md = agentMdContent({
       docIndex,
       jira: {baseUrl: 'https://acme.atlassian.net', dirs: ['docs/jira/DEP', 'docs/bugs/<PROJET>']},
     })
     assert.ok(
       md.includes(
-        '**tickets** du Jira https://acme.atlassian.net : un fichier par ticket, `docs/jira/DEP/<CLÉ>.md` ou `docs/bugs/<PROJET>/<CLÉ>.md`. Cherche par grep',
+        '- `docs/jira/DEP/<CLÉ>.md`, `docs/bugs/<PROJET>/<CLÉ>.md` (copie Jira de https://acme.atlassian.net) : un fichier par ticket',
       ),
     )
     assert.ok(md.includes('`status:`') && md.includes('`sprints:`'))
     assert.ok(md.includes('`git log --all --grep=<CLÉ>`'))
-    assert.ok(md.includes('`jira.url`'))
-    assert.ok(!md.includes('.codoc/index/jira'))
-    assert.ok(md.indexOf('**tickets**') < md.indexOf('## Réponse'))
+    assert.ok(md.includes('« copie Confluence » ni un ticket'))
+    assert.ok(md.indexOf('## Index de la doc') < md.indexOf('## Tickets Jira'))
   })
 
-  it('reste court : chargé à chaque échange', () => {
+  it('reste court hors index : chargé à chaque échange', () => {
     const md = agentMdContent({docIndex, jira: {baseUrl: 'https://acme.atlassian.net', dirs: ['doc/jira/DEP']}})
-    assert.ok(md.length < 2500, `${md.length} caractères`)
+    assert.ok(md.length - docIndex.length < 900, `${md.length - docIndex.length} caractères`)
   })
 })

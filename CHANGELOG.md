@@ -56,6 +56,8 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et ce p
 
 ### Modifié
 
+- `codoc agent-context` : contexte minimal, mesuré sur un banc de questions. Il contient l'index de la doc (mots-clés par entrée, « copie Confluence » pour les docs `maintainedIn: confluence`, sans URL) et une règle de mise à jour de la doc quand du code documenté change ; il n'impose plus de procédure de recherche ni de format de réponse. L'index est intégré au contexte : `.codoc/index/doc.md` n'est plus écrit et l'ancien est supprimé.
+
 - `codoc sync` fonctionne comme git : analyse de toutes les docs, puis résolution des conflits, puis écriture.
   Conversion à blanc des `.md` à publier (toutes les erreurs listées, sync annulé sans rien modifier) ; questions
   (suppressions, adoptions de pages existantes) posées une seule fois, avant toute écriture ; tous les conflits

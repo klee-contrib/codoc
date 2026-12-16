@@ -10,7 +10,7 @@ import {ensureDir, fileExists, readFile, removePath, writeFile} from '../../serv
 import {JiraIssueState, loadPublishState, PublishState} from '../../services/lock/lock-file.js'
 import {InputsContext, resolveInputs} from '../../services/resolve-inputs.js'
 import {cleanDocPath} from '../shared/doc-path.js'
-import {DOC_INDEX_FILE, writeDocIndex} from './doc-index.js'
+import {removeLegacyDocIndex, renderDocIndex} from './doc-index.js'
 import {
   AGENT_CONTEXT_TARGETS,
   AgentContextTarget,
@@ -92,16 +92,18 @@ export async function resolveAgentContextTargets(
   return [...new Set(agentTargets as AgentContextTargetKey[])]
 }
 
-/** Index de la doc (une fois pour toutes les cibles) et corps du contexte ; surcharges introuvables en avertissement. */
+/** Corps du contexte, index de la doc intégré (une fois pour toutes les cibles) ; surcharges introuvables en avertissement. */
 function prepareContext(projectRoot: string, warnings: string[]): string {
   const config = getCodocConfig()
   const state = loadPublishState()
-  for (const p of writeDocIndex(config, projectRoot, state)) {
+  const {content, missing} = renderDocIndex(config, projectRoot)
+  removeLegacyDocIndex(projectRoot)
+  for (const p of missing) {
     warnings.push(
       `Index de la doc : surcharge \`${p}\` introuvable, ignorée. Corrige son \`path\` (keywordOverrides) dans codoc.yaml.`,
     )
   }
-  return agentMdContent({docIndex: config.docs.length ? DOC_INDEX_FILE : undefined, jira: jiraContext(state)})
+  return agentMdContent({docIndex: content, jira: jiraContext(state)})
 }
 
 function generateTarget(

@@ -1,20 +1,19 @@
-// Index de la doc pour les agents IA : `.codoc/index/doc.md`, hors des dossiers de doc (le sync ne le publie pas).
-// Une ligne par entrée `docs:` (chemin, sujets, URL Confluence), ses `keywordOverrides` en retrait, chemins relatifs
-// à l'entrée. Volontairement minimal : pas de liste de pages, l'agent cherche ou liste dans le dossier choisi.
-// Le contexte agent ne fait que pointer ici : l'index n'est lu que si l'agent choisit la doc.
+// Index de la doc pour les agents IA, intégré au contexte agent : une ligne par entrée `docs:` (chemin, sujets),
+// ses `keywordOverrides` en retrait, chemins relatifs à l'entrée. Volontairement minimal : pas de liste de pages ni
+// d'URL, l'agent cherche lui-même dans le dossier choisi. Mesuré sur banc : l'index suffit à mieux répondre, une
+// procédure de recherche imposée ne réduit pas le coût.
 
 import fs from 'node:fs'
 import path from 'node:path'
 
 import {INDEX_DIR_REL} from '../../config/codoc-paths.js'
-import {ensureDir, fileExists, readFile, removePath, writeFile} from '../../services/files-service.js'
-import {findLockedUrls, type PublishState} from '../../services/lock/lock-file.js'
+import {fileExists, removePath} from '../../services/files-service.js'
+import {CONFLUENCE_COPY} from '../../services/init-templates/agent-md-init.js'
 import type {AppConfig, DocEntryConfig} from '../../types/codoc-types.js'
 import {cleanDocPath, isFolderPath} from '../shared/doc-path.js'
 
-export const DOC_INDEX_FILE = `${INDEX_DIR_REL}/doc.md`
-
-const NOTICE = '<!-- Généré par codoc depuis codoc.yaml : ne pas modifier. -->'
+/** Ancien index séparé (avant son intégration au contexte), retiré à la génération. */
+export const LEGACY_DOC_INDEX_FILE = `${INDEX_DIR_REL}/doc.md`
 
 const isDir = (abs: string): boolean => fileExists(abs) && fs.statSync(abs).isDirectory()
 
@@ -30,12 +29,8 @@ function resolveOverride(root: string, p: string): string | undefined {
   return undefined
 }
 
-const urlOf = (lock: PublishState | undefined, p: string): string => {
-  const urls = lock ? findLockedUrls(lock, p).map((u) => u.confluenceUrl) : []
-  return urls.length ? ` - ${urls.join(' ')}` : ''
-}
-
 export interface DocIndex {
+  /** Liste Markdown, vide sans doc déclarée. */
   content: string
   /** Surcharges dont le chemin n'existe pas, absentes de l'index. Ex. `["doc/api/clients"]` */
   missing: string[]
@@ -44,19 +39,19 @@ export interface DocIndex {
 /**
  * Ex. :
  * ```
- * - `doc/api/` ⚑ : API, auth - https://acme.atlassian.net/wiki/x/1
+ * - `doc/api/` (copie Confluence) : API, auth
  *   - `Sécurité/` : jetons, OAuth
  * ```
  */
-export function renderDocIndex(config: AppConfig, root: string, lock?: PublishState): DocIndex {
+export function renderDocIndex(config: AppConfig, root: string): DocIndex {
   const missing: string[] = []
   const lines: string[] = []
   for (const d of config.docs) {
     const base = cleanDocPath(d.path)
     const folder = isFolder(root, d)
-    const flag = d.maintainedIn === 'confluence' ? ' ⚑' : ''
+    const flag = d.maintainedIn === 'confluence' ? ` (${CONFLUENCE_COPY})` : ''
     const topics = d.keywords?.length ? d.keywords : [d.confluence.title ?? base]
-    lines.push(`- \`${folder ? `${base}/` : base}\`${flag} : ${topics.join(', ')}${urlOf(lock, base)}`)
+    lines.push(`- \`${folder ? `${base}/` : base}\`${flag} : ${topics.join(', ')}`)
     for (const o of d.keywordOverrides ?? []) {
       const p = cleanDocPath(o.path)
       const real = resolveOverride(root, p)
@@ -68,26 +63,13 @@ export function renderDocIndex(config: AppConfig, root: string, lock?: PublishSt
       lines.push(`  - \`${rel}\` : ${o.keywords.join(', ')}`)
     }
   }
-  const content = `${NOTICE}
-
-# Index de la doc
-
-Prends l'entrée la plus spécifique dont les sujets collent à la question (sous-entrées : chemin relatif à l'entrée), puis cherche (grep) ou liste dans ce chemin. ⚑ : copie de Confluence, ne la modifie pas. Pour citer : fichier lu et URL de l'entrée.
-
-${lines.join('\n')}
-`
-  return {content, missing}
+  return {content: lines.join('\n'), missing}
 }
 
-/** Écrit l'index de doc s'il change, le retire sans doc ; renvoie les surcharges introuvables. */
-export function writeDocIndex(config: AppConfig, root: string, lock?: PublishState): string[] {
-  const abs = path.join(root, DOC_INDEX_FILE)
-  if (!config.docs.length) {
-    if (fileExists(abs)) removePath(abs)
-    return []
-  }
-  const {content, missing} = renderDocIndex(config, root, lock)
-  ensureDir(path.dirname(abs))
-  if (!fileExists(abs) || readFile(abs) !== content) writeFile(abs, content)
-  return missing
+/** Retire l'ancien `.codoc/index/doc.md` et son dossier s'il devient vide. */
+export function removeLegacyDocIndex(root: string): void {
+  const abs = path.join(root, LEGACY_DOC_INDEX_FILE)
+  if (fileExists(abs)) removePath(abs)
+  const dir = path.dirname(abs)
+  if (isDir(dir) && fs.readdirSync(dir).length === 0) removePath(dir)
 }
