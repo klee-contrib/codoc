@@ -122,7 +122,7 @@ function renderBlockquote(token: Tokens.Blockquote): string {
     ? [...marked.lexer(restOfFirstPara, { gfm: true }), ...token.tokens.slice(1)]
     : token.tokens.slice(1);
   if (macroName === NATIVE_QUOTE_MARKER) return `<blockquote>\n${renderTokens(bodyTokens)}\n</blockquote>`;
-  if (ADF_PANEL_MARKERS.includes(macroName.toLowerCase())) return adfPanelXml(macroName.toLowerCase(), renderTokens(bodyTokens));
+  if (ADF_PANEL_MARKERS.includes(macroName.toLowerCase())) return adfPanelXml(macroName.toLowerCase(), renderTokens(bodyTokens), width);
   const macro = macroForMarker(macroName) ?? "info";
   // Bloc dépliable : mode en `data-layout` sur la balise et largeur en `breakoutWidth` (format Confluence) ;
   // panneaux : `breakoutMode` / `breakoutWidth`.

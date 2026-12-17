@@ -95,9 +95,15 @@ export function convertAdfPanels(html: string): string {
     const type = head.match(/<ac:adf-attribute key="panel-type">(\w+)<\/ac:adf-attribute>/)?.[1];
     const keys = [...head.matchAll(/<ac:adf-attribute key="([^"]+)"/g)].map((m) => m[1]);
     const contentEnd = block.lastIndexOf("</ac:adf-content>");
-    if (!type || !ADF_PANEL_MARKERS.includes(type) || keys.some((k) => k !== "panel-type" && k !== "local-id") || contentEnd < head.length) continue;
+    if (!type || !ADF_PANEL_MARKERS.includes(type) || keys.some((k) => !["panel-type", "local-id", "containerLevel"].includes(k)) || contentEnd < head.length) continue;
     const body = block.slice(head.length + "<ac:adf-content>".length, contentEnd);
-    html = `${html.slice(0, start)}<blockquote data-macro-type="${type}">${body}</blockquote>${html.slice(end)}`;
+    // Marque de largeur (`<ac:adf-mark key="breakout">` après le contenu) → `data-block-width`.
+    const mark = block.slice(contentEnd, block.indexOf("<ac:adf-fallback>") >= 0 ? block.indexOf("<ac:adf-fallback>") : undefined);
+    const markBody = mark.match(/<ac:adf-mark key="breakout">([\s\S]*?)<\/ac:adf-mark>/)?.[1] ?? "";
+    const attr = (key: string) => markBody.match(new RegExp(`<ac:adf-attribute key="${key}">([^<]*)</ac:adf-attribute>`))?.[1];
+    const width = blockWidthAttr(macroBlockWidth(attr("mode"), attr("width")));
+    const widthAttr = width ? ` data-block-width="${width}"` : "";
+    html = `${html.slice(0, start)}<blockquote data-macro-type="${type}"${widthAttr}>${body}</blockquote>${html.slice(end)}`;
   }
   return html;
 }

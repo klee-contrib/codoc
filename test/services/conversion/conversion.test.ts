@@ -117,3 +117,18 @@ describe('ticket Jira et site cible', () => {
     assert.ok(xml.includes('href="https://a.atlassian.net/browse/DEP-1" data-card-appearance="inline"'))
   })
 })
+
+describe('panneau note ADF avec largeur', () => {
+  const xml =
+    '<ac:adf-extension><ac:adf-node type="panel"><ac:adf-attribute key="panel-type">note</ac:adf-attribute>' +
+    '<ac:adf-attribute key="local-id">d94a956f4468</ac:adf-attribute><ac:adf-attribute key="containerLevel">panel_c1</ac:adf-attribute>' +
+    '<ac:adf-content><p local-id="6c">Panneau note</p></ac:adf-content>' +
+    '<ac:adf-mark key="breakout"><ac:adf-attribute key="mode">wide</ac:adf-attribute><ac:adf-attribute key="width">1800</ac:adf-attribute></ac:adf-mark>' +
+    '</ac:adf-node><ac:adf-fallback><div class="panel"><div class="panelContent"><p>Panneau note</p></div></div></ac:adf-fallback></ac:adf-extension>'
+
+  it('pull → `> [note] {wide 1800}`', () => {
+    const md = confluenceStorageToMarkdown(xml, {} as never)
+    assert.match(md, /> \[note\] \{wide 1800\}/)
+    assert.match(md, /Panneau note/)
+  })
+})
