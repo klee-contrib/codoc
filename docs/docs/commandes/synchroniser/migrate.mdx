@@ -23,6 +23,14 @@ Pour les mettre au format courant (en local, sans appel à Confluence, mise en p
 
 Le lock note ensuite la version installée (`codocVersion`). Committez les `.md` et `codoc.lock` ensemble.
 
+:::warning[Swaggers tirés avant la 0.5.0]
+Avant la 0.5.0, `pull` écrivait un swagger qu'il ne convertissait pas (identifiants d'accès, ou version sans support
+swagger) avec une définition aplatie sur une ligne : aucune migration ne peut la restaurer. `codoc migrate` liste ces
+`.md`, et `sync`/`publish` refusent de les publier, pour ne pas casser le swagger dans Confluence. Pour chacun, mettez
+de côté vos modifications locales, re-tirez la page avec `codoc pull <url de la page> --keep-existing`, puis
+réappliquez-les.
+:::
+
 :::tip[Vieilles branches]
 Rien n'est migré d'office : une branche qui ne doit pas bouger peut ignorer l'avertissement.
 :::

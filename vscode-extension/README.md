@@ -43,6 +43,7 @@ L'aperçu Markdown intégré (**Ctrl+Shift+V**, **Ctrl+K V**) affiche les compos
 | `:check_mark:`… | Emoji (codes Atlassian seulement : un code inconnu reste en texte, comme au publish) |
 | `[@Nom](user:…)`, `confluence-page:`, `/browse/KEY`, `<url>`, `img/fichier.pdf` | Mention, lien de page (cible au survol), ticket Jira, smart link, pièce jointe |
 | ```` ```jira-chart ````, ```` ```eazybi-report ```` | Carte listant les paramètres (JSON invalide signalé) |
+| ```` ```openapi ```` (alias ```` ```swagger ````) | Carte « Swagger (OpenAPI) » : titre et version de l'API, réglages du bloc, définition dépliable |
 | `<div data-confluence-macro="…">` | Nom de la macro Confluence conservée |
 | `- [ ]`, `- [x]` | Cases à cocher |
 
@@ -63,8 +64,10 @@ synchronisation avec l'éditeur texte ouvert à côté).
   l'association dans les réglages utilisateur (`workbench.editorAssociations`).
 - **Blocs** : clic = sélection ; double-clic ou Entrée = édition en place (paragraphes, titres) ou en Markdown ;
   poignée = glisser, monter, descendre, dupliquer, supprimer ; Ctrl+C / X / V sur le bloc sélectionné.
-- **Insertion** : palette de composants (panneaux, colonnes, sommaire, extraits, statuts, dates, mentions…), en bloc
-  ou dans le texte.
+- **Insertion** : palette de composants (panneaux, colonnes, sommaire, extraits, statuts, dates, mentions, swagger…),
+  en bloc ou dans le texte.
+- **Swagger (OpenAPI)** : un bloc ```` ```openapi ```` s'affiche avec Swagger UI embarquée (sans accès réseau, sans
+  « Try it out »), réglages du bloc appliqués ; ✎ ou Entrée sur le bloc sélectionné pour modifier la définition.
 - **Tableaux** : clic = cellule active, Maj+clic ou glisser = plage ; barre au-dessus du tableau (ajout et
   suppression de lignes et colonnes, fusion, division) ; double-clic = édition de la cellule. Tableaux GFM et HTML (largeurs `data-widths` tenues à jour à l'ajout ou la suppression de colonnes, couleurs `data-bg` affichées).
 - **Images et vidéos** : clic = barre de largeur et de mise en page, poignée de redimensionnement.

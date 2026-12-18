@@ -9,7 +9,12 @@ import path from 'node:path'
 import {getCodocConfigWithoutEnvs} from '../../config/codoc-config.js'
 import {PROJECT_ROOT} from '../../config/codoc-paths.js'
 import {CODOC_VERSION, compareVersions} from '../../config/codoc-version.js'
-import {migrateMarkdown, pendingMigrations, shortMediaCardName} from '../../services/conversion/markdown-migrations.js'
+import {
+  flattenedSwaggerCount,
+  migrateMarkdown,
+  pendingMigrations,
+  shortMediaCardName,
+} from '../../services/conversion/markdown-migrations.js'
 import {fileExists, readFile} from '../../services/files-service.js'
 import {LockChild, loadPublishState, PageState, PublishState, savePublishState} from '../../services/lock/lock-file.js'
 import {log} from '../../services/log/logger.js'
@@ -71,8 +76,25 @@ export function checkLocalDocsFormat(state: PublishState = loadPublishState()): 
   return true
 }
 
+/** Signale les .md dont un swagger a été aplati par un ancien pull : à re-tirer (aucune migration ne le restaure). */
+function warnFlattenedSwaggers(files: ReadonlyMap<string, {after: string}>): void {
+  const flattened = [...files].filter(([, f]) => flattenedSwaggerCount(f.after)).map(([sourceFile]) => sourceFile)
+  if (!flattened.length) return
+  log.warning0(
+    `${flattened.length} fichier(s) contiennent un swagger tiré par codoc < 0.5.0, dont la définition a perdu ses ` +
+      'retours à la ligne (non restaurable hors ligne) ; leur publication est bloquée tant qu’ils ne sont pas re-tirés :',
+  )
+  for (const f of flattened) log.info0(`  - ${f}`)
+  log.info0(
+    'Pour chacun : mettez de côté vos modifications locales éventuelles, re-tirez la page ' +
+      '(`codoc pull <url de la page> --keep-existing`), puis réappliquez-les.',
+  )
+  log.blank()
+}
+
 /**
  * `codoc migrate` : met les .md locaux du lock au format de la version installée.
+ * Les swaggers aplatis par un ancien pull sont signalés (à re-tirer).
  * Un .md non modifié depuis le dernier sync le reste (empreinte du lock recalculée) ; un .md modifié reste modifié.
  * Retourne le nombre de fichiers réécrits.
  */
@@ -118,6 +140,7 @@ export function upgradeLocalDocs(state: PublishState = loadPublishState()): numb
       for (const entry of [page, ...(page.children ?? [])]) migrate(entry, imagesDir)
     }
   }
+  warnFlattenedSwaggers(done)
   log.info0(
     rewritten
       ? `codoc ${from ?? '< 0.5.0'} → ${CODOC_VERSION} : ${rewritten} fichier(s) .md mis au format courant.`

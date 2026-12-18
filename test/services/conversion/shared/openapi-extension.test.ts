@@ -7,6 +7,8 @@ import {compareStorage} from '../../../../src/services/conversion/fidelity/fidel
 import {
   DEFAULT_SWAGGER_EXTENSION_KEY,
   formatOpenapiOptions,
+  hasFlattenedSwagger,
+  isFlattenedOpenapi,
   parseOpenapiOptions,
   parseSwaggerExtension,
   swaggerExtensionXml,
@@ -90,6 +92,26 @@ describe('extension swagger (Open API Integration)', () => {
     assert.match(pull(storageSwagger({guest: {password: 'secret'}})), /data-confluence-macro=/)
     assert.match(pull(storageSwagger({guest: {'new-setting': 'x'}})), /data-confluence-macro=/)
     assert.doesNotMatch(pull(storageSwagger({guest: {password: 'secret'}})), /```openapi/)
+  })
+
+  it('pull : extension préservée avec retours à la ligne et indentation, republiée à l’identique', () => {
+    const xml = storageSwagger({guest: {password: 'secret'}})
+    const b64 = /data-confluence-macro="([^"]+)"/.exec(pull(xml))![1]
+    const preserved = Buffer.from(b64, 'base64').toString('utf8')
+    assert.ok(preserved.includes('info:\n  title:'), 'YAML porté avec ses retours à la ligne')
+    assert.equal(hasFlattenedSwagger(preserved), false)
+    const content = (s: string) => /key="open-api-content">([^<]*)</.exec(s)![1]
+    assert.equal(content(publish(pull(xml))), content(xml))
+  })
+
+  it('définition aplatie par un ancien pull : détectée (JSON sur une ligne et YAML multiligne exclus)', () => {
+    assert.equal(isFlattenedOpenapi('openapi: 3.0.3 info: title: Mon API version: 1.0.0 paths: {}'), true)
+    assert.equal(isFlattenedOpenapi('swagger: "2.0" info: title: A'), true)
+    assert.equal(isFlattenedOpenapi('openapi: 3.0.3\ninfo:\n  title: A'), false)
+    assert.equal(isFlattenedOpenapi('{"openapi": "3.0.3", "info": {"title": "A"}}'), false)
+    assert.equal(isFlattenedOpenapi(''), false)
+    assert.equal(hasFlattenedSwagger(storageSwagger().replace(/\n/g, ' ')), true)
+    assert.equal(hasFlattenedSwagger(storageSwagger()), false)
   })
 
   it('publish : bloc ```openapi → extension (nœud + repli), réglages typés', () => {

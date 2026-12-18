@@ -5,7 +5,10 @@
 
 import {compareVersions} from '../../config/codoc-version.js'
 import {isDefaultImageAlt} from './shared/image-attachments.js'
+import {hasFlattenedSwagger} from './shared/openapi-extension.js'
+import {preserveRichContentAsSentinel} from './shared/preserved-macros.js'
 import {compactTables} from './shared/table-compact.js'
+import {unescapeAttr} from './shared/xml-escaping.js'
 
 export interface MarkdownMigration {
   /** Version de codoc qui introduit le nouveau format. */
@@ -64,9 +67,37 @@ function shortenMediaCardNames(markdown: string): string {
   return markdown.replace(LEGACY_MEDIA_CARD_REF, (_, hash: string, png?: string) => `media-${hash}${png ?? ''}`)
 }
 
+// Macro préservée écrite en XML échappé par un ancien pull (cellules de tableau HTML). Même motif qu'au publish.
+const LEGACY_PRESERVED_MACRO = /<div[^>]*data-confluence-macro-preserved[^>]*>([\s\S]*?)<\/div>/gi
+// Macro préservée encodée en base64 (forme écrite partout par le pull depuis 0.5.0).
+const PRESERVED_MACRO = /<div[^>]*\sdata-confluence-macro="([^"]*)"[^>]*>\s*<\/div>/gi
+
+/**
+ * 0.5.0 - macro préservée dans une cellule de tableau : encodée en base64 comme ailleurs, au lieu du XML échappé.
+ * Le XML porté est inchangé (blancs déjà réduits par l'ancien pull : non restaurables hors ligne).
+ * Ex. `<div data-confluence-macro-preserved="1">&lt;ac:x/&gt;</div>` → `<div data-confluence-macro="PGFjOngvPg=="></div>`
+ */
+function encodePreservedMacros(markdown: string): string {
+  return markdown.replace(LEGACY_PRESERVED_MACRO, (_, escaped: string) => preserveRichContentAsSentinel(unescapeAttr(escaped)))
+}
+
 export const MARKDOWN_MIGRATIONS: readonly MarkdownMigration[] = [
-  {since: '0.5.0', migrate: (markdown) => shortenMediaCardNames(compactComponents(markdown))},
+  {since: '0.5.0', migrate: (markdown) => shortenMediaCardNames(compactComponents(encodePreservedMacros(markdown)))},
 ]
+
+/**
+ * Nombre de swaggers du .md (hors blocs de code) préservés avec une définition aplatie par un pull codoc < 0.5.0.
+ * Aucune migration hors ligne ne la restaure : seul un nouveau pull de la page la récupère, et la publier telle
+ * quelle casserait le swagger dans Confluence.
+ */
+export function flattenedSwaggerCount(markdown: string): number {
+  const text = markdown.replace(/\r\n/g, '\n').replace(FENCE_RE, '')
+  const xmls = [
+    ...[...text.matchAll(PRESERVED_MACRO)].map((m) => Buffer.from(m[1], 'base64').toString('utf8')),
+    ...[...text.matchAll(LEGACY_PRESERVED_MACRO)].map((m) => unescapeAttr(m[1])),
+  ]
+  return xmls.filter((xml) => hasFlattenedSwagger(xml)).length
+}
 
 /** Migrations à appliquer à un .md généré par `fromVersion` (toutes si inconnue). */
 export function pendingMigrations(fromVersion: string | undefined): MarkdownMigration[] {

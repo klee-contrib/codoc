@@ -1085,7 +1085,7 @@ exports[`conversion golden-master > markdown → confluence > video-raw-inline (
 `;
 
 exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > adf-panel-custom-preserved 1`] = `
-<div data-confluence-macro-preserved="1">&lt;ac:adf-extension&gt;&lt;ac:adf-node type=&quot;panel&quot;&gt;&lt;ac:adf-attribute key=&quot;panel-type&quot;&gt;custom&lt;/ac:adf-attribute&gt;&lt;ac:adf-attribute key=&quot;panel-color&quot;&gt;#ff0000&lt;/ac:adf-attribute&gt;&lt;ac:adf-content&gt;&lt;p&gt;Perso&lt;/p&gt;&lt;/ac:adf-content&gt;&lt;/ac:adf-node&gt;&lt;ac:adf-fallback&gt;&lt;div class=&quot;panel&quot;&gt;&lt;p&gt;Perso&lt;/p&gt;&lt;/div&gt;&lt;/ac:adf-fallback&gt;&lt;/ac:adf-extension&gt;</div>
+<div data-confluence-macro="PGFjOmFkZi1leHRlbnNpb24+PGFjOmFkZi1ub2RlIHR5cGU9InBhbmVsIj48YWM6YWRmLWF0dHJpYnV0ZSBrZXk9InBhbmVsLXR5cGUiPmN1c3RvbTwvYWM6YWRmLWF0dHJpYnV0ZT48YWM6YWRmLWF0dHJpYnV0ZSBrZXk9InBhbmVsLWNvbG9yIj4jZmYwMDAwPC9hYzphZGYtYXR0cmlidXRlPjxhYzphZGYtY29udGVudD48cD5QZXJzbzwvcD48L2FjOmFkZi1jb250ZW50PjwvYWM6YWRmLW5vZGU+PGFjOmFkZi1mYWxsYmFjaz48ZGl2IGNsYXNzPSJwYW5lbCI+PHA+UGVyc288L3A+PC9kaXY+PC9hYzphZGYtZmFsbGJhY2s+PC9hYzphZGYtZXh0ZW5zaW9uPg=="></div>
 `;
 
 exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > adf-panel-note 1`] = `
@@ -1114,11 +1114,11 @@ exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > 
 `;
 
 exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > drawio-adf 1`] = `
-<div data-confluence-macro-preserved="1">&lt;ac:adf-extension&gt;&lt;ac:adf-node type=&quot;extension&quot;&gt;&lt;ac:adf-attribute key=&quot;extension-key&quot;&gt;1afdce52/static/drawio&lt;/ac:adf-attribute&gt;&lt;ac:adf-attribute key=&quot;extension-type&quot;&gt;com.atlassian.ecosystem&lt;/ac:adf-attribute&gt;&lt;ac:adf-attribute key=&quot;text&quot;&gt;Diagramme draw.io&lt;/ac:adf-attribute&gt;&lt;ac:adf-attribute key=&quot;layout&quot;&gt;default&lt;/ac:adf-attribute&gt;&lt;ac:adf-attribute key=&quot;local-id&quot;&gt;299deeb5&lt;/ac:adf-attribute&gt;&lt;/ac:adf-node&gt;&lt;ac:adf-fallback&gt;fallback&lt;/ac:adf-fallback&gt;&lt;/ac:adf-extension&gt;</div>
+<div data-confluence-macro="PGFjOmFkZi1leHRlbnNpb24+PGFjOmFkZi1ub2RlIHR5cGU9ImV4dGVuc2lvbiI+PGFjOmFkZi1hdHRyaWJ1dGUga2V5PSJleHRlbnNpb24ta2V5Ij4xYWZkY2U1Mi9zdGF0aWMvZHJhd2lvPC9hYzphZGYtYXR0cmlidXRlPjxhYzphZGYtYXR0cmlidXRlIGtleT0iZXh0ZW5zaW9uLXR5cGUiPmNvbS5hdGxhc3NpYW4uZWNvc3lzdGVtPC9hYzphZGYtYXR0cmlidXRlPjxhYzphZGYtYXR0cmlidXRlIGtleT0idGV4dCI+RGlhZ3JhbW1lIGRyYXcuaW88L2FjOmFkZi1hdHRyaWJ1dGU+PGFjOmFkZi1hdHRyaWJ1dGUga2V5PSJsYXlvdXQiPmRlZmF1bHQ8L2FjOmFkZi1hdHRyaWJ1dGU+PGFjOmFkZi1hdHRyaWJ1dGUga2V5PSJsb2NhbC1pZCI+Mjk5ZGVlYjU8L2FjOmFkZi1hdHRyaWJ1dGU+PC9hYzphZGYtbm9kZT48YWM6YWRmLWZhbGxiYWNrPmZhbGxiYWNrPC9hYzphZGYtZmFsbGJhY2s+PC9hYzphZGYtZXh0ZW5zaW9uPg=="></div>
 `;
 
 exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > drawio-classic 1`] = `
-<div data-confluence-macro-preserved="1">&lt;ac:structured-macro ac:name=&quot;drawio&quot; ac:schema-version=&quot;1&quot;&gt;&lt;ac:parameter ac:name=&quot;diagramName&quot;&gt;mon-diagramme.drawio&lt;/ac:parameter&gt;&lt;/ac:structured-macro&gt;</div>
+<div data-confluence-macro="PGFjOnN0cnVjdHVyZWQtbWFjcm8gYWM6bmFtZT0iZHJhd2lvIiBhYzpzY2hlbWEtdmVyc2lvbj0iMSI+PGFjOnBhcmFtZXRlciBhYzpuYW1lPSJkaWFncmFtTmFtZSI+bW9uLWRpYWdyYW1tZS5kcmF3aW88L2FjOnBhcmFtZXRlcj48L2FjOnN0cnVjdHVyZWQtbWFjcm8+"></div>
 `;
 
 exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > emoticons 1`] = `
@@ -1386,7 +1386,7 @@ exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > 
 `;
 
 exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > whiteboard-unknown-macro 1`] = `
-<div data-confluence-macro-preserved="1">&lt;ac:structured-macro ac:name=&quot;native-embed:whiteboard&quot; ac:schema-version=&quot;1&quot; ac:macro-id=&quot;d5f6f9bb&quot;&gt;&lt;ac:parameter ac:name=&quot;alignment&quot;&gt;center&lt;/ac:parameter&gt;&lt;ac:parameter ac:name=&quot;url&quot;&gt;https://example.atlassian.net/wiki/spaces/DA/whiteboard/5874614331&lt;/ac:parameter&gt;&lt;ac:parameter ac:name=&quot;alwaysShowTitle&quot;&gt;false&lt;/ac:parameter&gt;&lt;ac:parameter ac:name=&quot;height&quot;&gt;600&lt;/ac:parameter&gt;&lt;/ac:structured-macro&gt;</div>
+<div data-confluence-macro="PGFjOnN0cnVjdHVyZWQtbWFjcm8gYWM6bmFtZT0ibmF0aXZlLWVtYmVkOndoaXRlYm9hcmQiIGFjOnNjaGVtYS12ZXJzaW9uPSIxIiBhYzptYWNyby1pZD0iZDVmNmY5YmIiPjxhYzpwYXJhbWV0ZXIgYWM6bmFtZT0iYWxpZ25tZW50Ij5jZW50ZXI8L2FjOnBhcmFtZXRlcj48YWM6cGFyYW1ldGVyIGFjOm5hbWU9InVybCI+aHR0cHM6Ly9leGFtcGxlLmF0bGFzc2lhbi5uZXQvd2lraS9zcGFjZXMvREEvd2hpdGVib2FyZC81ODc0NjE0MzMxPC9hYzpwYXJhbWV0ZXI+PGFjOnBhcmFtZXRlciBhYzpuYW1lPSJhbHdheXNTaG93VGl0bGUiPmZhbHNlPC9hYzpwYXJhbWV0ZXI+PGFjOnBhcmFtZXRlciBhYzpuYW1lPSJoZWlnaHQiPjYwMDwvYWM6cGFyYW1ldGVyPjwvYWM6c3RydWN0dXJlZC1tYWNybz4="></div>
 `;
 
 exports[`conversion golden-master > round-trip (conf → md → conf) > drawio-adf - back (publish) 1`] = `

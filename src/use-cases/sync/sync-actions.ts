@@ -5,6 +5,7 @@ import path from 'path'
 
 import {pageUrl, wikiBase} from '../../clients/confluence/utils/confluence-url.js'
 import {syncDecisions} from '../../config/codoc-inputs.js'
+import {flattenedSwaggerCount} from '../../services/conversion/markdown-migrations.js'
 import {renderConfluencePage} from '../../services/conversion/markdownToConfluence/index.js'
 import {hasConflictMarkers} from '../../services/merge/three-way.js'
 import {linkDrawioMacros} from '../../services/conversion/markdownToConfluence/diagrams/mermaid-diagrams.js'
@@ -82,6 +83,13 @@ async function renderTarget(
 ): Promise<{xml: string; attachments: Array<{filename: string; content: string}>}> {
   if (hasConflictMarkers(t.markdown)) {
     throw new Error(`${t.sourceFile} contient des marqueurs de conflit (<<<<<<< / >>>>>>>) : résous-les avant de publier.`)
+  }
+  if (flattenedSwaggerCount(t.markdown)) {
+    throw new Error(
+      `${t.sourceFile} contient un swagger tiré par codoc < 0.5.0, dont la définition a perdu ses retours à la ligne : ` +
+        'le publier casserait le swagger dans Confluence. Re-tirez la page (`codoc pull <url de la page> --keep-existing`) ' +
+        'après avoir mis de côté vos modifications locales, puis réappliquez-les.',
+    )
   }
   const {jira} = t.env
   // H1 de tête = titre de la page (t.title), pas répété dans le corps.

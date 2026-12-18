@@ -179,9 +179,10 @@ export function buildTurndown(): TurndownService {
     hr: "---",
     fence: "```",
     // Colonne vide : son marqueur reste (sinon les colonnes suivantes se décalent).
-    // Tâche sans texte : gardée (`- [ ]`).
+    // Tâche sans texte : gardée (`- [ ]`). Macro préservée (div vide portant son XML en base64) : écrite telle quelle.
     blankReplacement: (_content: string, node: any) =>
       node.nodeName === "DIV" && node.getAttribute?.("data-layout-cell") ? "\n\n<!-- column -->\n\n"
+        : node.nodeName === "DIV" && node.getAttribute?.("data-confluence-macro") ? `\n\n<div data-confluence-macro="${node.getAttribute("data-confluence-macro")}"></div>\n\n`
         : node.nodeName === "DIV" && node.getAttribute?.("data-ac-task") ? `\n- ${node.getAttribute("data-status") === "complete" ? "[x]" : "[ ]"}`
         : node.isBlock ? "\n\n" : "",
   });

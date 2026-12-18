@@ -3,7 +3,7 @@ import { formatPageHref, PAGE_LINK_RE, xmlAttr } from "../../shared/page-link-re
 import { RICH_BODY_MACRO_TYPES_PATTERN } from "../../shared/macro-types.js";
 import { macroParam } from "../../shared/read-storage-format.js";
 import { blockWidthAttr, macroBlockWidth } from "../../shared/block-width.js";
-import { preserveAsSentinel } from "../../shared/preserved-macros.js";
+import { preserveRichContentAsSentinel } from "../../shared/preserved-macros.js";
 import {
   ATTACHMENT_LINK_PATTERN,
   CROSS_PAGE_IMAGE_PATTERN,
@@ -342,12 +342,12 @@ export function unknownMacroSpans(html: string): Array<[number, number]> {
 
 // Macro inconnue (whiteboard…) → sentinelle préservée. Faite avant toute conversion (drawio compris, cf.
 // drawio-diagrams.ts) : le XML préservé reste celui de Confluence, restauré tel quel au publish.
-// Ex. `<ac:structured-macro ac:name="whiteboard">...</ac:structured-macro>` → `<div data-confluence-macro-preserved="1">...</div>`
+// Ex. `<ac:structured-macro ac:name="whiteboard">...</ac:structured-macro>` → `<div data-confluence-macro="PGFjOnN0…"></div>`
 function preserveUnknownMacros(html: string): string {
   const parts: string[] = [];
   let pos = 0;
   for (const [start, end] of unknownMacroSpans(html)) {
-    parts.push(html.slice(pos, start), preserveAsSentinel(html.slice(start, end)));
+    parts.push(html.slice(pos, start), preserveRichContentAsSentinel(html.slice(start, end)));
     pos = end;
   }
   parts.push(html.slice(pos));

@@ -2,7 +2,7 @@ import { escapeAttr, escapeXml } from "../../shared/xml-escaping.js";
 import { JIRA_KEY_PATTERN } from "../../shared/jira.js";
 import { findElementEnd, macroParam, macroRegex } from "../../shared/read-storage-format.js";
 import { ADF_PANEL_MARKERS, markerForMacro } from "../../shared/macro-types.js";
-import { preserveAsSentinel } from "../../shared/preserved-macros.js";
+import { preserveRichContentAsSentinel } from "../../shared/preserved-macros.js";
 import { blockWidthAttr, macroBlockWidth } from "../../shared/block-width.js";
 import { formatOpenapiOptions, OPENAPI_LANGUAGE, replaceSwaggerExtensions } from "../../shared/openapi-extension.js";
 
@@ -25,10 +25,10 @@ export function convertStatusMacros(html: string): string {
 // draw.io → préservé verbatim. Filet de sécurité seulement : drawio-diagrams.ts convertit déjà les
 // blocs draw.io en image PNG en amont (voir convertDrawioBlocksToImages) - n'arrive ici que si la
 // conversion a échoué ou qu'aucun imagesDir n'est configuré.
-// Ex. `<ac:structured-macro ac:name="drawio">...</ac:structured-macro>` → `<div data-confluence-macro-preserved="1">...</div>`
+// Ex. `<ac:structured-macro ac:name="drawio">...</ac:structured-macro>` → `<div data-confluence-macro="PGFjOnN0…"></div>`
 export function preserveDrawioMacros(html: string): string {
-  html = html.replace(/<ac:adf-extension[\s\S]*?<\/ac:adf-extension>/g, (m) => preserveAsSentinel(m));
-  html = html.replace(macroRegex("drawio"), (m) => preserveAsSentinel(m));
+  html = html.replace(/<ac:adf-extension[\s\S]*?<\/ac:adf-extension>/g, (m) => preserveRichContentAsSentinel(m));
+  html = html.replace(macroRegex("drawio"), (m) => preserveRichContentAsSentinel(m));
   return html;
 }
 

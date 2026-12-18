@@ -162,6 +162,23 @@ export function swaggerExtensionXml(block: OpenapiBlock): string {
   return `<ac:adf-extension>\n${node}\n<ac:adf-fallback>\n${node}\n</ac:adf-fallback>\n</ac:adf-extension>`;
 }
 
+// Définition YAML aplatie sur une ligne (`openapi: 3.0.3 info: title: …`) : écrite par un pull codoc < 0.5.0, qui
+// encodait les macros préservées après réduction des blancs par turndown. YAML invalide, irrécupérable hors ligne.
+const FLATTENED_OPENAPI_RE = /^\s*(?:openapi|swagger)\s*:\s*["']?[\d.]+["']?\s+[\w$-]+\s*:/;
+
+/** Définition aplatie (JSON sur une ligne exclu : il reste valide). Ex. `isFlattenedOpenapi("openapi: 3.0.3 info: title: A")` → true */
+export function isFlattenedOpenapi(content: string): boolean {
+  return !content.includes("\n") && FLATTENED_OPENAPI_RE.test(content);
+}
+
+/** Le XML contient une extension swagger dont la définition `open-api-content` a été aplatie. */
+export function hasFlattenedSwagger(xml: string): boolean {
+  if (!xml.includes("static/swagger-integration")) return false;
+  return [...xml.matchAll(/<ac:adf-parameter key="open-api-content">([^<]*)<\/ac:adf-parameter>/g)].some((m) =>
+    isFlattenedOpenapi(decodeHtmlEntities(m[1])),
+  );
+}
+
 /** Plages [début, fin[ des extensions swagger convertibles d'un Storage Format, avec leur bloc. */
 export function swaggerExtensionSpans(xml: string): Array<{ start: number; end: number; block: OpenapiBlock }> {
   const spans: Array<{ start: number; end: number; block: OpenapiBlock }> = [];

@@ -1,11 +1,12 @@
 import '../../services/lock/temp-project-root.js'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import {describe, it} from 'node:test'
+import {describe, it, mock} from 'node:test'
 
 import {STATE_FILE} from '../../../src/config/codoc-paths.js'
 import {CODOC_VERSION} from '../../../src/config/codoc-version.js'
 import {loadPublishState, makePageState, PublishState, savePublishState} from '../../../src/services/lock/lock-file.js'
+import {log} from '../../../src/services/log/logger.js'
 import {checkLocalDocsFormat, upgradeLocalDocs} from '../../../src/use-cases/shared/local-docs-migration.js'
 import {hashDocSource} from '../../../src/use-cases/shared/local-drawio-files.js'
 
@@ -96,6 +97,26 @@ describe('upgradeLocalDocs', () => {
     assert.equal(lock.sourceHash, hashDocSource(md('media-1a2b3c4d.png'), undefined, 'media.md'))
     assert.deepEqual(lock.mediaHashes, {'media-1a2b3c4d.png': 'h1'})
     assert.deepEqual(lock.mediaVersions, {'media-1a2b3c4d.png': 3})
+  })
+
+  it('swagger aplati par un ancien pull : signalé (à re-tirer), .md laissé tel quel', () => {
+    const flat =
+      '<ac:adf-extension><ac:adf-node type="extension"><ac:adf-attribute key="extension-key">a/b/static/swagger-integration' +
+      '</ac:adf-attribute><ac:adf-parameter key="open-api-content">openapi: 3.0.3 info: title: A version: 1</ac:adf-parameter>' +
+      '</ac:adf-node></ac:adf-extension>'
+    const md = `# API\n\n<div data-confluence-macro="${Buffer.from(flat).toString('base64')}"></div>\n`
+    fs.writeFileSync('swagger.md', md)
+    const warnings = mock.method(log, 'warning0', () => {})
+    const infos = mock.method(log, 'info0', () => {})
+    try {
+      assert.equal(upgradeLocalDocs({lastPublished: '', pages: {s: page('swagger.md', md)}}), 0)
+    } finally {
+      warnings.mock.restore()
+      infos.mock.restore()
+    }
+    assert.equal(fs.readFileSync('swagger.md', 'utf8'), md)
+    assert.match(warnings.mock.calls.map((c) => c.arguments[0]).join('\n'), /1 fichier\(s\) contiennent un swagger tiré par codoc < 0\.5\.0/)
+    assert.ok(infos.mock.calls.some((c) => c.arguments[0] === '  - swagger.md'))
   })
 
   it('refuse un lock écrit par une version plus récente', () => {

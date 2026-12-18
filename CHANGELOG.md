@@ -88,6 +88,13 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et ce p
 
 ### Corrigé
 
+- `pull`/`sync` : une macro préservée telle quelle (macro inconnue, extension, swagger avec identifiants…) perdait ses
+  retours à la ligne et son indentation (blancs réduits avant l'encodage base64) : un swagger, un bloc de code ou un
+  texte multiligne qu'elle porte sortait aplati, et cassé au republish. Son XML est désormais encodé intact, y compris
+  dans une cellule de tableau, où il est écrit en base64 comme ailleurs (`codoc migrate` convertit l'ancienne forme).
+- Swaggers déjà tirés par une version antérieure (préservés, définition aplatie, non restaurable hors ligne) :
+  `codoc migrate` les signale et `sync`/`publish` refusent de publier ces `.md` tant que la page n'a pas été
+  re-tirée (`codoc pull <url> --keep-existing`), au lieu de casser le swagger dans Confluence.
 - Éditeur visuel : le cadre de sélection d'un tableau plus large que la page couvre tout le tableau.
 - Éditeur visuel : un sommaire est un bloc à part entière, marqueurs compris : il se sélectionne (même vide), s'actualise
   avec ↻ et se supprime, se déplace ou se copie d'un coup. Avant, seule sa liste était sélectionnable.
