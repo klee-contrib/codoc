@@ -9,6 +9,10 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et ce p
 
 ### Ajouté
 
+- Extension Confluence « Open API (Swagger) Integration » : convertie au pull en bloc ```` ```openapi ```` (définition
+  OpenAPI en clair, réglages d'affichage non par défaut après le langage, ex. `doc-expansion=list`) et republiée en
+  extension au publish, y compris dans un tableau. Une extension portant des identifiants d'accès reste préservée.
+
 - Éditeur visuel (VS Code / Kiro et IntelliJ) :
   - multi-sélection de blocs : Ctrl+clic, Maj+clic, Maj+↑/↓ et Ctrl+A ; suppression, glisser-déposer, copier, couper et coller groupés ;
   - tableaux édités comme dans Confluence : Tab et Maj+Tab (Tab sur la dernière cellule ajoute une ligne), flèches, F2, Suppr ;
@@ -17,7 +21,8 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et ce p
   - menu ⋯ : ligne et colonne d'en-tête, déplacement de ligne et de colonne, alignement, couleur de fond (`data-bg`) et largeurs automatiques ;
   - diagrammes draw.io : « Modifier dans draw.io » sur un PNG accompagné de son `.drawio` ouvre embed.diagrams.net dans l'onglet ; l'enregistrement met à jour le `.drawio` et le PNG ;
   - rendu des diagrammes : blocs `mermaid` (bibliothèque mermaid embarquée) et PNG draw.io depuis leur `.drawio` (visualiseur draw.io embarqué), sans accès réseau ; leurs liens s'ouvrent au clic (URL, ou fichier relatif au `.md`) ;
-  - palette « Insérer » / « Composant en ligne » : aperçu visuel du composant survolé ou sélectionné au clavier, rendu comme dans la page.
+  - palette « Insérer » / « Composant en ligne » : aperçu visuel du composant survolé ou sélectionné au clavier, rendu comme dans la page ;
+  - blocs `openapi` (swagger) rendus par Swagger UI embarquée, sans accès réseau, réglages du bloc appliqués ; composant « Swagger (OpenAPI) » dans la palette « Insérer » et les commandes d'insertion.
 
 - Publication des extensions par tag `codoc-extensions/x.y.z` (workflow `release-extensions.yml`) : Release GitHub
   avec le `.vsix` VS Code / Kiro, le `.zip` IntelliJ et `updatePlugins.xml`, dépôt de plugins à ajouter dans

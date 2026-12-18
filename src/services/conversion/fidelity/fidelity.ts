@@ -2,6 +2,7 @@
 // diff par blocs, bilan des fonctionnalités Confluence perdues/ajoutées, fidélité du texte.
 
 import {normalizeTree, parseStorage, serializeNode, textContent, XElement, XNode} from './storage-tree.js'
+import {replaceSwaggerExtensions, swaggerExtensionXml} from '../shared/openapi-extension.js'
 
 export type BlockChangeKind = 'modified' | 'removed' | 'added'
 
@@ -75,8 +76,11 @@ function topBlocks(nodes: XNode[]): XNode[] {
 }
 
 function canonicalBlocks(storageXml: string): {tree: XNode[]; blocks: string[]; toc: number} {
+  // Extension swagger comparée sur ce que codoc en garde (définition, réglages, largeur) : le contexte que l'éditeur
+  // y ajoute (compte, page, identifiants) est recalculé par Confluence.
+  const canonical = replaceSwaggerExtensions(storageXml, swaggerExtensionXml)
   const {nodes: tree, removed: toc} = prune(
-    prune(normalizeTree(parseStorage(storageXml)), isCodocBanner).nodes,
+    prune(normalizeTree(parseStorage(canonical)), isCodocBanner).nodes,
     isToc,
   )
   return {tree, blocks: topBlocks(tree).map(serializeNode), toc}

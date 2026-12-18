@@ -284,3 +284,11 @@ body.codoc-dragging .codoc-ins::before { opacity: 0.35; top: 8px; }
   .codoc-palette-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
   .codoc-palette-preview { max-height: 40vh; padding-top: 6px; border-left: 0; border-top: 1px solid var(--vscode-widget-border, var(--codoc-border)); }
 }
+
+/* Swagger UI (swagger.ts) : rendu clair, comme dans la page Confluence, quel que soit le thème de l'éditeur */
+.codoc-openapi-rendered { padding-bottom: 12px; }
+.codoc-openapi-rendered > .codoc-openapi-settings, .codoc-openapi-rendered > .codoc-openapi-source { display: none; }
+.codoc-swagger { margin-top: 6px; border-radius: 4px; background: #fff; color: #3b4151; overflow-x: auto; }
+.codoc-swagger .swagger-ui .wrapper { padding: 0 12px; max-width: none; }
+.codoc-swagger .swagger-ui .information-container .info { margin: 16px 0; }
+.codoc-swagger-note { padding: 8px 12px; font-size: 12px; color: #6b778c; }

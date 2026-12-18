@@ -8,6 +8,9 @@ import { buildJiraMacro, buildUserMention } from "../links.js";
 import { crossPageImageXml, pageLinkXml, parsePageHref } from "../../shared/page-link-ref.js";
 import { acImageOpenTag, attachmentNameForImage, captionXml } from "../../shared/image-attachments.js";
 import { confluenceLanguage } from "../../shared/languages.js";
+import { parseOpenapiOptions, swaggerExtensionXml } from "../../shared/openapi-extension.js";
+import { parseBlockWidthAttr } from "../../shared/block-width.js";
+import { preserveAsSentinel } from "../../shared/preserved-macros.js";
 
 const RAW_JIRA_LINK_RE = new RegExp(`<a\\s+href="([^"]*/browse/(${JIRA_KEY_PATTERN})[^"]*)"[^>]*>([^<]*)</a>`, "gi");
 const RAW_BLOCKQUOTE_MACRO_START_RE = new RegExp(`<blockquote[^>]*data-macro-type="(?:${RICH_BODY_MARKERS_PATTERN})"[^>]*>`, "gi");
@@ -231,9 +234,23 @@ const rawRelativeImagesToAttachments = (s: string): string =>
 const restorePreservedXml = (xml: string): string =>
   rawRelativeImagesToAttachments(rawBlockquotesToMacros(expandTaskListDivs(restorePreservedMacros(xml))));
 
+// Bloc `openapi` en HTML (cellule de tableau) → extension swagger, mise de côté comme une macro préservée.
+// Ex. `<pre data-openapi="doc-expansion=list"><code class="language-openapi">openapi: 3.0.3</code></pre>`
+// → `<div data-confluence-macro-preserved="1">&lt;ac:adf-extension&gt;…</div>`
+const rawOpenapiBlocksToExtensions = (s: string): string =>
+  s.replace(
+    /<pre((?:\s[^>]*)?)>\s*<code\s+class="language-(?:openapi|swagger)"[^>]*>([\s\S]*?)<\/code>\s*<\/pre>/gi,
+    (_, attrs: string, code: string) =>
+      preserveAsSentinel(swaggerExtensionXml({
+        content: decodeHtmlEntities(code),
+        options: parseOpenapiOptions(tagAttr(`<pre${attrs}>`, "data-openapi") ?? ""),
+        width: parseBlockWidthAttr(tagAttr(`<pre${attrs}>`, "data-block-width")),
+      })),
+  );
+
 export function sanitizeRawHtml(html: string): string {
   // Expansion des task-lists AVANT le stripping des div.
-  let processed = stripHtmlComments(expandTaskListDivs(html));
+  let processed = rawOpenapiBlocksToExtensions(stripHtmlComments(expandTaskListDivs(html)));
   // Macros préservées mises de côté pendant le nettoyage, puis réinjectées.
   const preserved: string[] = [];
   processed = restorePreservedMacros(processed, (xml) => `\uE002${preserved.push(restorePreservedXml(xml)) - 1}\uE002`);

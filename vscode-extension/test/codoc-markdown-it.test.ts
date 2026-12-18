@@ -3,7 +3,8 @@ import { describe, it } from "node:test";
 
 import MarkdownIt from "markdown-it";
 
-import { codocMarkdownIt } from "../src/preview/codoc-markdown-it.js";
+import { codocMarkdownIt, openapiInfo } from "../src/preview/codoc-markdown-it.js";
+import { swaggerConfig } from "../src/editor/swagger-config.js";
 
 const md = new MarkdownIt({ html: true }).use(codocMarkdownIt);
 const render = (src: string) => md.render(src);
@@ -66,6 +67,37 @@ describe("graphiques", () => {
     has(render('```jira-chart\n{"jql": "project = DEP", "daysprevious": 90}\n```'), "codoc-card-jira-chart", "Graphique Jira", "<dt>jql</dt><dd>project = DEP</dd>", "<dd>90</dd>");
     has(render("```eazybi-report\n{oups\n```"), "Rapport eazyBI", "JSON invalide");
     has(render("```ts\nconst a = 1\n```"), '<code class="language-ts">');
+  });
+});
+
+describe("swagger (OpenAPI)", () => {
+  const yaml = "openapi: 3.0.3\ninfo:\n  title: 'Mon API'\n  version: 1.2.0\npaths: {}";
+
+  it("carte : titre, version, réglages et définition repliée", () => {
+    const html = render(`\`\`\`openapi doc-expansion=list {wide}\n${yaml}\n\`\`\``);
+    has(html, 'class="codoc-card codoc-openapi"', "Swagger (OpenAPI) · Mon API <code>1.2.0</code>", "<dt>doc-expansion</dt><dd>list</dd>");
+    has(html, 'data-openapi-options="{&quot;doc-expansion&quot;:&quot;list&quot;}"', '<details class="codoc-openapi-source">', '<code class="language-openapi">');
+    has(render(`\`\`\`swagger\n${yaml}\n\`\`\``), "codoc-openapi");
+  });
+
+  it("titre et version lus en YAML ou JSON", () => {
+    assert.deepEqual(openapiInfo(yaml), { title: "Mon API", version: "1.2.0" });
+    assert.deepEqual(openapiInfo('{"openapi": "3.0.3", "info": {"title": "API JSON", "version": "2"}}'), { title: "API JSON", version: "2" });
+    assert.deepEqual(openapiInfo("paths: {}"), { title: undefined, version: undefined });
+  });
+
+  it("réglages Confluence → configuration Swagger UI, hors ligne", () => {
+    const config = swaggerConfig({ "doc-expansion": "full", "display-operation-id": "true", "default-model-expand-depth": "3", "operations-sorter": "alpha", filter: "client" });
+    assert.equal(config.docExpansion, "full");
+    assert.equal(config.displayOperationId, true);
+    assert.equal(config.defaultModelExpandDepth, 3);
+    assert.equal(config.operationsSorter, "alpha");
+    assert.equal(config.filter, "client");
+    assert.deepEqual(config.supportedSubmitMethods, []);
+    assert.equal(config.validatorUrl, null);
+    assert.equal("url" in config, false);
+    assert.equal(swaggerConfig({}).docExpansion, "none");
+    assert.equal(swaggerConfig({ "tags-sorter": "default" }).tagsSorter, undefined);
   });
 });
 

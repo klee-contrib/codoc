@@ -242,6 +242,27 @@
     ],
     "description": "macro draw.io + pièce jointe .drawio - Diagramme Mermaid converti en diagramme draw.io éditable dans Confluence. Déclarez chaque nœud (A[\"libellé\"]) avant de le relier."
   },
+  "Codoc : Swagger (OpenAPI)": {
+    "prefix": [
+      "codoc-openapi"
+    ],
+    "body": [
+      "```openapi",
+      "${0:openapi: 3.0.3",
+      "info:",
+      "  title: Mon API",
+      "  version: 1.0.0",
+      "paths:",
+      "  /exemples:",
+      "    get:",
+      "      summary: Lister les exemples",
+      "      responses:",
+      "        '200':",
+      "          description: OK}",
+      "```"
+    ],
+    "description": "extension swagger (Open API Integration) - Définition OpenAPI (YAML ou JSON) affichée par l'extension « Open API (Swagger) Integration for Confluence ». Réglages facultatifs après le langage, ex. doc-expansion=list ; swagger accepté en alias."
+  },
   "Codoc : Ticket Jira": {
     "prefix": [
       "codoc-jira-issue"

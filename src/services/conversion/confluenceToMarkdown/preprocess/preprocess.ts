@@ -18,6 +18,7 @@ import {
 } from "../../shared/image-attachments.js";
 import {
   convertAdfPanels,
+  convertSwaggerExtensions,
   preserveDrawioMacros,
   convertJiraElements,
   richMacroToBlockquote,
@@ -443,6 +444,7 @@ export function preprocessStorage(
     convertExcerptMacros,
     convertTaskLists,
     convertAdfPanels, // avant preserveDrawioMacros, qui préserve toute extension ADF
+    convertSwaggerExtensions, // idem
     preserveDrawioMacros,
     (html) => convertJiraElements(html, jiraBase),
     convertTimeElements,

@@ -20,8 +20,8 @@ final class WebviewAssets {
     private static final String[] FILES = {
             "webview.js", "codoc-preview.css", "codoc-editor.css", "jira-webview.js", "codoc-jira.css",
             "merge-webview.js", "merge-list-webview.js", "codoc-merge.css",
-            // Moteurs de diagrammes, chargés à la demande par webview.js (même dossier, même nonce).
-            "mermaid.js", "drawio-viewer.js"};
+            // Moteurs de diagrammes et Swagger UI, chargés à la demande par webview.js (même dossier, même nonce).
+            "mermaid.js", "drawio-viewer.js", "swagger-ui.js", "swagger-ui.css"};
     /**
      * Le document rendu peut contenir du HTML brut : seul {@code webview.js} (nonce) s'exécute, jamais un script ni
      * un gestionnaire {@code on…=} venu du Markdown (il appellerait {@code codocBridge}). Le JS poussé par le plugin

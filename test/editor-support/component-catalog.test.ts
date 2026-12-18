@@ -44,6 +44,7 @@ const EXPECTED: Record<string, RegExp[]> = {
   'task-list': [/<ac:task-list>/, /<ac:task-status>incomplete</, /<ac:task-status>complete</],
   code: [/ac:name="code"/, /ac:name="language">bash</],
   mermaid: [/ac:name="drawio"/],
+  openapi: [/swagger-integration/, /<ac:adf-parameter key="open-api-content">openapi: 3\.0\.3\ninfo:\n {2}title: Mon API/],
   'jira-issue': [/ac:name="jira"/, /ac:name="key">PROJ-123</],
   'jira-chart': [/ac:name="jirachart"/, /ac:name="periodName">daily</],
   'eazybi-report': [/ac:name="jira-report-gadget"/],

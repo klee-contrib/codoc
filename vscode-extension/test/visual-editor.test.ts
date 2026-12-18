@@ -93,4 +93,11 @@ describe("palette", () => {
     assert.ok(items.some((i) => i.id === "table" && i.block));
     assert.ok(items.some((i) => !i.block));
   });
+
+  it("propose le swagger (bloc ```openapi développé, sans placeholder)", () => {
+    const swagger = paletteItems().find((i) => i.id === "openapi")!;
+    assert.ok(swagger.block);
+    assert.match(swagger.text, /^```openapi\nopenapi: 3\.0\.3\n[\s\S]*description: OK\n```$/);
+    assert.ok(!swagger.text.includes("$"));
+  });
 });

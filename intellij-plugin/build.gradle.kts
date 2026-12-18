@@ -85,6 +85,8 @@ val npmBuild by tasks.registering(Exec::class) {
     inputs.file(layout.projectDirectory.file("../assets/drawio-viewer/viewer-static.min.js"))
     outputs.file(extensionDir.file("dist/jetbrains/mermaid.js"))
     outputs.file(extensionDir.file("dist/jetbrains/drawio-viewer.js"))
+    outputs.file(extensionDir.file("dist/jetbrains/swagger-ui.js"))
+    outputs.file(extensionDir.file("dist/jetbrains/swagger-ui.css"))
     outputs.file(extensionDir.file("dist/jetbrains/codoc.schema.json"))
 }
 
@@ -98,6 +100,8 @@ val webview by tasks.registering(Copy::class) {
         from(extensionDir.file("dist/jetbrains/merge-list-webview.js"))
         from(extensionDir.file("dist/jetbrains/mermaid.js"))
         from(extensionDir.file("dist/jetbrains/drawio-viewer.js"))
+        from(extensionDir.file("dist/jetbrains/swagger-ui.js"))
+        from(extensionDir.file("dist/jetbrains/swagger-ui.css"))
         from(extensionDir.dir("media")) { include("codoc-preview.css", "codoc-editor.css", "codoc-jira.css", "codoc-merge.css") }
     }
     // Schéma JSON de codoc.yaml (scripts/generate-schema.ts), servi par CodocSchemaProviderFactory.

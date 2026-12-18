@@ -1,6 +1,7 @@
 // Palette de composants (insertion de blocs ou de composants en ligne) et gestion des menus ouverts.
 import type { PaletteItem } from "../protocol.js";
 import { renderMermaidIn } from "./diagrams.js";
+import { renderSwaggerIn } from "./swagger.js";
 import { h } from "./dom.js";
 import { send, state } from "./state.js";
 
@@ -37,6 +38,7 @@ export function openPalette(target: PaletteTarget): void {
       if (!/^(https?|data):/i.test(src)) media.replaceWith(h("span", { className: "codoc-palette-preview-media", textContent: `🖼 ${src.split("/").pop() || "image"}` }));
     }
     renderMermaidIn(doc);
+    renderSwaggerIn(doc);
     preview.append(h("div", { className: "codoc-palette-preview-title", textContent: `Aperçu · ${item.label}` }), doc);
   };
 

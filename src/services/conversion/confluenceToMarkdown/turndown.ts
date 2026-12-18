@@ -286,15 +286,17 @@ export function buildTurndown(): TurndownService {
   });
 
   // Bloc de code / séparateur élargis : suffixe `{wide 760}` (cf. block-width.ts).
+  // Bloc `openapi` (extension swagger) : réglages non par défaut après le langage (cf. openapi-extension.ts).
   td.addRule("code-block-width", {
-    filter: (node: any) => node.nodeName === "PRE" && !!node.getAttribute("data-block-width") && node.firstChild?.nodeName === "CODE",
+    filter: (node: any) =>
+      node.nodeName === "PRE" && (!!node.getAttribute("data-block-width") || node.hasAttribute("data-openapi")) && node.firstChild?.nodeName === "CODE",
     replacement: (_content: string, node: any) => {
       const code = node.firstChild;
       const lang = (code.getAttribute("class") ?? "").match(/language-(\S+)/)?.[1] ?? "";
       const text: string = code.textContent ?? "";
       const longest = Math.max(2, ...[...text.matchAll(/^`{3,}/gm)].map((m) => m[0].length));
       const fence = "`".repeat(longest + 1);
-      const info = [lang, formatBlockWidth(parseBlockWidthAttr(node.getAttribute("data-block-width")))].filter(Boolean).join(" ");
+      const info = [lang, node.getAttribute("data-openapi"), formatBlockWidth(parseBlockWidthAttr(node.getAttribute("data-block-width")))].filter(Boolean).join(" ");
       return `\n\n${fence}${info}\n${text.replace(/\n$/, "")}\n${fence}\n\n`;
     },
   });

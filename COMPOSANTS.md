@@ -21,6 +21,7 @@ Référence complète : pour chaque élément Confluence, la syntaxe markdown lo
 - [Vidéos](#vidéos)
 - [Liste de tâches](#liste-de-tâches)
 - [Bloc de code](#bloc-de-code)
+- [Swagger (OpenAPI)](#swagger-openapi)
 - [Diagramme Mermaid](#diagramme-mermaid)
 - [Tableaux](#tableaux)
 - [Ticket Jira](#ticket-jira)
@@ -523,6 +524,48 @@ SELECT id, nom FROM depositaire WHERE actif = true;
 
 ```
 Texte brut sans coloration.
+```
+````
+
+---
+
+## Swagger (OpenAPI)
+
+**Confluence :** extension « Open API (Swagger) Integration for Confluence » (app Forge, stockée en `ac:adf-extension`).
+
+Le bloc contient la définition OpenAPI (YAML ou JSON), telle qu'elle est collée dans l'extension. `swagger` est accepté comme alias de `openapi`.
+
+Réglages d'affichage facultatifs, après le langage, en `clé=valeur` (guillemets si la valeur contient des espaces) ; seuls ceux qui diffèrent de la valeur par défaut sont écrits par le pull :
+
+| Réglage | Défaut |
+| --- | --- |
+| `doc-expansion` | `none` (`list`, `full`) |
+| `default-model-rendering` | `example` (`model`) |
+| `default-model-expand-depth`, `default-models-expand-depth` | `2` |
+| `display-operation-id`, `display-request-duration`, `show-extensions`, `show-common-extensions`, `hide-url`, `proxy` | `false` |
+| `tags-sorter`, `operations-sorter` | `default` |
+| `supported-submit-methods` | `get, post, put, delete, head, options, patch, trace` |
+| `filter`, `max-displayed-tags` | vide |
+| `validator-url` | `https://online.swagger.io/validator` |
+| `source-type` / `url` | `definition` / vide (`source-type=url url=https://…` : définition distante, bloc vide) |
+
+Largeur : ```` ```openapi {wide} ```` (voir [Largeur des blocs](#largeur-des-blocs)).
+
+Une extension qui porte des identifiants d'accès (`user-name`, `password`, `token`) ou un réglage inconnu n'est pas convertie : elle reste [préservée](#macros-non-gérées).
+
+````md
+```openapi doc-expansion=list
+openapi: 3.0.3
+info:
+  title: Rechercher les clients
+  version: 1.0.0
+paths:
+  /v1/customers:
+    get:
+      summary: Liste des clients
+      responses:
+        '200':
+          description: OK
 ```
 ````
 

@@ -1,0 +1,71 @@
+---
+title: Swagger (OpenAPI)
+sidebar_position: 5
+description: Définitions OpenAPI converties en extension « Open API (Swagger) Integration for Confluence ».
+---
+
+import { Compare } from "@site/src/components/Compare";
+import { Confluence } from "@site/src/components/Confluence";
+
+Un bloc ` ```openapi ` contient une définition OpenAPI (YAML ou JSON). Il devient l'extension **Open API (Swagger) Integration for Confluence**, qui affiche la documentation interactive de l'API. `swagger` est accepté comme alias de `openapi`.
+
+Au `pull`, les extensions swagger d'une page deviennent des blocs ` ```openapi ` lisibles et modifiables dans le code.
+
+<Compare>
+
+````markdown
+```openapi doc-expansion=list
+openapi: 3.0.3
+info:
+  title: Rechercher les clients
+  version: 1.0.0
+paths:
+  /v1/customers:
+    get:
+      summary: Liste des clients
+      responses:
+        '200':
+          description: OK
+```
+````
+
+<Confluence>
+
+<div style={{border: '1px solid #c1c7d0', borderRadius: 4, padding: '1rem'}}>
+  <strong>Rechercher les clients</strong> <code>1.0.0</code>
+  <div style={{marginTop: '.75rem', padding: '.5rem', background: '#e8f6f0', border: '1px solid #49cc90', borderRadius: 4}}>
+    <strong style={{background: '#49cc90', color: 'white', padding: '0 .5rem', borderRadius: 3}}>GET</strong> <code>/v1/customers</code> Liste des clients
+  </div>
+</div>
+
+</Confluence>
+
+</Compare>
+
+Dans l'éditeur visuel (VS Code / Kiro et IntelliJ), le bloc s'affiche avec Swagger UI, comme dans Confluence ; le composant **Swagger (OpenAPI)** de « ＋ Insérer » (et la commande *Codoc : Insérer Swagger (OpenAPI)* de VS Code) ajoute une définition d'exemple.
+
+## Réglages d'affichage
+
+Facultatifs, après le langage, en `clé=valeur` (guillemets si la valeur contient des espaces). Le `pull` n'écrit que ceux qui diffèrent de la valeur par défaut.
+
+| Réglage | Défaut |
+| --- | --- |
+| `doc-expansion` | `none` (`list`, `full`) |
+| `default-model-rendering` | `example` (`model`) |
+| `default-model-expand-depth`, `default-models-expand-depth` | `2` |
+| `display-operation-id`, `display-request-duration`, `show-extensions`, `show-common-extensions`, `hide-url`, `proxy` | `false` |
+| `tags-sorter`, `operations-sorter` | `default` |
+| `supported-submit-methods` | `get, post, put, delete, head, options, patch, trace` |
+| `filter`, `max-displayed-tags` | vide |
+| `validator-url` | `https://online.swagger.io/validator` |
+| `source-type` / `url` | `definition` / vide |
+
+Définition distante : ` ```openapi source-type=url url=https://exemple.fr/openapi.yaml `, avec un bloc vide.
+
+## Largeur
+
+Le bloc accepte un suffixe de largeur : ` ```openapi {wide} `. Voir [Largeur des blocs](/composants/blocs/panneaux#largeur-des-blocs).
+
+:::info
+Une extension qui porte des identifiants d'accès (`user-name`, `password`, `token`) ou un réglage inconnu de codoc n'est pas convertie : elle reste [préservée telle quelle](/composants/macros-non-gerees), pour ne pas écrire de secret dans le dépôt.
+:::

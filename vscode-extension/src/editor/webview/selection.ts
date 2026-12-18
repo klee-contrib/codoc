@@ -15,6 +15,9 @@ function edit(block: HTMLElement): void {
   else editBlock(block);
 }
 
+/** Dans une vue Swagger UI (swagger.ts) : ses propres clics, clavier et liens internes. */
+const inSwagger = (target: EventTarget | null) => !!(target as HTMLElement | null)?.closest?.(".codoc-swagger");
+
 const typing = (target: EventTarget | null) => !!(target as HTMLElement | null)?.closest?.("input, textarea, [contenteditable=true], [contenteditable=plaintext-only]");
 const noTextSelection = () => getSelection()?.isCollapsed ?? true;
 
@@ -100,7 +103,8 @@ export function initSelection(): void {
     const href = link?.getAttribute("href") ?? link?.getAttributeNS("http://www.w3.org/1999/xlink", "href");
     if (link && href && !target.closest("[contenteditable=true]")) {
       e.preventDefault();
-      if (!/^(data|javascript):/i.test(href)) send({ type: "openLink", href });
+      // Swagger UI : ancres internes (`#/tag`) gérées par Swagger UI lui-même ; seuls les liens externes sont ouverts.
+      if (!/^(data|javascript):/i.test(href) && !(inSwagger(target) && !/^https?:/i.test(href))) send({ type: "openLink", href });
     }
     if (target.closest(".codoc-ins")) return;
     select(block ?? undefined);
@@ -111,7 +115,8 @@ export function initSelection(): void {
 
   docEl.addEventListener("dblclick", (e) => {
     const target = e.target as HTMLElement;
-    if (state.editing || target.closest("td, th")) return;
+    // Double-clic dans Swagger UI : sélection de texte, pas d'édition (✎ ou Entrée ouvrent la définition).
+    if (state.editing || target.closest("td, th") || inSwagger(target)) return;
     const text = target.closest<HTMLElement>("[data-text]");
     const block = target.closest<HTMLElement>("[data-block]");
     if (text && !text.closest("td, th")) {
@@ -124,7 +129,7 @@ export function initSelection(): void {
   });
 
   document.addEventListener("keydown", (e) => {
-    if (state.editing || typing(e.target)) return;
+    if (state.editing || typing(e.target) || (inSwagger(e.target) && !e.ctrlKey && !e.metaKey)) return;
     if (e.key === "Escape") {
       clearCellSelection();
       if (multiSelected()) select(current());

@@ -5,25 +5,8 @@
 // Mermaid : ancres SVG gérées par le clic de selection.ts ; draw.io : clic géré par le visualiseur (Graph.openLink).
 import { isLocalPng } from "../diagram-src.js";
 import { docEl, h } from "./dom.js";
+import { loadLib } from "./libs.js";
 import { send } from "./state.js";
-
-/** Script de la webview : les bibliothèques sont à côté, chargées avec le même nonce (CSP des deux hôtes). */
-const self = document.currentScript as HTMLScriptElement | null;
-const libs = new Map<string, Promise<void>>();
-
-function loadLib(file: string): Promise<void> {
-  let lib = libs.get(file);
-  if (!lib) {
-    lib = new Promise((resolve, reject) => {
-      if (!self?.src) return reject(new Error("emplacement de webview.js inconnu"));
-      const script = h("script", { src: new URL(file, self.src).href, onload: () => resolve(), onerror: () => reject(new Error(`${file} introuvable`)) });
-      script.nonce = self.nonce;
-      document.head.append(script);
-    });
-    libs.set(file, lib);
-  }
-  return lib;
-}
 
 /** Après chaque rendu (render.ts). */
 export function renderDiagrams(): void {

@@ -152,3 +152,9 @@ span[data-confluence-status="Purple"] { background: #f3f0ff; color: #5e4db2; }
 /* Listes de tâches */
 .codoc-task-item { list-style: none; }
 .codoc-task { margin: 0 0.4em 0 -1.4em; vertical-align: middle; }
+
+/* Swagger (OpenAPI) : carte (aperçu Markdown), Swagger UI montée par l'éditeur visuel (webview/swagger.ts) */
+.codoc-openapi .codoc-label code { font-size: 0.95em; }
+.codoc-openapi-settings { margin: 4px 0 8px; }
+.codoc-openapi-source summary { cursor: pointer; color: var(--codoc-muted); }
+.codoc-openapi-source pre { margin: 6px 0 0; max-height: 360px; overflow: auto; }

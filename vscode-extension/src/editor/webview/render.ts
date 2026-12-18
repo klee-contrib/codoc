@@ -9,6 +9,7 @@ import { editCell } from "./tables/cell-edit.js";
 import { decorateTable, setActive } from "./tables/ui.js";
 import { applyBusts } from "./drawio.js";
 import { renderDiagrams } from "./diagrams.js";
+import { renderSwagger } from "./swagger.js";
 
 export function render(html: string, newLines: string[], newVersion: number, focusLine?: number): void {
   const scroll = window.scrollY;
@@ -50,6 +51,7 @@ function decorate(): void {
   }
   applyBusts();
   renderDiagrams();
+  renderSwagger();
   ctls.length = 0;
   for (const table of docEl.querySelectorAll<HTMLTableElement>("table[data-table]")) decorateTable(gfmCtl(table));
   for (const wrap of docEl.querySelectorAll<HTMLElement>("[data-html-table]")) {

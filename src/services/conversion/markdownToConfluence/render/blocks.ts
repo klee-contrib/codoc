@@ -6,6 +6,7 @@ import { ADF_PANEL_MARKERS, NATIVE_QUOTE_MARKER, RICH_BODY_MARKERS_PATTERN, macr
 import { adfPanelXml } from "../../shared/adf-panel.js";
 import { nextTaskId } from "../conversion-state.js";
 import { confluenceLanguage } from "../../shared/languages.js";
+import { isOpenapiLanguage, parseOpenapiOptions, swaggerExtensionXml } from "../../shared/openapi-extension.js";
 import { BLOCK_WIDTH_SUFFIX_PATTERN, BlockWidth, splitBlockWidth } from "../../shared/block-width.js";
 import { emitConfluenceLink } from "../links.js";
 import { emitTask } from "../raw-html/task-lists.js";
@@ -81,6 +82,11 @@ function renderParagraph(token: Tokens.Paragraph): string {
 
 function renderCode(token: Tokens.Code): string {
   const { rest: lang, width } = splitBlockWidth(token.lang ?? "");
+  // ```openapi [réglages] → extension swagger (cf. openapi-extension.ts).
+  const [first, ...options] = lang.split(/\s+/);
+  if (isOpenapiLanguage(first)) {
+    return swaggerExtensionXml({ content: token.text, options: parseOpenapiOptions(options.join(" ")), width });
+  }
   return structuredMacro("code", {
     params: [
       ["language", confluenceLanguage(lang)],

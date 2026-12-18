@@ -290,6 +290,32 @@ export const CODOC_COMPONENTS: readonly CodocComponent[] = [
     block: true,
   },
   {
+    id: "openapi",
+    category: "Blocs",
+    label: "Swagger (OpenAPI)",
+    description:
+      "Définition OpenAPI (YAML ou JSON) affichée par l'extension « Open API (Swagger) Integration for Confluence ». " +
+      "Réglages facultatifs après le langage, ex. `doc-expansion=list` ; `swagger` accepté en alias.",
+    confluence: "extension swagger (Open API Integration)",
+    body: [
+      "```openapi",
+      "${0:openapi: 3.0.3",
+      "info:",
+      "  title: Mon API",
+      "  version: 1.0.0",
+      "paths:",
+      "  /exemples:",
+      "    get:",
+      "      summary: Lister les exemples",
+      "      responses:",
+      "        '200':",
+      "          description: OK}",
+      "```",
+    ],
+    block: true,
+    selection: "raw",
+  },
+  {
     id: "jira-issue",
     category: "Jira et rapports",
     label: "Ticket Jira",
@@ -336,6 +362,7 @@ export const CODOC_COMPONENTS: readonly CodocComponent[] = [
 /** Blocs de code spéciaux (traités avant la macro code). */
 export const SPECIAL_CODE_BLOCKS: Readonly<Record<string, string>> = {
   mermaid: "Diagramme Mermaid → macro draw.io",
+  openapi: "Définition OpenAPI / Swagger (YAML ou JSON) → extension swagger",
   "jira-chart": "Graphique Jira (JSON) → macro `jirachart`",
   "eazybi-report": "Rapport eazyBI (JSON) → macro `jira-report-gadget`",
 };

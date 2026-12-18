@@ -6,6 +6,8 @@
 !dist/merge-list-webview.js
 !dist/mermaid.js
 !dist/drawio-viewer.js
+!dist/swagger-ui.js
+!dist/swagger-ui.css
 !snippets/**
 !media/**
 !package.json

@@ -31,6 +31,9 @@
     "package": "npm run build && vsce package --no-dependencies",
     "build:jetbrains": "esbuild scripts/generate-schema.ts --bundle --platform=node --format=esm --outfile=dist/generate-schema.mjs --log-level=warning && node dist/generate-schema.mjs && esbuild src/jetbrains/page.ts --bundle --platform=browser --format=iife --target=es2022 --outfile=dist/jetbrains/webview.js --log-level=warning && esbuild src/jetbrains/jira-page.ts --bundle --platform=browser --format=iife --target=es2022 --outfile=dist/jetbrains/jira-webview.js --log-level=warning && esbuild src/jetbrains/merge-page.ts --bundle --platform=browser --format=iife --target=es2022 --outfile=dist/jetbrains/merge-webview.js --log-level=warning && esbuild src/jetbrains/merge-list-page.ts --bundle --platform=browser --format=iife --target=es2022 --outfile=dist/jetbrains/merge-list-webview.js --log-level=warning && node scripts/copy-diagram-libs.mjs dist/jetbrains"
   },
+  "scarfSettings": {
+    "enabled": false
+  },
   "devDependencies": {
     "@types/markdown-it": "14.1.2",
     "@types/node": "22.20.7",
@@ -39,6 +42,7 @@
     "esbuild": "0.28.2",
     "markdown-it": "14.1.0",
     "mermaid": "12.4.1",
+    "swagger-ui-dist": "5.36.0",
     "typescript": "6.0.3"
   },
   "contributes": {
@@ -218,6 +222,11 @@
       {
         "command": "codoc.insert.mermaid",
         "title": "Insérer Diagramme Mermaid",
+        "category": "Codoc"
+      },
+      {
+        "command": "codoc.insert.openapi",
+        "title": "Insérer Swagger (OpenAPI)",
         "category": "Codoc"
       },
       {
@@ -694,16 +703,20 @@
           "group": "4_Blocs@21"
         },
         {
-          "command": "codoc.insert.jira-issue",
-          "group": "5_Jira et rapports@22"
+          "command": "codoc.insert.openapi",
+          "group": "4_Blocs@22"
         },
         {
-          "command": "codoc.insert.jira-chart",
+          "command": "codoc.insert.jira-issue",
           "group": "5_Jira et rapports@23"
         },
         {
-          "command": "codoc.insert.eazybi-report",
+          "command": "codoc.insert.jira-chart",
           "group": "5_Jira et rapports@24"
+        },
+        {
+          "command": "codoc.insert.eazybi-report",
+          "group": "5_Jira et rapports@25"
         }
       ],
       "commandPalette": [
@@ -833,6 +846,10 @@
         },
         {
           "command": "codoc.insert.mermaid",
+          "when": "editorLangId == markdown"
+        },
+        {
+          "command": "codoc.insert.openapi",
           "when": "editorLangId == markdown"
         },
         {

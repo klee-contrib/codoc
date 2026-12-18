@@ -11,6 +11,7 @@ import { LAYOUT_CELL_COUNTS } from "../../../src/services/conversion/shared/layo
 import { BLOCK_WIDTH_SUFFIX_PATTERN } from "../../../src/services/conversion/shared/block-width.js";
 import { RICH_BODY_MARKERS_PATTERN } from "../../../src/services/conversion/shared/macro-types.js";
 import { highlightHex, parseWidths, widthPx } from "../../../src/services/conversion/shared/table-compact.js";
+import { isOpenapiLanguage, parseOpenapiOptions } from "../../../src/services/conversion/shared/openapi-options.js";
 
 /** Panneau reconnu sur un `blockquote_open` / `blockquote_close`. */
 interface PanelMeta {
@@ -93,11 +94,12 @@ export function codocMarkdownIt(md: MarkdownIt): MarkdownIt {
   md.renderer.rules.html_inline = (tokens, idx, options, env, self) =>
     defaultHtmlInline(tokens, idx, options, env, self).replace(UNHANDLED_MACRO, (m, b64) => labelMacro(m, b64, esc));
 
-  // Graphique Jira, rapport eazyBI
+  // Graphique Jira, rapport eazyBI, swagger
   const defaultFence = md.renderer.rules.fence!;
   md.renderer.rules.fence = (tokens, idx, options, env, self) => {
     const token = tokens[idx];
     const lang = token.info.trim().split(/\s+/)[0];
+    if (isOpenapiLanguage(lang)) return renderOpenapi(token, defaultFence(tokens, idx, options, env, self), esc);
     const label = CARD_LABELS[lang];
     if (!label) return defaultFence(tokens, idx, options, env, self);
     token.attrJoin("class", `codoc-card codoc-card-${lang}`);
@@ -222,6 +224,38 @@ function renderParams(json: string, esc: (s: string) => string): string {
   } catch {
     return `<div class="codoc-error">JSON invalide : le bloc sera publié tel quel.</div><pre><code>${esc(json)}</code></pre>`;
   }
+}
+
+/**
+ * Bloc ```openapi : carte « Swagger (OpenAPI) » (titre et version de l'API, réglages, définition repliée). L'éditeur
+ * visuel y monte Swagger UI (webview/swagger.ts) d'après `data-openapi-options` ; l'aperçu Markdown garde la carte.
+ */
+function renderOpenapi(token: Token, code: string, esc: (s: string) => string): string {
+  const options = parseOpenapiOptions(token.info.trim().replace(/^\S+/, "").replace(new RegExp(`${BLOCK_WIDTH_SUFFIX_PATTERN}\\s*$`), ""));
+  const { title, version } = openapiInfo(token.content);
+  const heading = title ? ` · ${esc(title)}${version ? ` <code>${esc(version)}</code>` : ""}` : "";
+  const settings = Object.entries(options).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`);
+  return [
+    `<div class="codoc-card codoc-openapi" data-openapi-options="${esc(JSON.stringify(options))}">`,
+    `<div class="codoc-label">Swagger (OpenAPI)${heading}</div>`,
+    settings.length ? `<dl class="codoc-openapi-settings">${settings.join("")}</dl>` : "",
+    `<details class="codoc-openapi-source"><summary>Définition OpenAPI</summary>${code}</details>`,
+    `</div>\n`,
+  ].join("");
+}
+
+/** Titre et version de l'API (`info.title` / `info.version`), en YAML ou JSON, sans analyser toute la définition. */
+export function openapiInfo(source: string): { title?: string; version?: string } {
+  const unquote = (v: string | undefined) => v?.trim().replace(/^(["'])(.*)\1,?$/, "$2").replace(/,$/, "").trim() || undefined;
+  const yaml = source.match(/^info:[ \t]*\r?\n((?:[ \t]+.*(?:\r?\n|$)|[ \t]*\r?\n)*)/m)?.[1];
+  if (yaml) {
+    return {
+      title: unquote(yaml.match(/^[ \t]+title:[ \t]*(.+)$/m)?.[1]),
+      version: unquote(yaml.match(/^[ \t]+version:[ \t]*(.+)$/m)?.[1]),
+    };
+  }
+  const json = source.match(/"info"\s*:\s*\{([^{}]*)/)?.[1] ?? "";
+  return { title: json.match(/"title"\s*:\s*"([^"]*)"/)?.[1], version: json.match(/"version"\s*:\s*"([^"]*)"/)?.[1] };
 }
 
 // ─── Contenu en ligne ────────────────────────────────────────────────────────

@@ -1,9 +1,10 @@
-import { escapeAttr } from "../../shared/xml-escaping.js";
+import { escapeAttr, escapeXml } from "../../shared/xml-escaping.js";
 import { JIRA_KEY_PATTERN } from "../../shared/jira.js";
 import { findElementEnd, macroParam, macroRegex } from "../../shared/read-storage-format.js";
 import { ADF_PANEL_MARKERS, markerForMacro } from "../../shared/macro-types.js";
 import { preserveAsSentinel } from "../../shared/preserved-macros.js";
 import { blockWidthAttr, macroBlockWidth } from "../../shared/block-width.js";
+import { formatOpenapiOptions, OPENAPI_LANGUAGE, replaceSwaggerExtensions } from "../../shared/openapi-extension.js";
 
 const JIRA_BROWSE_KEY_RE = new RegExp(`/browse/(${JIRA_KEY_PATTERN})`, "i");
 
@@ -106,4 +107,16 @@ export function convertAdfPanels(html: string): string {
     html = `${html.slice(0, start)}<blockquote data-macro-type="${type}"${widthAttr}>${body}</blockquote>${html.slice(end)}`;
   }
   return html;
+}
+
+// Extension Forge swagger (Open API Integration) → bloc de code `openapi` portant ses réglages non par défaut
+// (`data-openapi`, écrits après le langage par turndown). Avant preserveDrawioMacros, qui préserve toute extension ADF ;
+// une extension non convertible (réglage inconnu, identifiants) y reste préservée.
+// Ex. `<ac:adf-extension><ac:adf-node type="extension">…swagger-integration…open-api-content">openapi: 3.0.3…`
+// → `<pre data-openapi=""><code class="language-openapi">openapi: 3.0.3…</code></pre>`
+export function convertSwaggerExtensions(html: string): string {
+  return replaceSwaggerExtensions(html, ({content, options, width}) => {
+    const widthAttr = blockWidthAttr(width) ? ` data-block-width="${blockWidthAttr(width)}"` : "";
+    return `<pre data-openapi="${escapeAttr(formatOpenapiOptions(options))}"${widthAttr}><code class="language-${OPENAPI_LANGUAGE}">${escapeXml(content)}</code></pre>`;
+  });
 }
