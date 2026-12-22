@@ -83,6 +83,10 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et ce p
 
 ### Corrigé
 
+- `codoc publish` : une page donnée en `--parent-page` qui porte le titre du document (préfixe compris) est la page
+  publiée elle-même. Elle est désormais mise à jour en place après confirmation, sous son parent actuel et avec ses
+  commentaires inline, au lieu de chercher une sous-page homonyme et d'échouer en 400 (titre déjà utilisé). Avec
+  `--in-config`, `codoc.yaml` et `codoc.lock` enregistrent cette page et son vrai parent.
 - Éditeur visuel : le cadre de sélection d'un tableau plus large que la page couvre tout le tableau.
 - Éditeur visuel : un sommaire est un bloc à part entière, marqueurs compris : il se sélectionne (même vide), s'actualise
   avec ↻ et se supprime, se déplace ou se copie d'un coup. Avant, seule sa liste était sélectionnable.

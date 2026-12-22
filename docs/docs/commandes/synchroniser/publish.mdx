@@ -26,6 +26,10 @@ codoc publish doc/guide.md --parent-page https://exemple.atlassian.net/wiki/spac
 codoc publish doc/api --prefix "[API] " --maintained-in code
 ```
 
+:::info[Republier une page récupérée par pull]
+Si `--parent-page` pointe vers la page publiée elle-même (même titre que le document, préfixe compris), par exemple après un `codoc pull --no-in-config`, `publish` met cette page à jour en place après confirmation. Elle reste sous son parent actuel et garde ses commentaires inline ; ceux dont le texte a disparu restent sur la page, sans ancrage. Avec `--in-config`, `codoc.yaml` et `codoc.lock` enregistrent cette page et son vrai parent.
+:::
+
 :::tip[Largeur fixe]
 Les pages sont publiées en pleine largeur. Pour une largeur fixe, ajoute `<!-- page-width: fixed -->` sous le titre.
 :::

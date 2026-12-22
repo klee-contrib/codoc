@@ -22,12 +22,12 @@ import {getDefaultBranch} from '../../services/git/default-branch.js'
 import {resolveInputs} from '../../services/resolve-inputs.js'
 import {AppConfig, ConfluenceConfig, DocEntryConfig, MaintainedIn} from '../../types/codoc-types.js'
 import {extractH1} from '../../services/conversion/shared/page-title.js'
-import {expandDocEntry} from '../shared/list-documents.js'
+import {DocTarget, expandDocEntry} from '../shared/list-documents.js'
 import {EnvRegistry} from '../shared/confluence-client-registry.js'
 import {appendToDocsConfig, buildYamlEntry, removeDocsConfigEntries} from '../shared/codoc-yaml.js'
 import {matchEnvByDomain, pickEnvInteractive, selectEnvs} from '../shared/env-select.js'
 import {resolveConfiguredAccess, resolveEnvForDomain, resolveUnknownEnv, TargetEnv} from '../shared/ad-hoc-env.js'
-import {SyncCtx} from '../sync/sync-actions.js'
+import {publishCode, selfParentCandidate, SyncCtx} from '../sync/sync-actions.js'
 import {cleanDocPath, isFolderPath} from '../shared/doc-path.js'
 import {SyncEntry} from '../sync/sync-entries.js'
 import {syncMatched, syncNew} from '../sync/sync-handlers.js'
@@ -53,7 +53,7 @@ export interface PublishFlags {
   maintainedIn?: string
 }
 
-interface PublishInput {
+export interface PublishInput {
   env: ConfluenceConfig
   /** Publication ponctuelle : environnement absent de codoc.yaml, rien n'est enregistré. */
   adHoc: boolean
@@ -297,6 +297,25 @@ async function maybePersistYamlEntry(
   return addToConfig
 }
 
+/**
+ * `--parent-page` désigne la page publiée elle-même (même titre que le document, préfixe compris) : elle est mise à
+ * jour en place, sous son parent actuel, au lieu d'en créer une sous-page homonyme. Après confirmation, la cible,
+ * l'entrée et l'entrée yaml prennent ce parent ; renvoie l'id de la page à mettre à jour.
+ */
+export async function adoptSelfParent(ctx: SyncCtx, input: PublishInput, targets: DocTarget[]): Promise<string | undefined> {
+  const target = targets.find((t) => !t.isFolder)
+  if (input.isDir || !target || !input.parentPageId) return undefined
+  const client = await ctx.registry.connect(input.env)
+  const self = await selfParentCandidate(client, target, input.parentPageId)
+  if (!self || !(await ctx.confirm(self.decision))) return undefined
+  log.info3(`La page parente donnée est "${target.title}" elle-même : mise à jour en place, sous son parent actuel.`)
+  input.parentPageId = self.parentId
+  input.entry.parentPageId = self.parentId
+  input.syntheticDoc.confluence.parentPageId = self.parentId
+  target.parentPageId = self.parentId
+  return self.id
+}
+
 export async function publish(inputPath: string, flags: PublishFlags = {}): Promise<void> {
   // 1. Environnement cible : déduit de la page parente quand elle est connue d'emblée (flag, ou saisie si codoc.yaml
   // ne déclare aucun environnement) - un domaine absent de codoc.yaml est traité avant toute saisie d'identifiants.
@@ -342,7 +361,12 @@ export async function publish(inputPath: string, flags: PublishFlags = {}): Prom
   log.blank()
   log.step1('Publication')
   const lockHit = state.pages[input.codocId]
-  const published = lockHit ? await syncMatched(ctx, input.entry, lockHit) : await syncNew(ctx, input.entry)
+  const selfId = await adoptSelfParent(ctx, input, targets)
+  const published = selfId
+    ? await publishCode(ctx, input.entry, selfId)
+    : lockHit
+      ? await syncMatched(ctx, input.entry, lockHit)
+      : await syncNew(ctx, input.entry)
   if (!published) throw new Error(`Aucun fichier .md à publier sous "${input.relPath}".`)
 
   // 7. Persistance yaml (résolue via --in-config) + lock, uniquement si on garde une trace de cette doc.

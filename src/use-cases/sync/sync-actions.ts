@@ -30,7 +30,7 @@ import {SyncEntry} from './sync-entries.js'
 import {ConfluenceClient} from '../../clients/confluence/confluence-client.js'
 import {ConfluencePage} from '../../clients/confluence/clients/pages-client.js'
 import {createOrUpdatePage} from '../../services/confluence/pages.js'
-import {findLookalikePage} from '../../services/confluence/lookalike-page.js'
+import {findLookalikePage, normalizeTitle} from '../../services/confluence/lookalike-page.js'
 import {MergeTool} from '../../services/merge/merge-tool.js'
 import {pushKeywordLabels} from '../../services/confluence/labels.js'
 import {createOrEnsureFolder} from '../../services/confluence/folders.js'
@@ -182,7 +182,7 @@ async function keepInlineComments(client: ConfluenceClient, pageId: string, xml:
 // Crée/màj la page (id valide → update en place, sinon création qui, en cas de conflit de titre,
 // propose d'adopter la page trouvée après confirmation explicite - jamais d'adoption silencieuse
 // par nom seul), puis téléverse pièces jointes et labels.
-async function publishPage(
+export async function publishPage(
   confirm: SyncCtx['confirm'],
   client: ConfluenceClient,
   t: DocTarget,
@@ -243,6 +243,26 @@ export async function adoptionCandidate(
   if (!exact) return undefined
   const id = String(exact.id)
   return {id, decision: syncDecisions.adoptPage(t.title, pageUrl(baseUrl, spaceKey, id))}
+}
+
+/**
+ * Page parente donnée qui est en fait la page publiée elle-même (même titre, aux variations près de
+ * `findLookalikePage`) : cas d'une page récupérée par `pull` puis republiée avec son URL en `--parent-page`.
+ * Renvoie son id, son parent actuel (à garder : la page ne bouge pas) et la question d'adoption.
+ */
+export async function selfParentCandidate(
+  client: ConfluenceClient,
+  t: DocTarget,
+  parentId: string,
+): Promise<{id: string; parentId?: string; decision: ConfirmInput} | undefined> {
+  const parent = await pageMeta(client, parentId)
+  if (!parent || normalizeTitle(parent.title, t.titlePrefix) !== normalizeTitle(t.title, t.titlePrefix)) return undefined
+  const url = pageUrl(client.configuration.baseUrl, client.configuration.spaceKey, parentId)
+  const decision =
+    parent.title === t.title
+      ? syncDecisions.adoptPage(t.title, url)
+      : syncDecisions.adoptLookalike(t.title, parent.title, url)
+  return {id: parentId, parentId: parent.parentId, decision}
 }
 
 /** Version Confluence + empreintes du .md publié et de ses .drawio, à mémoriser dans le lock. */
