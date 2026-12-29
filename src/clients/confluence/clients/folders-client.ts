@@ -29,9 +29,8 @@ export class ConfluenceFoldersClient {
     return undefined
   }
 
-  // Dossiers (v2) enfants directs d'un id quelconque, page (v1) ou dossier - par CQL, seule façon de lister
-  // des dossiers sous une page : l'API v2 dédiée (`direct-children`) exige que le parent soit lui-même un
-  // dossier. Complète `pages.fetchChildren` (v1, restreint aux pages) pour couvrir le cas page → sous-dossier.
+  // Dossiers enfants directs d'un id quelconque, page ou dossier, par CQL. Complète `pages.fetchChildren`
+  // (restreint aux pages) pour couvrir le cas page → sous-dossier.
   async childrenFolders(parentId: string): Promise<Array<{id: string; title: string}>> {
     const results: Array<{id: string; title: string}> = []
     const cql = `type = folder and parent = ${parentId}`

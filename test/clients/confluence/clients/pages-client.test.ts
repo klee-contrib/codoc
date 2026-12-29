@@ -58,13 +58,13 @@ const config: ConfluenceConfig = {
 
 describe('ConfluencePagesClient.fetchChildren', () => {
   it('suit la pagination par curseur (_links.next) jusqu’à la dernière tranche', async () => {
-    const page1 = Array.from({length: 250}, (_, i) => ({id: String(i), title: `Page ${i}`}))
-    const page2 = [{id: '250', title: 'Page 250'}, {id: '251', title: 'Page 251'}]
+    const page1 = Array.from({length: 250}, (_, i) => ({id: String(i), title: `Page ${i}`, type: 'page'}))
+    const page2 = [{id: '250', title: 'Page 250', type: 'page'}, {id: '251', title: 'Page 251', type: 'page'}]
 
     const {http, calls} = fakeHttp({
       get: (_path, _opts, callIndex) =>
         callIndex === 0
-          ? {results: page1, _links: {next: '/wiki/api/v2/pages/123/children?cursor=abc&limit=250'}}
+          ? {results: page1, _links: {next: '/wiki/api/v2/pages/123/direct-children?cursor=abc&limit=250'}}
           : {results: page2, _links: {}},
     })
     const client = new ConfluencePagesClient(http, config)
@@ -79,20 +79,34 @@ describe('ConfluencePagesClient.fetchChildren', () => {
     assert.deepEqual(
       getCalls.map((c) => [c.path, c.opts.searchParams.cursor]),
       [
-        ['pages/123/children', undefined],
-        ['pages/123/children', 'abc'],
+        ['pages/123/direct-children', undefined],
+        ['pages/123/direct-children', 'abc'],
       ],
     )
   })
 
   it("s'arrête dès le premier batch incomplet (pas d'appel superflu)", async () => {
-    const {http, calls} = fakeHttp({get: () => ({results: [{id: '1', title: 'Unique'}]})})
+    const {http, calls} = fakeHttp({get: () => ({results: [{id: '1', title: 'Unique', type: 'page'}]})})
     const client = new ConfluencePagesClient(http, config)
 
     const result = await client.fetchChildren('123')
 
     assert.strictEqual(result.length, 1)
     assert.strictEqual(calls.filter((c) => c.method === 'GET').length, 1)
+  })
+
+  it('ne garde que les pages (direct-children renvoie aussi les dossiers et tableaux blancs)', async () => {
+    const {http} = fakeHttp({
+      get: () => ({
+        results: [
+          {id: '1', title: 'Page', type: 'page'},
+          {id: '2', title: 'Dossier', type: 'folder'},
+          {id: '3', title: 'Tableau blanc', type: 'whiteboard'},
+        ],
+      }),
+    })
+
+    assert.deepEqual(await new ConfluencePagesClient(http, config).fetchChildren('123'), [{id: '1', title: 'Page'}])
   })
 })
 

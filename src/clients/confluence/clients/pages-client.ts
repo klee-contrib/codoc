@@ -117,10 +117,13 @@ export class ConfluencePagesClient {
     return [...ancestors, {id: String(page.id), title: page.title}]
   }
 
-  /** Pages enfants directes, toutes tranches de pagination suivies. */
+  /**
+   * Pages enfants directes, toutes tranches de pagination suivies. `direct-children` (`children` est déprécié)
+   * renvoie aussi les dossiers, tableaux blancs… : seules les pages sont gardées.
+   */
   async fetchChildren(pageId: string): Promise<Array<{id: string; title: string}>> {
-    const children = await this.paginate(`pages/${pageId}/children`)
-    return children.map((p) => ({id: String(p.id), title: p.title}))
+    const children = await this.paginate(`pages/${pageId}/direct-children`)
+    return children.filter((c) => c.type === 'page').map((p) => ({id: String(p.id), title: p.title}))
   }
 
   /** Titre et espace de la page `pageId`, ou undefined si elle est introuvable ou inaccessible. */

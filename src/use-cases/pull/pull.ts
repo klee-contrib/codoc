@@ -289,9 +289,8 @@ export async function pull(flags: PullFlags): Promise<void> {
       await pullFolder(client, page, 'folder', flags, adHoc)
       return
     }
-    // `page` est ici confirmée comme une page v1 (fetchPageOrUndefined a réussi) - ses sous-pages se listent
-    // via l'API v1 (`pages`), et ses éventuels sous-dossiers via CQL (`folders.childrenFolders`) : l'API v1
-    // de listage des enfants d'une page ne renvoie jamais de dossiers (v2), même si la page en contient un.
+    // `page` est ici confirmée comme une page (fetchPageOrUndefined a réussi) : `pages.fetchChildren` ne garde
+    // que ses sous-pages, ses éventuels sous-dossiers se listent via CQL (`folders.childrenFolders`).
     const [subPages, subFolders] = await Promise.all([
       client.pages.fetchChildren(pageId),
       client.folders.childrenFolders(pageId),
