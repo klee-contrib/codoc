@@ -3,6 +3,7 @@ import {HTTP_OPTIONS, uploadTimeout} from '../utils/http-options.js'
 
 import {ConfluenceHttp} from '../confluence-client.js'
 import {wikiLink} from '../utils/confluence-url.js'
+import {extractCursor} from './folders-client.js'
 
 export interface AttachmentMetadata {
   id: string
@@ -17,49 +18,35 @@ export class ConfluenceAttachmentsClient {
    * Recherche une pièce jointe par son nom.
    */
   async find(pageId: string, filename: string): Promise<AttachmentMetadata | undefined> {
-    const data = await this.http.v1
-      .get(`content/${pageId}/child/attachment`, {
-        searchParams: {
-          filename,
-          expand: 'version',
-        },
-      })
+    const data = await this.http.v2
+      .get(`pages/${pageId}/attachments`, {searchParams: {filename, limit: 1}})
       .json<any>()
 
     const hit = data.results?.[0]
+    const downloadPath = hit?.downloadLink ?? hit?._links?.download
+    if (!hit || !downloadPath) return undefined
 
-    if (!hit) {
-      return undefined
-    }
-
-    if (!hit._links?.download) {
-      return undefined
-    }
-
-    return {
-      id: String(hit.id),
-      filename,
-      downloadPath: hit._links.download,
-    }
+    return {id: String(hit.id), filename, downloadPath}
   }
 
   /**
-   * Numéro de version de chaque pièce jointe de la page (nom → version), en une requête par tranche de 200 :
+   * Numéro de version de chaque pièce jointe de la page (nom → version), en une requête par tranche de 250 :
    * permet de ne retélécharger que les pièces jointes modifiées depuis le dernier sync.
    */
   async versions(pageId: string): Promise<Map<string, number>> {
     const versions = new Map<string, number>()
-    const limit = 200
-    for (let start = 0; ; start += limit) {
-      const data = await this.http.v1
-        .get(`content/${pageId}/child/attachment`, {searchParams: {expand: 'version', limit, start}})
-        .json<{results?: Array<{title?: string; version?: {number?: number}}>; size?: number}>()
-      const results = data.results ?? []
-      for (const r of results) {
+    let cursor: string | undefined
+    for (let page = 0; page < 1000; page++) {
+      const data = await this.http.v2
+        .get(`pages/${pageId}/attachments`, {searchParams: cursor ? {limit: 250, cursor} : {limit: 250}})
+        .json<{results?: Array<{title?: string; version?: {number?: number}}>; _links?: {next?: string}}>()
+      for (const r of data.results ?? []) {
         if (r.title && r.version?.number !== undefined) versions.set(r.title, r.version.number)
       }
-      if (results.length < limit) return versions
+      cursor = extractCursor(data._links?.next)
+      if (!cursor) break
     }
+    return versions
   }
 
   /**

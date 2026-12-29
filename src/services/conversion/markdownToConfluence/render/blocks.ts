@@ -4,6 +4,7 @@ import { escapeXml, escapeCdata } from "../../shared/xml-escaping.js";
 import { structuredMacro } from "../../shared/confluence-macro-builder.js";
 import { ADF_PANEL_MARKERS, NATIVE_QUOTE_MARKER, RICH_BODY_MARKERS_PATTERN, macroForMarker } from "../../shared/macro-types.js";
 import { adfPanelXml } from "../../shared/adf-panel.js";
+import { CUSTOM_PANEL_MARKER, customPanelParams, parseCustomPanelLook } from "../../shared/custom-panel.js";
 import { nextTaskId } from "../conversion-state.js";
 import { confluenceLanguage } from "../../shared/languages.js";
 import { isOpenapiLanguage, parseOpenapiOptions, swaggerExtensionXml } from "../../shared/openapi-extension.js";
@@ -129,6 +130,10 @@ function renderBlockquote(token: Tokens.Blockquote): string {
     : token.tokens.slice(1);
   if (macroName === NATIVE_QUOTE_MARKER) return `<blockquote>\n${renderTokens(bodyTokens)}\n</blockquote>`;
   if (ADF_PANEL_MARKERS.includes(macroName.toLowerCase())) return adfPanelXml(macroName.toLowerCase(), renderTokens(bodyTokens), width);
+  if (macroName.toLowerCase() === CUSTOM_PANEL_MARKER) {
+    const lookParams = customPanelParams(parseCustomPanelLook(title)).map(([k, v]): [string, string] => [k, escapeXml(v)]);
+    return structuredMacro(CUSTOM_PANEL_MARKER, { params: [...lookParams, ...breakoutParams(width)], richTextBody: renderTokens(bodyTokens) });
+  }
   const macro = macroForMarker(macroName) ?? "info";
   // Bloc dépliable : mode en `data-layout` sur la balise et largeur en `breakoutWidth` (format Confluence) ;
   // panneaux : `breakoutMode` / `breakoutWidth`.

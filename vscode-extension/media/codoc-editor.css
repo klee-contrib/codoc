@@ -49,6 +49,8 @@ ul.contains-task-list, li.codoc-task-item { list-style: none; }
 .codoc-btn:hover { background: var(--vscode-button-secondaryHoverBackground); }
 .codoc-primary { color: var(--vscode-button-foreground); background: var(--vscode-button-background); }
 .codoc-primary:hover { background: var(--vscode-button-hoverBackground); }
+.codoc-default-btn { margin-left: auto; }
+.codoc-default-btn[hidden] { display: none; }
 .codoc-hint { margin-left: 8px; font-size: 12px; color: var(--vscode-descriptionForeground); }
 .codoc-empty { color: var(--vscode-descriptionForeground); font-style: italic; }
 
@@ -174,13 +176,32 @@ ul.contains-task-list, li.codoc-task-item { list-style: none; }
 }
 .codoc-menu-item:disabled { opacity: 0.4; cursor: default; }
 .codoc-menu hr { height: 1px; margin: 4px 0; }
+.codoc-menu-title { padding: 2px 10px; font-size: 11px; font-weight: 600; opacity: 0.7; }
+/* Section en colonnes : un bloc (source-map.ts, groupLayout) ; bouton « ▥ Colonnes » de la poignée. */
+.codoc-layout-block { padding: 2px 0; }
+.codoc-handle:not([data-kind="layout"]) .codoc-layout-btn { display: none; }
 
 /* Tableaux */
 /* Pas de max-width : un tableau plus large que la page élargit son conteneur, dont le contour couvre alors
    tout le tableau, y compris la partie qui défile horizontalement. */
 .codoc-table-wrap { position: relative; display: inline-block; padding: 0 18px 18px 0; }
 .codoc-html-table { box-sizing: border-box; width: fit-content; min-width: 100%; }
-.codoc-table td, .codoc-table th { cursor: cell; }
+.codoc-table td, .codoc-table th { cursor: cell; min-width: 5em; }
+/* Cellule vide : au moins la hauteur d'une ligne de texte. */
+.codoc-table td:empty::before, .codoc-table th:empty::before { content: "\200b"; }
+/* Coin bas-droit du cadre : élargir tout le tableau (ui.ts, resizeTable). */
+.codoc-table-sizer {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 14px;
+  height: 14px;
+  cursor: ew-resize;
+  opacity: 0;
+  background: linear-gradient(135deg, transparent 50%, var(--vscode-focusBorder) 50%, var(--vscode-focusBorder) 60%, transparent 60%, transparent 75%, var(--vscode-focusBorder) 75%, var(--vscode-focusBorder) 85%, transparent 85%);
+}
+.codoc-table-wrap:hover .codoc-table-sizer { opacity: 0.8; }
+.codoc-table-sizer:hover { opacity: 1 !important; }
 .codoc-cell-editing { outline: 2px solid var(--vscode-focusBorder); outline-offset: -2px; white-space: pre-wrap; cursor: text; }
 .codoc-table-add {
   position: absolute;
@@ -223,6 +244,11 @@ ul.contains-task-list, li.codoc-task-item { list-style: none; }
 
 /* Glisser-déposer : les zones d'insertion deviennent des cibles visibles */
 .codoc-grip { cursor: grab; }
+/* Contour d'un bloc saisissable (block-drag.ts) : main, contour accentué ; bloc en cours de déplacement estompé. */
+body.codoc-grab, body.codoc-grab * { cursor: grab !important; }
+body.codoc-grabbing, body.codoc-grabbing * { cursor: grabbing !important; user-select: none; }
+.codoc-block.codoc-grab-target { outline-color: var(--vscode-focusBorder); }
+.codoc-drag-source { opacity: 0.45; }
 body.codoc-dragging .codoc-ins { height: 18px; margin: -4px 0; }
 body.codoc-dragging .codoc-ins::before { opacity: 0.35; top: 8px; }
 .codoc-ins.codoc-drop::before { opacity: 1 !important; height: 4px; }

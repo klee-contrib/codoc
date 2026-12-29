@@ -90,6 +90,10 @@ class VisualEditorProvider implements vscode.CustomTextEditorProvider {
         case "ready":
           session.ready();
           render();
+          postDefault();
+          return;
+        case "setDefault":
+          await setDefault(true);
           return;
         case "openSource": {
           const position = new vscode.Position(Math.min(message.line, document.lineCount - 1), 0);
@@ -119,8 +123,12 @@ class VisualEditorProvider implements vscode.CustomTextEditorProvider {
       }
     };
 
+    const postDefault = () => void webview.postMessage({ type: "defaultEditor", on: isDefault() } satisfies HostMessage);
     const subscriptions = [
       webview.onDidReceiveMessage(onMessage),
+      vscode.workspace.onDidChangeConfiguration((e) => {
+        if (e.affectsConfiguration("workbench.editorAssociations")) postDefault();
+      }),
       vscode.workspace.onDidChangeTextDocument((e) => {
         if (e.document.uri.toString() !== document.uri.toString() || !e.contentChanges.length) return;
         clearTimeout(timer);
@@ -219,11 +227,21 @@ export function registerVisualEditor(context: vscode.ExtensionContext): vscode.D
   ];
 }
 
+/** Les `.md` s'ouvrent-ils dans l'éditeur visuel (réglage effectif, utilisateur ou espace de travail) ? */
+function isDefault(): boolean {
+  const associations = vscode.workspace.getConfiguration("workbench").get<unknown>("editorAssociations");
+  return !!associations && typeof associations === "object" && (associations as Record<string, unknown>)["*.md"] === VIEW_TYPE;
+}
+
 /** Bascule l'association `*.md` → éditeur visuel dans les réglages utilisateur (`workbench.editorAssociations`). */
-async function toggleDefault(): Promise<void> {
+function toggleDefault(): Promise<void> {
+  const config = vscode.workspace.getConfiguration("workbench");
+  return setDefault(config.inspect<Record<string, string>>("editorAssociations")?.globalValue?.["*.md"] !== VIEW_TYPE);
+}
+
+async function setDefault(enable: boolean): Promise<void> {
   const config = vscode.workspace.getConfiguration("workbench");
   const associations = { ...config.inspect<Record<string, string>>("editorAssociations")?.globalValue };
-  const enable = associations["*.md"] !== VIEW_TYPE;
   if (enable) associations["*.md"] = VIEW_TYPE;
   else delete associations["*.md"];
   await config.update("editorAssociations", associations, vscode.ConfigurationTarget.Global);

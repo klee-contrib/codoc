@@ -2,6 +2,7 @@ import { decodeHtmlEntities, escapeAttr, escapeXml, unescapeAttr } from "../../s
 import { JIRA_KEY_PATTERN } from "../../shared/jira.js";
 import { ADF_PANEL_MARKERS, RICH_BODY_MARKERS_PATTERN, macroForMarker } from "../../shared/macro-types.js";
 import { adfPanelXml } from "../../shared/adf-panel.js";
+import { CUSTOM_PANEL_MARKER, customPanelParams, parseCustomPanelLook } from "../../shared/custom-panel.js";
 import { findDivEnd, findElementEnd } from "../../shared/read-storage-format.js";
 import { taskListDivToXml } from "./task-lists.js";
 import { buildJiraMacro, buildUserMention } from "../links.js";
@@ -68,6 +69,10 @@ function rawBlockquotesToMacros(s: string): string {
     const macro = s.slice(start, end).replace(RAW_BLOCKQUOTE_MACRO_RE, (_, before: string, marker: string, after: string, content: string) => {
       if (ADF_PANEL_MARKERS.includes(marker.toLowerCase())) return adfPanelXml(marker.toLowerCase(), content);
       const title = (before + after).match(/data-macro-title="([^"]*)"/i)?.[1]?.trim() ?? "";
+      if (marker.toLowerCase() === CUSTOM_PANEL_MARKER) {
+        const params = customPanelParams(parseCustomPanelLook(title)).map(([k, v]) => `  <ac:parameter ac:name="${k}">${escapeXml(v)}</ac:parameter>`);
+        return [`<ac:structured-macro ac:name="${CUSTOM_PANEL_MARKER}">`, ...params, `  <ac:rich-text-body>${content}</ac:rich-text-body>`, `</ac:structured-macro>`].join("\n");
+      }
       const lines = [`<ac:structured-macro ac:name="${macroForMarker(marker) ?? "info"}">`];
       if (title) lines.push(`  <ac:parameter ac:name="title">${escapeXml(title)}</ac:parameter>`);
       lines.push(`  <ac:rich-text-body>${content}</ac:rich-text-body>`);

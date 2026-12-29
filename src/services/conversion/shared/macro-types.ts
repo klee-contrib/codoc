@@ -1,4 +1,5 @@
 // Macros « à corps riche » - blockquote typé au pull (`[info] …`), macro structurée au publish.
+import { CUSTOM_PANEL_MARKER } from "./custom-panel.js";
 
 /** Noms des macros Confluence converties en blockquote typé. */
 export const RICH_BODY_MACRO_TYPES = ["info", "note", "warning", "tip", "expand"] as const;
@@ -17,15 +18,15 @@ export const ADF_PANEL_MARKERS: readonly string[] = ["note"];
 const MARKER_ALIASES: Record<string, string> = { tip: "success" };
 
 /** Marqueurs de panneau à proposer à l'écriture (sans les alias historiques), ex. `["info", "success", …, "note"]`. */
-export const PANEL_MARKERS: readonly string[] = [...Object.keys(MACRO_BY_MARKER).filter((m) => m !== "expand"), ...ADF_PANEL_MARKERS];
+export const PANEL_MARKERS: readonly string[] = [...Object.keys(MACRO_BY_MARKER).filter((m) => m !== "expand"), ...ADF_PANEL_MARKERS, CUSTOM_PANEL_MARKER];
 
-/** Marqueurs `> [type]` reconnus, ex. "info|success|warning|error|expand|note|tip". */
-export const RICH_BODY_MARKERS_PATTERN = [...Object.keys(MACRO_BY_MARKER), ...ADF_PANEL_MARKERS, ...Object.keys(MARKER_ALIASES)].join("|");
+/** Marqueurs `> [type]` reconnus, ex. "info|success|warning|error|expand|note|panel|tip". */
+export const RICH_BODY_MARKERS_PATTERN = [...Object.keys(MACRO_BY_MARKER), ...ADF_PANEL_MARKERS, CUSTOM_PANEL_MARKER, ...Object.keys(MARKER_ALIASES)].join("|");
 
 /** Ex. `markerForMacro("note")` → `"warning"` (panneau jaune). */
 export const markerForMacro = (macro: string): string => MARKER_BY_MACRO[macro] ?? macro;
 
-/** Ex. `macroForMarker("warning")` → `"note"` ; undefined pour un panneau ADF (`note`). */
+/** Ex. `macroForMarker("warning")` → `"note"` ; undefined pour un panneau ADF (`note`) ou personnalisé (`panel`). */
 export const macroForMarker = (marker: string): string | undefined => {
   const m = marker.toLowerCase();
   return MACRO_BY_MARKER[MARKER_ALIASES[m] ?? m];

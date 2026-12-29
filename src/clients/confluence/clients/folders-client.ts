@@ -2,7 +2,7 @@ import {ConfluenceHttp} from '../confluence-client.js'
 import {titleVariants} from '../utils/confluence-url.js'
 
 /** Extrait le curseur de pagination de `_links.next` (API v2, pagination par curseur). */
-function extractCursor(nextLink: string | undefined): string | undefined {
+export function extractCursor(nextLink: string | undefined): string | undefined {
   if (!nextLink) return undefined
   const query = nextLink.split('?')[1]
   if (!query) return undefined

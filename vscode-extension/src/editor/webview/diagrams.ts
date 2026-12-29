@@ -1,11 +1,13 @@
 // Diagrammes rendus par leurs moteurs officiels, chargés à la demande (fichiers posés à côté de webview.js) :
-// - blocs ```mermaid : bibliothèque mermaid, SVG affiché sous le bloc (source masquée, éditée au double-clic) ;
+// - blocs ```mermaid : bibliothèque mermaid, SVG affiché sous le bloc (source masquée, éditée au double-clic ;
+//   clic sur un nœud : barre d'édition et conversion draw.io de mermaid-edit.ts) ;
 // - PNG avec un `.drawio` voisin : visualiseur draw.io (le même que celui du pull), superposé à l'image.
 // Liens des diagrammes (URL ou fichier relatif au document) : ouverts par l'hôte (`openLink`), comme ceux du texte.
 // Mermaid : ancres SVG gérées par le clic de selection.ts ; draw.io : clic géré par le visualiseur (Graph.openLink).
 import { isLocalPng } from "../diagram-src.js";
 import { docEl, h } from "./dom.js";
 import { loadLib } from "./libs.js";
+import { attachMermaidEdit } from "./mermaid-edit.js";
 import { send } from "./state.js";
 
 /** Après chaque rendu (render.ts). */
@@ -54,16 +56,17 @@ function showMermaid(code: HTMLElement): void {
     results.set(source, result);
     void result.then((done) => results.get(source) === result && results.set(source, done));
   }
-  if (result instanceof Promise) void result.then((done) => pre.isConnected && place(pre, done));
-  else place(pre, result);
+  if (result instanceof Promise) void result.then((done) => pre.isConnected && place(pre, done, source));
+  else place(pre, result, source);
 }
 
-function place(pre: HTMLElement, result: Result): void {
+function place(pre: HTMLElement, result: Result, source: string): void {
   if ("svg" in result) {
     const box = h("div", { className: "codoc-mermaid" });
     box.innerHTML = result.svg;
     pre.hidden = true;
     pre.after(box);
+    attachMermaidEdit(box, source);
   } else pre.after(h("div", { className: "codoc-diagram-error", textContent: `Diagramme mermaid non rendu : ${result.error}` }));
 }
 

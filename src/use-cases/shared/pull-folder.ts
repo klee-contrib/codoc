@@ -98,6 +98,8 @@ export async function pullFolderToLocal(params: {
   rootType?: 'folder' | 'page'
   imagesDir?: string
   prevChildren?: LockChild[]
+  /** Arborescence déjà listée par l'appelant : évite de la redemander à Confluence. */
+  descendants?: FolderDescendant[]
   onPage?: (page: PulledPage, index: number, total: number) => void
   /** Si fourni, une page en échec est loggée et ignorée (mode `pull`) ; sinon l'erreur interrompt tout l'import (mode `sync`). */
   onPageError?: (page: {id: string; title: string}, err: unknown, index: number, total: number) => void
@@ -105,7 +107,8 @@ export async function pullFolderToLocal(params: {
   const {confluenceClient, rootId, imagesDir, onPage, onPageError} = params
   const localFolder = toPosixPath(params.localDir).replace(/\/?$/, '/')
 
-  const descendants = await fetchFolderDescendants(confluenceClient, rootId, params.rootType ?? 'folder')
+  const descendants =
+    params.descendants ?? (await fetchFolderDescendants(confluenceClient, rootId, params.rootType ?? 'folder'))
   const pages = descendants.filter((d) => d.type !== 'folder')
   const localPaths = folderLocalPaths(descendants, rootId, localFolder)
   // Chemin d'origine par id (prioritaire sur le chemin dérivé du titre courant), sauf s'il suit l'ancien

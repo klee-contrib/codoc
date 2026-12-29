@@ -1,6 +1,7 @@
 // Tableaux : clavier et presse-papiers de la sélection de cellules (hors édition).
 import type { Rect, TableOp as Op } from "../../table-ops.js";
 import { inlineMd } from "../dom.js";
+import { clipboardRows } from "../paste.js";
 import { state } from "../state.js";
 import { editCell } from "./cell-edit.js";
 import { type Pos, type TableCtl, tableOp } from "./ctl.js";
@@ -82,7 +83,7 @@ export function copyCells(e: ClipboardEvent, cut: boolean): void {
 }
 
 /**
- * Colle un texte tabulé à partir de la cellule active (lignes et colonnes ajoutées au besoin) ;
+ * Colle un tableau (HTML, Markdown, TSV, CSV) ou un texte à partir de la cellule active (lignes et colonnes ajoutées au besoin) ;
  * une valeur seule remplit toute la sélection.
  */
 export function pasteCells(e: ClipboardEvent): void {
@@ -93,7 +94,7 @@ export function pasteCells(e: ClipboardEvent): void {
   const { ctl, rect } = active;
   // Texte venu d'ailleurs (ou d'un tableau Markdown) dans un tableau HTML : rendu en HTML.
   const asHtml = ctl.kind === "html" && !(lastCopy?.kind === "html" && lastCopy.text === text);
-  const values = text.replace(/\r?\n$/, "").split(/\r?\n/).map((line) => line.split("\t"));
+  const values = clipboardRows(e.clipboardData) ?? text.replace(/\r?\n$/, "").split(/\r?\n/).map((line) => line.split("\t"));
   const fill = values.length === 1 && values[0].length === 1;
   const height = fill ? rect.bottom - rect.top + 1 : values.length;
   const width = fill ? rect.right - rect.left + 1 : Math.max(...values.map((r) => r.length));

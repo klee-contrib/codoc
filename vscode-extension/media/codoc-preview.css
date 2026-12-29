@@ -46,6 +46,10 @@
 .codoc-panel-error::before { content: "✕"; }
 .codoc-panel-note { --c: var(--codoc-note); --bg: var(--codoc-note-bg); }
 .codoc-panel-note::before { content: "✎"; border-radius: 3px; }
+/* Panneau personnalisé : icône choisie (rendue en texte), fond neutre (couleur libre non reproductible sans style en ligne) */
+.codoc-panel-panel { --c: var(--codoc-muted); --bg: rgba(128, 128, 128, 0.12); }
+.codoc-panel-panel::before { content: none; }
+.codoc-panel-icon { flex: none; font-size: 16px; line-height: 22px; }
 .codoc-panel.codoc-implicit { outline: 1px dashed var(--c); outline-offset: -1px; }
 .codoc-panel-body { flex: 1; min-width: 0; }
 .codoc-panel-body > :first-child { margin-top: 0; }

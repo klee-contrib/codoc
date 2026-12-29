@@ -26,7 +26,35 @@ exports[`aller-retour pull → publish sur le corpus > adf-panel-note 1`] = `
 }
 `;
 
+exports[`aller-retour pull → publish sur le corpus > adf-panel-note-wide 1`] = `
+{
+  "verdict": "identical",
+  "score": 1,
+  "markdownStable": true,
+  "features": [],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": []
+}
+`;
+
 exports[`aller-retour pull → publish sur le corpus > attachment-link 1`] = `
+{
+  "verdict": "identical",
+  "score": 1,
+  "markdownStable": true,
+  "features": [],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": []
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > classic-panel-preserved 1`] = `
 {
   "verdict": "identical",
   "score": 1,
@@ -91,6 +119,40 @@ exports[`aller-retour pull → publish sur le corpus > color-span 1`] = `
     "added": []
   },
   "changes": []
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > custom-panel-atlassian-icon 1`] = `
+{
+  "verdict": "identical",
+  "score": 1,
+  "markdownStable": true,
+  "features": [],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": []
+}
+`;
+
+exports[`aller-retour pull → publish sur le corpus > custom-panel-unicode-color-plain 1`] = `
+{
+  "verdict": "format",
+  "score": 0.67,
+  "markdownStable": true,
+  "features": [],
+  "text": {
+    "lost": [],
+    "added": []
+  },
+  "changes": [
+    {
+      "kind": "modified",
+      "before": "…parameter ac:name=\\"panelIcon\\">[-:rocket:-]</ac:parameter><ac:parameter a…",
+      "after": "…parameter ac:name=\\"panelIcon\\">{+🚀+}</ac:parameter><ac:parameter a…"
+    }
+  ]
 }
 `;
 

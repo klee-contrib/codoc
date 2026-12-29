@@ -288,13 +288,18 @@ function dropTrailingBreaks(parent: string, nodes: XNode[]): XNode[] {
   return out
 }
 
-/** Macro code sans langage ≡ `language=none`. */
-const isDefaultMacroParam = (macro: XElement, p: XElement): boolean =>
-  macro.attrs['ac:name'] === 'code' && p.attrs['ac:name'] === 'language' &&
-  p.children.every((c) => c.type === 'text') && p.children.map((c) => (c as XText).text).join('').trim() === 'none'
+/** `containerLevel` (ex. `panel_c1`) : niveau d'imbrication que l'éditeur recalcule, sans effet sur le rendu. */
+const DERIVED_CONTAINER_KEY = 'containerLevel'
 
-/** `<ac:adf-attribute key="local-id">` : identifiant technique d'un nœud ADF, comme l'attribut `local-id`. */
-const isVolatileAdfAttribute = (n: XNode): boolean => isEl(n, 'ac:adf-attribute') && VOLATILE_ATTRS.has(n.attrs.key ?? '')
+/** Macro code sans langage ≡ `language=none` ; `containerLevel` ignoré. */
+const isDefaultMacroParam = (macro: XElement, p: XElement): boolean =>
+  p.attrs['ac:name'] === DERIVED_CONTAINER_KEY ||
+  (macro.attrs['ac:name'] === 'code' && p.attrs['ac:name'] === 'language' &&
+    p.children.every((c) => c.type === 'text') && p.children.map((c) => (c as XText).text).join('').trim() === 'none')
+
+/** `<ac:adf-attribute key="local-id">` : identifiant technique d'un nœud ADF, comme l'attribut `local-id` ; `containerLevel` : dérivé. */
+const isVolatileAdfAttribute = (n: XNode): boolean =>
+  isEl(n, 'ac:adf-attribute') && (VOLATILE_ATTRS.has(n.attrs.key ?? '') || n.attrs.key === DERIVED_CONTAINER_KEY)
 
 // Emoji : comparé par son id Atlassian (nom d'ancien éditeur et repli ignorés), emoji Unicode ≡ son caractère.
 // Ex. `<ac:emoticon ac:name="blue-star" ac:emoji-id="1f4c4" ac:emoji-fallback="📄"/>` ≡ `📄`

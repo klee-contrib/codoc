@@ -7,8 +7,7 @@ import type {ConfluenceHttp} from '../../../../src/clients/confluence/confluence
 function fakeHttp(getResult: unknown): ConfluenceHttp {
   return {
     baseUrl: 'https://example.atlassian.net',
-    v1: {get: () => ({json: async () => getResult})},
-    v2: {},
+    v2: {get: () => ({json: async () => getResult})},
   } as unknown as ConfluenceHttp
 }
 
@@ -24,7 +23,7 @@ describe('ConfluenceAttachmentsClient.find', () => {
   })
 
   it('retourne id/filename/downloadPath quand la pièce jointe est trouvée avec un lien valide', async () => {
-    const client = new ConfluenceAttachmentsClient(fakeHttp({results: [{id: 9, _links: {download: '/download/x.png?v=1'}}]}))
+    const client = new ConfluenceAttachmentsClient(fakeHttp({results: [{id: 9, downloadLink: '/download/x.png?v=1'}]}))
     const result = await client.find('1', 'x.png')
     assert.deepEqual(result, {id: '9', filename: 'x.png', downloadPath: '/download/x.png?v=1'})
   })

@@ -11,7 +11,7 @@ export function updateToc(): void {
   send({ type: "toc", version: state.version, line: range ? range[1] : 0 });
 }
 
-export const dragGrip = button("⠿", "Glisser pour déplacer le bloc", () => {}, "codoc-grip");
+export const dragGrip = button("⠿", "Glisser pour déplacer le bloc (ou saisir son contour) — Alt+↑/↓ : monter / descendre", () => {}, "codoc-grip");
 dragGrip.draggable = true;
 export const tocButton = button("↻", "Actualiser le sommaire avec les titres de la page", () => updateToc());
 
@@ -47,6 +47,7 @@ function paint(primary: HTMLElement | undefined): void {
   handle.classList.toggle("codoc-handle-multi", multi);
   countLabel.textContent = multi ? `${selectedRanges().length} blocs` : "";
   tocButton.style.display = !multi && primary.matches(".codoc-toc-block") ? "" : "none";
+  handle.dataset.kind = primary.matches(".codoc-layout-block") ? "layout" : "";
   handle.style.display = "flex";
   placeAbove(handle, primary, "right");
 }

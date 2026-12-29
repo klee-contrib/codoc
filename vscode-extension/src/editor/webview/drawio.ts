@@ -50,7 +50,11 @@ export function applyBusts(): void {
   }
 }
 
-function openEditor(src: string, xml: string): void {
+/**
+ * Ouvre `xml` dans draw.io ; l'enregistrement écrit `src` (PNG) et son `.drawio`.
+ * `onClose(written)` : à la fermeture, `written` si au moins un enregistrement a été envoyé à l'hôte.
+ */
+export function openEditor(src: string, xml: string, onClose?: (written: boolean) => void): void {
   hideFloating();
   beginEdit();
   const frame = h("iframe", { className: "codoc-drawio-frame", src: EDITOR_URL, title: "draw.io" });
@@ -59,10 +63,12 @@ function openEditor(src: string, xml: string): void {
   const post = (message: object) => frame.contentWindow?.postMessage(JSON.stringify(message), ORIGIN);
   let saved = xml;
   let exit = false;
+  let written = false;
   const close = () => {
     window.removeEventListener("message", onMessage);
     overlay.remove();
     endEdit();
+    onClose?.(written);
   };
   const onMessage = (e: MessageEvent) => {
     if (e.origin !== ORIGIN || e.source !== frame.contentWindow || typeof e.data !== "string") return;
@@ -83,7 +89,10 @@ function openEditor(src: string, xml: string): void {
         post({ action: "export", format: "png", xml: saved, spinKey: "saving" });
         break;
       case "export":
-        if (message.data) send({ type: "drawioSave", src, xml: saved, png: message.data });
+        if (message.data) {
+          send({ type: "drawioSave", src, xml: saved, png: message.data });
+          written = true;
+        }
         if (exit) close();
         else post({ action: "status", message: "Enregistré", modified: false });
         break;

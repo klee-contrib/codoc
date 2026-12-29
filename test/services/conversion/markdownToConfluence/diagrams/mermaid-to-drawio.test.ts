@@ -45,13 +45,12 @@ describe('mermaidToDrawio', () => {
     assert.doesNotMatch(edgeLine!, /value=/)
   })
 
-  it("avertit (au lieu de fabriquer une arête erronée) sur des arêtes chaînées sur une seule ligne (\"A --> B --> C\")", () => {
+  it('relie chaque maillon d\'arêtes chaînées sur une seule ligne ("A --> B --> C")', () => {
     const {xml, warnings} = mermaidToDrawio('flowchart LR\n  A["a"]\n  B["b"]\n  C["c"]\n  A --> B --> C\n')
-    assert.strictEqual(warnings.length, 1)
-    assert.match(warnings[0], /"A --> B --> C"/)
+    assert.deepEqual(warnings, [])
+    assert.match(xml, /source="A" target="B"/)
+    assert.match(xml, /source="B" target="C"/)
     assert.doesNotMatch(xml, /source="A" target="C"/)
-    assert.doesNotMatch(xml, /source="B" target="C"/)
-    assert.doesNotMatch(xml, /source="A" target="B"/)
   })
 
   it("avertit sur un label contenant un \"|\" littéral au lieu de fabriquer une arête erronée", () => {
@@ -193,11 +192,71 @@ describe('mermaidToDrawio', () => {
       assert.doesNotMatch(xml, /source="A" target="B"/)
     })
 
-    it("avertit sur une variante pointillée avec libellé (\"-. texte .->\", non supportée) au lieu de la perdre en silence", () => {
+    it('reconnaît la variante pointillée avec libellé ("-. texte .->")', () => {
       const {xml, warnings} = mermaidToDrawio('flowchart LR\n  A["a"]\n  B["b"]\n  A -. Oui .-> B\n')
-      assert.strictEqual(warnings.length, 1)
-      assert.match(warnings[0], /non reconnue/)
-      assert.doesNotMatch(xml, /source="A" target="B"/)
+      assert.deepEqual(warnings, [])
+      assert.match(edgeLineFor(xml, 'A', 'B') ?? '', /value="Oui".*dashed=1/)
+    })
+  })
+
+  describe('syntaxe flowchart courante (nœuds inline, formes, chaînes)', () => {
+    const cell = (xml: string, id: string) => xml.split('\n').find((l) => l.includes(`id="${id}"`)) ?? ''
+
+    it('déclare les nœuds définis dans une arête, libellés nus ou entre guillemets', () => {
+      const {xml, warnings} = mermaidToDrawio('flowchart LR\n  A[Début] --> B["Étape (2)"]\n')
+      assert.deepEqual(warnings, [])
+      assert.match(cell(xml, 'A'), /value="Début"/)
+      assert.match(cell(xml, 'B'), /value="Étape \(2\)"/)
+      assert.match(xml, /source="A" target="B"/)
+    })
+
+    it('traduit chaque forme Mermaid en forme draw.io', () => {
+      const cases: Array<[string, RegExp]> = [
+        ['N(x)', /rounded=1;/],
+        ['N([x])', /arcSize=50/],
+        ['N[[x]]', /shape=process/],
+        ['N[(x)]', /shape=cylinder3/],
+        ['N((x))', /ellipse;/],
+        ['N(((x)))', /doubleEllipse/],
+        ['N>x]', /shape=step/],
+        ['N{x}', /rhombus;/],
+        ['N{{x}}', /shape=hexagon/],
+        ['N[/x/]', /shape=parallelogram/],
+        ['N[/x\\]', /shape=trapezoid/],
+      ]
+      for (const [src, style] of cases) {
+        const {xml, warnings} = mermaidToDrawio(`flowchart LR\n  ${src} --> M[y]\n`)
+        assert.deepEqual(warnings, [], src)
+        assert.match(cell(xml, 'N'), /value="x"/, src)
+        assert.match(cell(xml, 'N'), style, src)
+      }
+    })
+
+    it('gère `&`, `;`, `:::classe` et les variantes de flèches', () => {
+      const src = [
+        'flowchart TD',
+        '  A[a] & B[b] --> C[c]:::chaud; C ==> D[d]',
+        '  D --- E[e]',
+        '  E <--> A',
+        '  classDef chaud fill:#f96,color:#fff',
+      ].join('\n')
+      const {xml, warnings} = mermaidToDrawio(src)
+      assert.deepEqual(warnings, [])
+      assert.match(xml, /source="A" target="C"/)
+      assert.match(xml, /source="B" target="C"/)
+      assert.match(cell(xml, 'C'), /fillColor=#f96;.*fontColor=#fff;/)
+      assert.match(xml, /strokeWidth=2;[^>]*source="C" target="D"/)
+      assert.match(xml, /endArrow=none;[^>]*source="D" target="E"/)
+      assert.match(xml, /startArrow=block;[^>]*source="E" target="A"/)
+    })
+
+    it('implicitNodes : un nœud seulement référencé prend son identifiant pour libellé', () => {
+      const strict = mermaidToDrawio('flowchart LR\n  A[a] --> B\n')
+      assert.strictEqual(strict.warnings.length, 1)
+      const lenient = mermaidToDrawio('flowchart LR\n  A[a] --> B\n', 'd', {implicitNodes: true})
+      assert.deepEqual(lenient.warnings, [])
+      assert.match(cell(lenient.xml, 'B'), /value="B"/)
+      assert.match(lenient.xml, /source="A" target="B"/)
     })
   })
 })

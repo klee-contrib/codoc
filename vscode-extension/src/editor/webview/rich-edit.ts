@@ -3,6 +3,7 @@
 import { alignText, writeText } from "../inline-text.js";
 import { button, formatBar, h, hideFloating, inlineMd, parseRange, placeAbove, type Range } from "./dom.js";
 import { openPalette } from "./palette-ui.js";
+import { clipboardMarkdown } from "./paste.js";
 import { select } from "./block-select.js";
 import { beginEdit, endEdit, send, state } from "./state.js";
 import { type BreakStyle, toMarkdown } from "./serialize.js";
@@ -63,7 +64,12 @@ export function editSource(el: HTMLElement, range: Range, selectAll = false): vo
   el.replaceWith(editor);
   autosize();
   textarea.focus();
-  if (selectAll) textarea.select();
+  if (selectAll) {
+    // Une ligne de titre, d'élément de liste ou de citation : seul le texte est sélectionné, pas le marqueur
+    // (« # », « - », « > »…), que la frappe effacerait sinon.
+    const marker = source.includes("\n") ? "" : (/^\s*(?:#{1,6}|[-*+]|\d+[.)]|>)\s+(?:\[[ xX]\]\s+)?/.exec(source)?.[0] ?? "");
+    textarea.setSelectionRange(marker.length, source.length);
+  }
 }
 
 function insertAtCursor(textarea: HTMLTextAreaElement, text: string): void {
@@ -287,12 +293,20 @@ export function richEdit(el: HTMLElement, options: RichOptions): void {
     },
     { signal },
   );
-  // Collage : texte brut seulement (pas de HTML venu d'ailleurs).
+  // Collage : texte brut seulement (pas de HTML venu d'ailleurs). Un tableau collé dans un bloc encore intact
+  // (hors cellule) devient un bloc inséré après lui.
   el.addEventListener(
     "paste",
     (e) => {
       e.preventDefault();
       e.stopPropagation();
+      const table = el.closest("td,th") ? undefined : clipboardMarkdown(e.clipboardData);
+      const block = parseRange(el.closest<HTMLElement>("[data-block]")?.dataset.block);
+      if (table && block && value() === before) {
+        finish(false);
+        send({ type: "insert", version: state.version, line: block[1], text: table });
+        return;
+      }
       exec("insertText", e.clipboardData?.getData("text/plain") ?? "");
     },
     { signal },

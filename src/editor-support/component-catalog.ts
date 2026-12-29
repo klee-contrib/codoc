@@ -10,6 +10,7 @@ import { CODE_LANGUAGE_ALIASES, CONFLUENCE_CODE_LANGUAGES } from "../services/co
 import { ATLASSIAN_EMOJI_NAMES } from "../services/conversion/shared/emoticons.js";
 import { LAYOUT_CELL_COUNTS, LAYOUT_MODES } from "../services/conversion/shared/layouts.js";
 import { macroForMarker, NATIVE_QUOTE_MARKER, PANEL_MARKERS } from "../services/conversion/shared/macro-types.js";
+import { CUSTOM_PANEL_MARKER } from "../services/conversion/shared/custom-panel.js";
 
 export type ComponentCategory = "Panneaux" | "Mise en page" | "Texte et liens" | "Blocs" | "Jira et rapports";
 
@@ -60,6 +61,14 @@ const PANEL_LOOK: Readonly<Record<string, { label: string; color: string }>> = {
   warning: { label: "Panneau Avertissement", color: "jaune" },
   error: { label: "Panneau Erreur", color: "rouge" },
   note: { label: "Panneau Note", color: "violet" },
+  panel: { label: "Panneau personnalisé", color: "à icône et couleur libres" },
+};
+
+/** Panneau personnalisé : icône (`:code_court:` ou emoji) et couleur de fond dans les crochets, au lieu d'un titre. */
+const CUSTOM_PANEL_COMPONENT = {
+  description: "Blockquote typé `> [panel <icône> <#couleur>]`, ex. `> [panel :triangular_flag: #EFFFD6]` ou `> [panel 🚀]`. Icône et couleur facultatives. Chaque ligne du contenu commence par `> `.",
+  confluence: "macro `panel` du nouvel éditeur (icône et couleur de fond)",
+  body: ["> [panel ${1::triangular_flag:} ${2:#EFFFD6}]", "> ${0:Contenu}"],
 };
 
 /** Ex. `PANEL_INFO.warning` → `{label: "Panneau Avertissement", confluence: "macro `note` (panneau jaune)", title: true}`. */
@@ -76,6 +85,9 @@ export const PANEL_INFO: Readonly<Record<string, { label: string; confluence: st
 
 const panelComponents: CodocComponent[] = PANEL_MARKERS.map((marker) => {
   const info = PANEL_INFO[marker];
+  if (marker === CUSTOM_PANEL_MARKER) {
+    return { id: `panel-${marker}`, category: "Panneaux", label: info.label, ...CUSTOM_PANEL_COMPONENT, block: true, selection: "quote" };
+  }
   return {
     id: `panel-${marker}`,
     category: "Panneaux",

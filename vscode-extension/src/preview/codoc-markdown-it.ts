@@ -10,6 +10,7 @@ import { atlassianEmojiGlyph, isAtlassianEmoji } from "../../../src/services/con
 import { LAYOUT_CELL_COUNTS } from "../../../src/services/conversion/shared/layouts.js";
 import { BLOCK_WIDTH_SUFFIX_PATTERN } from "../../../src/services/conversion/shared/block-width.js";
 import { RICH_BODY_MARKERS_PATTERN } from "../../../src/services/conversion/shared/macro-types.js";
+import { CUSTOM_PANEL_MARKER, parseCustomPanelLook } from "../../../src/services/conversion/shared/custom-panel.js";
 import { highlightHex, parseWidths, widthPx } from "../../../src/services/conversion/shared/table-compact.js";
 import { isOpenapiLanguage, parseOpenapiOptions } from "../../../src/services/conversion/shared/openapi-options.js";
 
@@ -73,6 +74,7 @@ export function codocMarkdownIt(md: MarkdownIt): MarkdownIt {
       return `<details${self.renderAttrs(token)} open><summary>${title || "Développer"}</summary><div class="codoc-expand-body">\n`;
     }
     token.attrJoin("class", `codoc-panel codoc-panel-${meta.type}${meta.implicit ? " codoc-implicit" : ""}`);
+    if (meta.type === CUSTOM_PANEL_MARKER) return renderCustomPanelOpen(meta.title ?? "", self.renderAttrs(token), esc);
     const label = meta.implicit ? ` title="Sans marqueur : publié comme panneau ${PANEL_LABELS.info}"` : "";
     return `<div${self.renderAttrs(token)}${label}><div class="codoc-panel-body">${title ? `<p class="codoc-panel-title">${title}</p>` : ""}\n`;
   };
@@ -110,6 +112,15 @@ export function codocMarkdownIt(md: MarkdownIt): MarkdownIt {
 }
 
 // ─── Panneaux ────────────────────────────────────────────────────────────────
+
+/** `> [panel :triangular_flag: #EFFFD6]` : icône en tête (glyphe de l'emoji Atlassian, ou l'emoji lui-même), couleur en infobulle. */
+function renderCustomPanelOpen(spec: string, attrs: string, esc: (s: string) => string): string {
+  const { icon, bgColor } = parseCustomPanelLook(spec);
+  const short = icon?.match(/^:([a-z0-9_+-]+):$/)?.[1];
+  const glyph = short ? atlassianEmojiGlyph(short) ?? icon : icon;
+  const tip = bgColor ? ` title="Fond ${esc(bgColor)}"` : "";
+  return `<div${attrs}${tip}>${glyph ? `<span class="codoc-panel-icon">${esc(glyph)}</span>` : ""}<div class="codoc-panel-body">\n`;
+}
 
 /** `> [type Titre]` : lit le marqueur dans le premier paragraphe du blockquote, le retire, annote ouverture et fermeture. */
 function detectPanels(state: StateCore): void {

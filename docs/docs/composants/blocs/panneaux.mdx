@@ -16,8 +16,25 @@ Mettre en avant un message dans un encadré coloré. Un panneau est un **blockqu
 | `[warning]` | macro `note`, jaune | oui |
 | `[error]` | macro `warning`, rouge | oui |
 | `[note]` | panneau note violet (ADF) | non |
+| `[panel <icône> <#couleur>]` | macro `panel` personnalisée (icône et fond libres) | non |
 
 `[tip]` est accepté comme alias de `[success]`.
+
+## Panneau personnalisé
+
+Les panneaux du nouvel éditeur dont on a changé l'icône ou la couleur s'écrivent `> [panel <icône> <#couleur>]`, les deux étant facultatifs :
+
+```markdown
+> [panel :triangular_flag: #EFFFD6] {wide 1800}
+> Objectif de l'étude.
+
+> [panel 🚀]
+> Icône emoji, fond par défaut.
+```
+
+- Icône : emoji Atlassian en code court (`:triangular_flag:`) ou emoji Unicode (`🚀`).
+- Couleur : `#RRGGBB`. L'aperçu VS Code affiche l'icône sur un fond neutre (couleur en infobulle).
+- L'ancien panneau à titre et bordure (`title`, `borderColor`…) reste conservé tel quel.
 
 ## Les cinq types
 
@@ -123,7 +140,7 @@ Un `>` **sans** marqueur publie un panneau **Info**. Pour une vraie citation, ut
 
 ## Largeur des blocs
 
-Panneaux (sauf `[note]`), [blocs dépliables](/composants/blocs/bloc-depliable), [blocs de code](/composants/blocs/code) et séparateurs acceptent un suffixe `{mode [px]}` après le marqueur.
+Panneaux, [blocs dépliables](/composants/blocs/bloc-depliable), [blocs de code](/composants/blocs/code) et séparateurs acceptent un suffixe `{mode [px]}` après le marqueur.
 
 | Mode | Largeur en pixels |
 | --- | --- |

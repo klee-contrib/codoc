@@ -10,10 +10,13 @@ const HTTP_TIMEOUT_MS = Number(process.env.CODOC_HTTP_TIMEOUT_MS) || 120_000
 export const HTTP_OPTIONS: Options = {
   timeout: HTTP_TIMEOUT_MS,
   retry: {
-    limit: 4,
+    limit: 6,
     methods: ['get', 'put', 'head', 'delete', 'options'],
     statusCodes: [408, 429, 500, 502, 503, 504],
     retryOnTimeout: true,
+    // Sans en-tête Retry-After (fréquent sur les 429 Atlassian), l'attente par défaut de ky (~4,5 s cumulées)
+    // ne laisse pas le quota se reconstituer : 1, 2, 4, 8, 15, 15 s (~45 s). Un Retry-After reste prioritaire.
+    delay: (attempt) => 1000 * 2 ** (attempt - 1),
     backoffLimit: 15_000,
   },
 }

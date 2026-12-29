@@ -189,6 +189,7 @@ async function pullFolder(
     confluenceClient: client,
     rootId: rootPage.id,
     rootType,
+    descendants,
     localDir: localFolder,
     imagesDir,
     onPage: (page, index, total) => {

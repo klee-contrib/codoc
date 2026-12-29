@@ -280,6 +280,26 @@ export const XML_CASES: XmlCase[] = [
     xml: '<ac:adf-extension><ac:adf-node type="panel"><ac:adf-attribute key="panel-type">custom</ac:adf-attribute><ac:adf-attribute key="panel-color">#ff0000</ac:adf-attribute><ac:adf-content><p>Perso</p></ac:adf-content></ac:adf-node><ac:adf-fallback><div class="panel"><p>Perso</p></div></ac:adf-fallback></ac:adf-extension>',
   },
   {
+    // Note ADF élargie (nouvel éditeur) : containerLevel ignoré, marque breakout → `{wide 1800}`.
+    name: "adf-panel-note-wide",
+    xml: '<ac:adf-extension><ac:adf-node type="panel"><ac:adf-attribute key="panel-type">note</ac:adf-attribute><ac:adf-attribute key="containerLevel">panel_c1</ac:adf-attribute><ac:adf-content><p>Large</p></ac:adf-content><ac:adf-mark key="breakout"><ac:adf-attribute key="mode">wide</ac:adf-attribute><ac:adf-attribute key="width">1800</ac:adf-attribute></ac:adf-mark></ac:adf-node><ac:adf-fallback><div class="panel conf-macro output-block" style="background-color: rgb(234,230,255);border-color: rgb(153,141,217);border-width: 1.0px;"><div class="panelContent" style="background-color: rgb(234,230,255);">\n<p>Large</p>\n</div></div></ac:adf-fallback></ac:adf-extension>',
+  },
+  {
+    // Panneau personnalisé du nouvel éditeur (emoji Atlassian, couleur, largeur) → `> [panel :triangular_flag: #EFFFD6] {wide 1800}`.
+    name: "custom-panel-atlassian-icon",
+    xml: '<ac:structured-macro ac:name="panel" ac:schema-version="1" ac:macro-id="m1"><ac:parameter ac:name="containerLevel">panel_c1</ac:parameter><ac:parameter ac:name="panelIcon">:triangular_flag:</ac:parameter><ac:parameter ac:name="panelIconId">atlassian-triangular_flag</ac:parameter><ac:parameter ac:name="panelIconText">:triangular_flag:</ac:parameter><ac:parameter ac:name="bgColor">#EFFFD6</ac:parameter><ac:parameter ac:name="breakoutMode">wide</ac:parameter><ac:parameter ac:name="breakoutWidth">1800</ac:parameter><ac:rich-text-body><p>Objectif <strong>clair</strong></p><ac:structured-macro ac:name="info"><ac:rich-text-body><p>Imbriqué</p></ac:rich-text-body></ac:structured-macro></ac:rich-text-body></ac:structured-macro>',
+  },
+  {
+    // Emoji Unicode, couleur seule ou rien : `> [panel 🚀]`, `> [panel #E3FCEF]`, `> [panel]`.
+    name: "custom-panel-unicode-color-plain",
+    xml: '<ac:structured-macro ac:name="panel"><ac:parameter ac:name="panelIcon">:rocket:</ac:parameter><ac:parameter ac:name="panelIconId">1f680</ac:parameter><ac:parameter ac:name="panelIconText">🚀</ac:parameter><ac:rich-text-body><p>Fusée</p></ac:rich-text-body></ac:structured-macro><ac:structured-macro ac:name="panel"><ac:parameter ac:name="bgColor">#E3FCEF</ac:parameter><ac:rich-text-body><p>Vert</p></ac:rich-text-body></ac:structured-macro><ac:structured-macro ac:name="panel"><ac:rich-text-body><p>Nu</p></ac:rich-text-body></ac:structured-macro>',
+  },
+  {
+    // Ancienne macro panel (titre, bordure) : préservée telle quelle.
+    name: "classic-panel-preserved",
+    xml: '<ac:structured-macro ac:name="panel"><ac:parameter ac:name="title">Titre</ac:parameter><ac:parameter ac:name="borderColor">#ff0000</ac:parameter><ac:rich-text-body><p>Classique</p></ac:rich-text-body></ac:structured-macro>',
+  },
+  {
     // Panneau posé dans une cellule → `> [type]` ; suivi de texte inline ou tableau dans une liste → reste en HTML.
     name: "table-cell-panels",
     xml: '<table><tbody><tr><td><ac:structured-macro ac:name="note"><ac:rich-text-body><p>Avertissement</p></ac:rich-text-body></ac:structured-macro></td><td><p>Avant</p><ac:adf-extension><ac:adf-node type="panel"><ac:adf-attribute key="panel-type">note</ac:adf-attribute><ac:adf-content><p>Note</p></ac:adf-content></ac:adf-node><ac:adf-fallback><div class="panel"><p>Note</p></div></ac:adf-fallback></ac:adf-extension><p>Après</p></td></tr><tr><td><ac:structured-macro ac:name="tip"><ac:rich-text-body><p>OK</p></ac:rich-text-body></ac:structured-macro><ac:structured-macro ac:name="warning"><ac:rich-text-body><p>KO</p></ac:rich-text-body></ac:structured-macro></td><td><ac:structured-macro ac:name="info"><ac:rich-text-body><p>Info</p></ac:rich-text-body></ac:structured-macro>suite <strong>inline</strong></td></tr></tbody></table><ul><li><p>Liste</p><table><tbody><tr><td><ac:structured-macro ac:name="info"><ac:rich-text-body><p>Dans liste</p></ac:rich-text-body></ac:structured-macro></td></tr></tbody></table></li></ul>',

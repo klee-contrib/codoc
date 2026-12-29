@@ -49,6 +49,16 @@
     ],
     "description": "panneau note violet (extension ADF, sans titre) - Blockquote typé > [note]. Chaque ligne du contenu commence par > ."
   },
+  "Codoc : Panneau personnalisé": {
+    "prefix": [
+      "codoc-panel-panel"
+    ],
+    "body": [
+      "> [panel ${1::triangular_flag:} ${2:#EFFFD6}]",
+      "> ${0:Contenu}"
+    ],
+    "description": "macro panel du nouvel éditeur (icône et couleur de fond) - Blockquote typé > [panel <icône> <#couleur>], ex. > [panel :triangular_flag: #EFFFD6] ou > [panel 🚀]. Icône et couleur facultatives. Chaque ligne du contenu commence par > ."
+  },
   "Codoc : Bloc dépliable": {
     "prefix": [
       "codoc-expand"

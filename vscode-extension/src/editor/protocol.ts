@@ -28,7 +28,9 @@ export type HostMessage =
     }
   | { type: "palette"; items: PaletteItem[] }
   /** Source `.drawio` voisine du PNG `src` (`xml` absent : pas de diagramme), ou diagramme enregistré (`saved`). */
-  | { type: "drawio"; src: string; xml?: string; saved?: boolean };
+  | { type: "drawio"; src: string; xml?: string; saved?: boolean }
+  /** VS Code seulement : codoc est-il l'éditeur par défaut des `.md` ? (masque ou affiche le bouton). */
+  | { type: "defaultEditor"; on: boolean };
 
 /** Webview → extension. */
 export type WebviewMessage =
@@ -52,7 +54,9 @@ export type WebviewMessage =
   /** Lit le `.drawio` voisin du PNG `src` (relatif au document). Ex. `img/Archi.png` → `img/Archi.drawio`. */
   | { type: "drawioLoad"; src: string }
   /** Enregistre le diagramme modifié dans draw.io : `.drawio` (XML) et PNG (`png` : data URL). */
-  | { type: "drawioSave"; src: string; xml: string; png: string };
+  | { type: "drawioSave"; src: string; xml: string; png: string }
+  /** Fait de codoc l'éditeur par défaut des `.md` (réglage utilisateur ; sans effet sous IntelliJ). */
+  | { type: "setDefault" };
 
 /** Page → plugin IntelliJ (`codocBridge`, cf. CodocVisualEditor.java) : remplacement de lignes ou navigation. */
 export type JavaMessage =

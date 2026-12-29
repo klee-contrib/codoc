@@ -44,6 +44,7 @@ setCodocHost<EditorHost>({
 provideVsCodeApi((message: WebviewMessage) => {
   if (!isEditMessage(message)) {
     if (message.type === "ready") session.ready();
+    if (message.type === "setDefault") return; // propre à VS Code
     return toJava(message);
   }
   const edit = session.edit(message);

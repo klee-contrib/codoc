@@ -1,6 +1,8 @@
 // Sélection de bloc, poignée (déplacer, dupliquer, supprimer), clavier et presse-papiers.
 import { countLabel, current, DRAG_TYPE, dragGrip, extendSelect, multiSelected, select, selectedRanges, selectionSource, siblingBlocks, toggleSelect, tocButton } from "./block-select.js";
 import { blocks, button, docEl, handle, mediaBar, parseRange } from "./dom.js";
+import { layoutButton } from "./layout-ui.js";
+import { clipboardMarkdown } from "./paste.js";
 import { showMediaBar } from "./media.js";
 import { closeMenus } from "./palette-ui.js";
 import { editBlock, editText } from "./rich-edit.js";
@@ -77,9 +79,8 @@ export function initSelection(): void {
     countLabel,
     dragGrip,
     tocButton,
+    single(layoutButton),
     single(button("✎", "Modifier (double-clic, Entrée) — Ctrl+Entrée : en Markdown", () => current() && edit(current()!))),
-    single(button("↑", "Monter (Alt+↑)", () => move(-1))),
-    single(button("↓", "Descendre (Alt+↓)", () => move(1))),
     button("⧉", "Dupliquer (Ctrl+D)", () => duplicate()),
     button("⌫", "Supprimer (Suppr)", () => remove()),
   );
@@ -218,7 +219,8 @@ export function initSelection(): void {
   document.addEventListener("paste", (e) => {
     if (state.active && !state.editing && !typing(e.target)) return pasteCells(e);
     if (state.editing || typing(e.target) || state.active) return;
-    const text = e.clipboardData?.getData("text/plain");
+    // Tableau HTML (page web, assistant, tableur), TSV ou CSV : converti en tableau Markdown.
+    const text = clipboardMarkdown(e.clipboardData) ?? e.clipboardData?.getData("text/plain");
     if (!text?.trim()) return;
     e.preventDefault();
     send({ type: "insert", version: state.version, line: selectionEnd() ?? state.lines.length, text });

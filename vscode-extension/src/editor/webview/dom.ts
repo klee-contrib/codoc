@@ -44,9 +44,13 @@ export const mediaBar = h("div", { className: "codoc-media-bar" });
 document.body.append(mediaBar);
 export const grip = h("div", { className: "codoc-media-grip", title: "Glisser pour redimensionner" });
 document.body.append(grip);
+/** Barre d'un diagramme mermaid (nœud cliqué : texte, forme, couleurs ; conversion draw.io), remplie par mermaid-edit.ts. */
+export const mermaidBar = h("div", { className: "codoc-media-bar codoc-mermaid-bar" });
+document.body.append(mermaidBar);
 
 export function hideFloating(): void {
   handle.style.display = "none";
+  mermaidBar.style.display = "none";
   mediaBar.style.display = "none";
   grip.style.display = "none";
   tableBar.style.display = "none";

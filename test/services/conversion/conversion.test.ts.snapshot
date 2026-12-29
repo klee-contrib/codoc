@@ -8,8 +8,18 @@ exports[`conversion golden-master > confluence → markdown > adf-panel-note 1`]
 > Note **violette**
 `;
 
+exports[`conversion golden-master > confluence → markdown > adf-panel-note-wide 1`] = `
+> [note] {wide 1800}
+>
+> Large
+`;
+
 exports[`conversion golden-master > confluence → markdown > attachment-link 1`] = `
 Voir [la spec](<img/Spec v2.pdf>).
+`;
+
+exports[`conversion golden-master > confluence → markdown > classic-panel-preserved 1`] = `
+<div data-confluence-macro="PGFjOnN0cnVjdHVyZWQtbWFjcm8gYWM6bmFtZT0icGFuZWwiPjxhYzpwYXJhbWV0ZXIgYWM6bmFtZT0idGl0bGUiPlRpdHJlPC9hYzpwYXJhbWV0ZXI+PGFjOnBhcmFtZXRlciBhYzpuYW1lPSJib3JkZXJDb2xvciI+I2ZmMDAwMDwvYWM6cGFyYW1ldGVyPjxhYzpyaWNoLXRleHQtYm9keT48cD5DbGFzc2lxdWU8L3A+PC9hYzpyaWNoLXRleHQtYm9keT48L2FjOnN0cnVjdHVyZWQtbWFjcm8+"></div>
 `;
 
 exports[`conversion golden-master > confluence → markdown > code-in-html-table-nbsp 1`] = `
@@ -27,6 +37,30 @@ echo b
 
 exports[`conversion golden-master > confluence → markdown > color-span 1`] = `
 Texte <span style="color: rgb(255,86,48);">rouge</span> ici.
+`;
+
+exports[`conversion golden-master > confluence → markdown > custom-panel-atlassian-icon 1`] = `
+> [panel :triangular_flag: #EFFFD6] {wide 1800}
+>
+> Objectif **clair**
+>
+> > [info]
+> >
+> > Imbriqué
+`;
+
+exports[`conversion golden-master > confluence → markdown > custom-panel-unicode-color-plain 1`] = `
+> [panel 🚀]
+>
+> Fusée
+
+> [panel #E3FCEF]
+>
+> Vert
+
+> [panel]
+>
+> Nu
 `;
 
 exports[`conversion golden-master > confluence → markdown > del-underline 1`] = `
@@ -1092,8 +1126,16 @@ exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > 
 <blockquote data-macro-type="note"><p>Note <strong>violette</strong></p></blockquote>
 `;
 
+exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > adf-panel-note-wide 1`] = `
+<blockquote data-macro-type="note" data-block-width="wide 1800"><p>Large</p></blockquote>
+`;
+
 exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > attachment-link 1`] = `
 <p>Voir <a href="img/Spec v2.pdf">la spec</a>.</p>
+`;
+
+exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > classic-panel-preserved 1`] = `
+<div data-confluence-macro="PGFjOnN0cnVjdHVyZWQtbWFjcm8gYWM6bmFtZT0icGFuZWwiPjxhYzpwYXJhbWV0ZXIgYWM6bmFtZT0idGl0bGUiPlRpdHJlPC9hYzpwYXJhbWV0ZXI+PGFjOnBhcmFtZXRlciBhYzpuYW1lPSJib3JkZXJDb2xvciI+I2ZmMDAwMDwvYWM6cGFyYW1ldGVyPjxhYzpyaWNoLXRleHQtYm9keT48cD5DbGFzc2lxdWU8L3A+PC9hYzpyaWNoLXRleHQtYm9keT48L2FjOnN0cnVjdHVyZWQtbWFjcm8+"></div>
 `;
 
 exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > code-in-html-table-nbsp 1`] = `
@@ -1107,6 +1149,14 @@ echo b</code></pre>
 
 exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > color-span 1`] = `
 <p>Texte <span style="color: rgb(255,86,48);">rouge</span> ici.</p>
+`;
+
+exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > custom-panel-atlassian-icon 1`] = `
+<blockquote data-macro-type="panel" data-macro-title=":triangular_flag: #EFFFD6" data-block-width="wide 1800"><p>Objectif <strong>clair</strong></p><blockquote data-macro-type="info"><p>Imbriqué</p></blockquote></blockquote>
+`;
+
+exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > custom-panel-unicode-color-plain 1`] = `
+<blockquote data-macro-type="panel" data-macro-title="🚀"><p>Fusée</p></blockquote><blockquote data-macro-type="panel" data-macro-title="#E3FCEF"><p>Vert</p></blockquote><blockquote data-macro-type="panel"><p>Nu</p></blockquote>
 `;
 
 exports[`conversion golden-master > preprocessStorage (étape intermédiaire) > del-underline 1`] = `

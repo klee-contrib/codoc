@@ -1,6 +1,7 @@
 import {ConfluenceConfig} from '../../../types/codoc-types.js'
 import {ConfluenceHttp} from '../confluence-client.js'
 import {titleVariants} from '../utils/confluence-url.js'
+import {extractCursor} from './folders-client.js'
 
 export interface ConfluencePage {
   id: string
@@ -24,11 +25,8 @@ const APPEARANCE_KEYS = ['content-appearance-published', 'content-appearance-dra
 /** Propriétés de contenu qui portent l'emoji du titre (publiée et brouillon de l'éditeur). */
 const TITLE_EMOJI_KEYS = ['emoji-title-published', 'emoji-title-draft'] as const
 
-const PAGE_EXPAND = [
-  'body.storage,ancestors,version,space',
-  `metadata.properties.${APPEARANCE_KEYS[0]}`,
-  `metadata.properties.${TITLE_EMOJI_KEYS[0]}`,
-].join(',')
+/** Paramètres de `GET pages/{id}` : corps storage + propriétés (largeur, emoji du titre). */
+const PAGE_PARAMS = {'body-format': 'storage', 'include-properties': true}
 
 interface ConfluenceVersionResponse {
   id: string
@@ -42,9 +40,18 @@ interface ConfluenceVersionResponse {
 const CONFLICT_RETRIES = 3
 const CONFLICT_DELAY_MS = 700
 
+/** Garde-fou de pagination (tranches de 250). */
+const MAX_PAGES = 1000
+
+/**
+ * Pages Confluence via l'API v2 : les routes v1 `content` répondent 410 (retirées par Atlassian, site par site).
+ * Seul l'ajout de labels, sans équivalent v2, reste en v1.
+ */
 export class ConfluencePagesClient {
   /** Dernière version écrite par ce processus, par page : la relecture juste après un PUT peut être en retard. */
   private readonly written = new Map<string, number>()
+  private readonly spaceIds = new Map<string, Promise<string | undefined>>()
+  private readonly spaceKeys = new Map<string, Promise<string | undefined>>()
 
   constructor(
     private readonly http: ConfluenceHttp,
@@ -53,7 +60,7 @@ export class ConfluencePagesClient {
 
   async exists(id: string): Promise<boolean> {
     try {
-      await this.http.v1.get(`content/${id}`).json()
+      await this.http.v2.get(`pages/${id}`).json()
       return true
     } catch {
       return false
@@ -62,12 +69,7 @@ export class ConfluencePagesClient {
 
   async testConnection(): Promise<boolean> {
     try {
-      await this.http.v1.get('content', {
-        searchParams: {
-          limit: 1,
-        },
-      })
-
+      await this.http.v2.get('spaces', {searchParams: {limit: 1}})
       return true
     } catch {
       return false
@@ -75,25 +77,15 @@ export class ConfluencePagesClient {
   }
 
   async fetchPage(pageId: string): Promise<ConfluencePage> {
-    const data = await this.http.v1
-      .get(`content/${pageId}`, {
-        searchParams: {
-          expand: PAGE_EXPAND,
-        },
-      })
-      .json<any>()
-
-    return toConfluencePage(data)
+    const data = await this.http.v2.get(`pages/${pageId}`, {searchParams: PAGE_PARAMS}).json<any>()
+    return toConfluencePage(data, await this.spaceKey(data.spaceId))
   }
 
   /** Contenu d'une version passée de la page (base du merge 3-way du `sync`). */
   async fetchPageVersion(pageId: string, version: number): Promise<ConfluencePage> {
-    const data = await this.http.v1
-      .get(`content/${pageId}`, {
-        searchParams: {status: 'historical', version, expand: 'body.storage,ancestors,version'},
-      })
+    const data = await this.http.v2
+      .get(`pages/${pageId}`, {searchParams: {'body-format': 'storage', version}})
       .json<any>()
-
     return toConfluencePage(data)
   }
 
@@ -104,74 +96,39 @@ export class ConfluencePagesClient {
 
   /** Historique des versions (numéro + date ISO), plus récente en premier. */
   async listVersions(pageId: string): Promise<Array<{number: number; when: string}>> {
-    const results: Array<{number: number; when: string}> = []
-    const limit = 200
-    let start = 0
-
-    for (let page = 0; page < 100; page++) {
-      const data = await this.http.v1.get(`content/${pageId}/version`, {searchParams: {start, limit}}).json<any>()
-
-      const batch = data.results ?? []
-      results.push(...batch.map((v: any) => ({number: Number(v.number), when: String(v.when)})))
-
-      if (batch.length < limit) break
-      start += limit
-    }
-
-    return results.sort((a, b) => b.number - a.number)
+    const versions = await this.paginate(`pages/${pageId}/versions`)
+    return versions
+      .map((v) => ({number: Number(v.number), when: String(v.createdAt)}))
+      .sort((a, b) => b.number - a.number)
   }
 
+  /** Ancêtres (racine en premier) puis la page elle-même, avec leurs titres. */
   async fetchAncestors(pageId: string): Promise<Array<{id: string; title: string}>> {
-    const data = await this.http.v1
-      .get(`content/${pageId}`, {
-        searchParams: {
-          expand: 'ancestors',
-        },
-      })
-      .json<any>()
-
-    const ancestors = (data.ancestors ?? []).map((a: any) => ({
-      id: String(a.id),
-      title: a.title ?? String(a.id),
-    }))
-
-    return [
-      ...ancestors,
-      {
-        id: String(data.id),
-        title: data.title,
-      },
-    ]
+    const [page, data] = await Promise.all([
+      this.http.v2.get(`pages/${pageId}`).json<any>(),
+      this.http.v2.get(`pages/${pageId}/ancestors`, {searchParams: {limit: 250}}).json<any>(),
+    ])
+    const ancestors = await Promise.all(
+      (data.results ?? []).map(async (a: any) => {
+        const id = String(a.id)
+        return {id, title: (await this.titleOf(id, a.type)) ?? id}
+      }),
+    )
+    return [...ancestors, {id: String(page.id), title: page.title}]
   }
 
-  /** Suit la pagination `start`/`limit` de l'API v1 - sinon les dossiers de plus de 200 pages étaient tronqués silencieusement. */
+  /** Pages enfants directes, toutes tranches de pagination suivies. */
   async fetchChildren(pageId: string): Promise<Array<{id: string; title: string}>> {
-    const results: Array<{id: string; title: string}> = []
-    const limit = 200
-    let start = 0
-
-    for (let page = 0; page < 1000; page++) {
-      const data = await this.http.v1
-        .get(`content/${pageId}/child/page`, {
-          searchParams: {start, limit, expand: 'version'},
-        })
-        .json<any>()
-
-      const batch = data.results ?? []
-      results.push(...batch.map((p: any) => ({id: String(p.id), title: p.title})))
-
-      if (batch.length < limit) break
-      start += limit
-    }
-
-    return results
+    const children = await this.paginate(`pages/${pageId}/children`)
+    return children.map((p) => ({id: String(p.id), title: p.title}))
   }
 
   /** Titre et espace de la page `pageId`, ou undefined si elle est introuvable ou inaccessible. */
   async fetchPageRef(pageId: string): Promise<{title: string; spaceKey: string} | undefined> {
     try {
-      const data = await this.http.v1.get(`content/${pageId}`, {searchParams: {expand: 'space'}}).json<any>()
-      return data?.title && data.space?.key ? {title: data.title, spaceKey: data.space.key} : undefined
+      const data = await this.http.v2.get(`pages/${pageId}`).json<any>()
+      const spaceKey = await this.spaceKey(data?.spaceId)
+      return data?.title && spaceKey ? {title: data.title, spaceKey} : undefined
     } catch {
       return undefined
     }
@@ -179,15 +136,11 @@ export class ConfluencePagesClient {
 
   /** Page de titre `title` dans l'espace `spaceKey` (par défaut celui de la configuration). */
   async findByTitle(title: string, spaceKey: string = this.configuration.spaceKey) {
+    const spaceId = await this.spaceId(spaceKey)
+    if (!spaceId) return undefined
     for (const variant of titleVariants(title)) {
-      const data = await this.http.v1
-        .get('content', {
-          searchParams: {
-            title: variant,
-            spaceKey,
-            expand: 'version',
-          },
-        })
+      const data = await this.http.v2
+        .get('pages', {searchParams: {'space-id': spaceId, title: variant, status: 'current', limit: 1}})
         .json<any>()
 
       if (data.results?.[0]) {
@@ -196,16 +149,6 @@ export class ConfluencePagesClient {
     }
 
     return undefined
-  }
-
-  private async getVersion(pageId: string): Promise<ConfluenceVersionResponse> {
-    return this.http.v1
-      .get(`content/${pageId}`, {
-        searchParams: {
-          expand: 'version',
-        },
-      })
-      .json<ConfluenceVersionResponse>()
   }
 
   /** Fixe la largeur de la page (propriétés publiée et brouillon), sans réécrire celles déjà à jour. */
@@ -218,29 +161,11 @@ export class ConfluencePagesClient {
     await this.setProperties(pageId, TITLE_EMOJI_KEYS, emoji)
   }
 
-  private async setProperties(pageId: string, keys: readonly string[], value: string): Promise<void> {
-    for (const key of keys) {
-      const current = await this.http.v1
-        .get(`content/${pageId}/property/${key}`)
-        .json<{value: unknown; version: {number: number}}>()
-        .catch((error: any) => {
-          if (error.response?.status === 404) return undefined
-          throw error
-        })
-      if (current?.value === value) continue
-      await (current
-        ? this.http.v1.put(`content/${pageId}/property/${key}`, {
-            json: {key, value, version: {number: current.version.number + 1, minorEdit: true}},
-          })
-        : this.http.v1.post(`content/${pageId}/property`, {json: {key, value}}))
-    }
-  }
-
   async delete(pageId: string): Promise<void> {
-    await this.http.v1.delete(`content/${pageId}`)
+    await this.http.v2.delete(`pages/${pageId}`)
   }
 
-  /** Ajoute des labels à une page (n'écrase ni ne retire les existants - API additive). */
+  /** Ajoute des labels à une page (n'écrase ni ne retire les existants - API additive, sans équivalent v2). */
   async addLabels(pageId: string, labels: string[]): Promise<void> {
     if (!labels.length) return
     await this.http.v1.post(`content/${pageId}/label`, {
@@ -250,32 +175,18 @@ export class ConfluencePagesClient {
 
   async create(title: string, storageContent: string, parentId?: number) {
     const effectiveParent = parentId ?? this.configuration.defaultParentPageId
+    const spaceId = await this.spaceId(this.configuration.spaceKey)
+    if (!spaceId) throw new Error(`Espace "${this.configuration.spaceKey}" introuvable.`)
 
-    const payload: Record<string, unknown> = {
-      type: 'page',
-      title,
-      space: {
-        key: this.configuration.spaceKey,
-      },
-      body: {
-        storage: {
-          value: storageContent,
-          representation: 'storage',
+    return this.http.v2
+      .post('pages', {
+        json: {
+          spaceId,
+          status: 'current',
+          title,
+          ...(effectiveParent ? {parentId: String(effectiveParent)} : {}),
+          body: {representation: 'storage', value: storageContent},
         },
-      },
-    }
-
-    if (effectiveParent) {
-      payload.ancestors = [
-        {
-          id: String(effectiveParent),
-        },
-      ]
-    }
-
-    return this.http.v1
-      .post('content', {
-        json: payload,
       })
       .json<any>()
   }
@@ -294,63 +205,121 @@ export class ConfluencePagesClient {
     }
   }
 
-  private async put(pageId: string, title: string, storageContent: string, parentId?: number) {
-    const current = await this.getVersionNumber(pageId)
-
-    const effectiveParent = parentId ?? this.configuration.defaultParentPageId
-
-    const payload: Record<string, unknown> = {
-      id: pageId,
-      type: 'page',
-      title,
-      version: {
-        number: current + 1,
-      },
-      body: {
-        storage: {
-          value: storageContent,
-          representation: 'storage',
-        },
-      },
-    }
-
-    if (effectiveParent) {
-      payload.ancestors = [
-        {
-          id: String(effectiveParent),
-        },
-      ]
-    }
-
-    return this.http.v1
-      .put(`content/${pageId}`, {
-        json: payload,
-      })
-      .json<any>()
-  }
-
   async updateContent(pageId: string, storageContent: string) {
     const page = await this.getVersion(pageId)
 
     return this.update(pageId, page.title, storageContent)
   }
+
+  private async put(pageId: string, title: string, storageContent: string, parentId?: number) {
+    const current = await this.getVersionNumber(pageId)
+    const parent = parentId ?? this.configuration.defaultParentPageId
+    // Une page ne peut être son propre parent (400 en v2) : elle reste alors où elle est.
+    const effectiveParent = String(parent) === pageId ? undefined : parent
+
+    return this.http.v2
+      .put(`pages/${pageId}`, {
+        json: {
+          id: pageId,
+          status: 'current',
+          title,
+          ...(effectiveParent ? {parentId: String(effectiveParent)} : {}),
+          body: {representation: 'storage', value: storageContent},
+          version: {number: current + 1},
+        },
+      })
+      .json<any>()
+  }
+
+  private async getVersion(pageId: string): Promise<ConfluenceVersionResponse> {
+    return this.http.v2.get(`pages/${pageId}`).json<ConfluenceVersionResponse>()
+  }
+
+  private async setProperties(pageId: string, keys: readonly string[], value: string): Promise<void> {
+    for (const key of keys) {
+      const data = await this.http.v2.get(`pages/${pageId}/properties`, {searchParams: {key}}).json<any>()
+      const current: {id: string; value: unknown; version: {number: number}} | undefined = data.results?.[0]
+      if (current?.value === value) continue
+      await (current
+        ? this.http.v2.put(`pages/${pageId}/properties/${current.id}`, {
+            json: {key, value, version: {number: current.version.number + 1, message: ''}},
+          })
+        : this.http.v2.post(`pages/${pageId}/properties`, {json: {key, value}}))
+    }
+  }
+
+  /** Suit la pagination par curseur (`_links.next`) d'une liste v2. */
+  private async paginate(path: string): Promise<any[]> {
+    const results: any[] = []
+    let cursor: string | undefined
+    for (let page = 0; page < MAX_PAGES; page++) {
+      const data = await this.http.v2
+        .get(path, {searchParams: cursor ? {limit: 250, cursor} : {limit: 250}})
+        .json<any>()
+      results.push(...(data.results ?? []))
+      cursor = extractCursor(data._links?.next)
+      if (!cursor) break
+    }
+    return results
+  }
+
+  /** Titre d'un ancêtre (page ou dossier), undefined si illisible. */
+  private async titleOf(id: string, type: string | undefined): Promise<string | undefined> {
+    const route = type === 'folder' ? 'folders' : type === 'page' ? 'pages' : undefined
+    if (!route) return undefined
+    return this.http.v2
+      .get(`${route}/${id}`)
+      .json<any>()
+      .then((d) => (typeof d?.title === 'string' ? d.title : undefined))
+      .catch(() => undefined)
+  }
+
+  /** Identifiant v2 de l'espace `spaceKey` (mis en cache), undefined s'il est introuvable. */
+  private spaceId(spaceKey: string): Promise<string | undefined> {
+    let id = this.spaceIds.get(spaceKey)
+    if (!id) {
+      id = this.http.v2
+        .get('spaces', {searchParams: {keys: spaceKey, limit: 1}})
+        .json<any>()
+        .then((data) => (data.results?.[0]?.id ? String(data.results[0].id) : undefined))
+      this.spaceIds.set(spaceKey, id)
+    }
+    return id
+  }
+
+  /** Clé de l'espace d'identifiant v2 `spaceId` (mise en cache), undefined si illisible. */
+  private spaceKey(spaceId: unknown): Promise<string | undefined> {
+    if (spaceId === undefined || spaceId === null) return Promise.resolve(undefined)
+    const id = String(spaceId)
+    let key = this.spaceKeys.get(id)
+    if (!key) {
+      key = this.http.v2
+        .get(`spaces/${id}`)
+        .json<any>()
+        .then((data) => (data?.key ? String(data.key) : undefined))
+        .catch(() => undefined)
+      this.spaceKeys.set(id, key)
+    }
+    return key
+  }
 }
 
-function toConfluencePage(data: any): ConfluencePage {
+function toConfluencePage(data: any, spaceKey?: string): ConfluencePage {
   const storageXml = data.body?.storage?.value ?? ''
-  const parent = data.ancestors?.[data.ancestors.length - 1]
-  const appearance = data.metadata?.properties?.[APPEARANCE_KEYS[0]]?.value
-  const titleEmoji = data.metadata?.properties?.[TITLE_EMOJI_KEYS[0]]?.value
+  const properties: Array<{key?: string; value?: unknown}> = data.properties?.results ?? []
+  const property = (key: string) => properties.find((p) => p.key === key)?.value
+  const appearance = property(APPEARANCE_KEYS[0])
+  const titleEmoji = property(TITLE_EMOJI_KEYS[0])
 
   return {
     id: String(data.id),
     title: data.title,
     storageXml,
-    parentId: parent?.id ? parent.id : undefined,
+    parentId: data.parentId ? String(data.parentId) : undefined,
     hasImages: /ri:attachment/i.test(storageXml) || /ri:url/i.test(storageXml),
     version: typeof data.version?.number === 'number' ? data.version.number : undefined,
     appearance: typeof appearance === 'string' ? appearance : undefined,
     ...(typeof titleEmoji === 'string' && titleEmoji ? {titleEmoji} : {}),
-    ...(data.space?.key ? {spaceKey: String(data.space.key)} : {}),
+    ...(spaceKey ? {spaceKey} : {}),
   }
 }

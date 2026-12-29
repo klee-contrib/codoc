@@ -19,6 +19,8 @@ import {
 import {
   convertAdfPanels,
   convertSwaggerExtensions,
+  convertCustomPanels,
+  isConvertibleCustomPanel,
   preserveDrawioMacros,
   convertJiraElements,
   richMacroToBlockquote,
@@ -330,7 +332,11 @@ export function unknownMacroSpans(html: string): Array<[number, number]> {
   for (let start = html.indexOf("<ac:structured-macro", pos); start !== -1; start = html.indexOf("<ac:structured-macro", pos)) {
     const tagEnd = html.indexOf(">", start) + 1 || html.length;
     const open = html.slice(start, tagEnd);
-    if (KNOWN_MACRO_RE.test(open) || (EXCERPT_OPEN_RE.test(open) && isConvertibleExcerpt(html, start, tagEnd))) {
+    if (
+      KNOWN_MACRO_RE.test(open) ||
+      (EXCERPT_OPEN_RE.test(open) && isConvertibleExcerpt(html, start, tagEnd)) ||
+      isConvertibleCustomPanel(open, html.slice(tagEnd))
+    ) {
       pos = tagEnd; // macro connue : on descend dans son contenu
       continue;
     }
@@ -448,6 +454,7 @@ export function preprocessStorage(
     preserveDrawioMacros,
     (html) => convertJiraElements(html, jiraBase),
     convertTimeElements,
+    convertCustomPanels,
     convertRichBodyMacros,
     convertStatusMacros,
     convertCodeMacros,

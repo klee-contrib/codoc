@@ -140,6 +140,11 @@
         "category": "Codoc"
       },
       {
+        "command": "codoc.insert.panel-panel",
+        "title": "Insérer Panneau personnalisé",
+        "category": "Codoc"
+      },
+      {
         "command": "codoc.insert.expand",
         "title": "Insérer Bloc dépliable",
         "category": "Codoc"
@@ -635,88 +640,92 @@
           "group": "1_Panneaux@4"
         },
         {
-          "command": "codoc.insert.expand",
+          "command": "codoc.insert.panel-panel",
           "group": "1_Panneaux@5"
         },
         {
-          "command": "codoc.insert.quote",
+          "command": "codoc.insert.expand",
           "group": "1_Panneaux@6"
         },
         {
-          "command": "codoc.insert.layout-2",
-          "group": "2_Mise en page@7"
+          "command": "codoc.insert.quote",
+          "group": "1_Panneaux@7"
         },
         {
-          "command": "codoc.insert.layout-3",
+          "command": "codoc.insert.layout-2",
           "group": "2_Mise en page@8"
         },
         {
-          "command": "codoc.insert.toc",
+          "command": "codoc.insert.layout-3",
           "group": "2_Mise en page@9"
         },
         {
-          "command": "codoc.insert.excerpt",
+          "command": "codoc.insert.toc",
           "group": "2_Mise en page@10"
         },
         {
-          "command": "codoc.insert.status",
-          "group": "3_Texte et liens@11"
+          "command": "codoc.insert.excerpt",
+          "group": "2_Mise en page@11"
         },
         {
-          "command": "codoc.insert.date",
+          "command": "codoc.insert.status",
           "group": "3_Texte et liens@12"
         },
         {
-          "command": "codoc.insert.emoticon",
+          "command": "codoc.insert.date",
           "group": "3_Texte et liens@13"
         },
         {
-          "command": "codoc.insert.colored-text",
+          "command": "codoc.insert.emoticon",
           "group": "3_Texte et liens@14"
         },
         {
-          "command": "codoc.insert.mention",
+          "command": "codoc.insert.colored-text",
           "group": "3_Texte et liens@15"
         },
         {
-          "command": "codoc.insert.page-link",
+          "command": "codoc.insert.mention",
           "group": "3_Texte et liens@16"
         },
         {
-          "command": "codoc.insert.image",
+          "command": "codoc.insert.page-link",
           "group": "3_Texte et liens@17"
         },
         {
-          "command": "codoc.insert.attachment",
+          "command": "codoc.insert.image",
           "group": "3_Texte et liens@18"
         },
         {
-          "command": "codoc.insert.task-list",
-          "group": "4_Blocs@19"
+          "command": "codoc.insert.attachment",
+          "group": "3_Texte et liens@19"
         },
         {
-          "command": "codoc.insert.code",
+          "command": "codoc.insert.task-list",
           "group": "4_Blocs@20"
         },
         {
-          "command": "codoc.insert.mermaid",
+          "command": "codoc.insert.code",
           "group": "4_Blocs@21"
         },
         {
-          "command": "codoc.insert.openapi",
+          "command": "codoc.insert.mermaid",
           "group": "4_Blocs@22"
         },
         {
-          "command": "codoc.insert.jira-issue",
-          "group": "5_Jira et rapports@23"
+          "command": "codoc.insert.openapi",
+          "group": "4_Blocs@23"
         },
         {
-          "command": "codoc.insert.jira-chart",
+          "command": "codoc.insert.jira-issue",
           "group": "5_Jira et rapports@24"
         },
         {
-          "command": "codoc.insert.eazybi-report",
+          "command": "codoc.insert.jira-chart",
           "group": "5_Jira et rapports@25"
+        },
+        {
+          "command": "codoc.insert.eazybi-report",
+          "group": "5_Jira et rapports@26"
         }
       ],
       "commandPalette": [
@@ -778,6 +787,10 @@
         },
         {
           "command": "codoc.insert.panel-note",
+          "when": "editorLangId == markdown"
+        },
+        {
+          "command": "codoc.insert.panel-panel",
           "when": "editorLangId == markdown"
         },
         {

@@ -19,13 +19,18 @@ function columnWidths(ctl: TableCtl): number[] {
   });
 }
 
-/** Glisser le bord droit de la colonne `col` : aperçu en direct, puis largeurs enregistrées (`data-widths`). */
-function resizeColumn(ctl: TableCtl, col: number, x0: number): void {
-  const widths = columnWidths(ctl);
-  const start = widths[col];
+/** Largeur minimale d'une colonne redimensionnée, en pixels. */
+const MIN_COL = 80;
+
+/**
+ * Glisser horizontalement depuis `x0` : `next(dx)` donne les largeurs des colonnes, aperçu en direct (colgroup),
+ * puis largeurs enregistrées au relâchement (`data-widths`).
+ */
+function dragWidths(ctl: TableCtl, x0: number, next: (dx: number) => number[]): void {
   const { el } = ctl;
-  let moved = false;
-  const preview = () => {
+  let widths: number[] | undefined;
+  const move = (e: MouseEvent) => {
+    widths = next(e.clientX - x0);
     el.querySelector(":scope > colgroup")?.remove();
     el.prepend(h("colgroup", {}, ...widths.map((w) => {
       const c = h("col");
@@ -34,11 +39,6 @@ function resizeColumn(ctl: TableCtl, col: number, x0: number): void {
     })));
     Object.assign(el.style, { tableLayout: "fixed", width: `${widths.reduce((a, b) => a + b, 0)}px`, minWidth: "0" });
   };
-  const move = (e: MouseEvent) => {
-    moved = true;
-    widths[col] = Math.max(30, start + e.clientX - x0);
-    preview();
-  };
   document.body.style.cursor = "col-resize";
   document.addEventListener("mousemove", move);
   document.addEventListener(
@@ -46,10 +46,27 @@ function resizeColumn(ctl: TableCtl, col: number, x0: number): void {
     () => {
       document.removeEventListener("mousemove", move);
       document.body.style.cursor = "";
-      if (moved) tableOp(ctl, { op: "widths", widths }, state.active?.ctl === ctl ? state.active.anchor : undefined);
+      if (widths) tableOp(ctl, { op: "widths", widths }, state.active?.ctl === ctl ? state.active.anchor : undefined);
     },
     { once: true },
   );
+}
+
+/** Glisser le bord droit de la colonne `col`. */
+function resizeColumn(ctl: TableCtl, col: number, x0: number): void {
+  const widths = columnWidths(ctl).map(Math.round);
+  const start = widths[col];
+  dragWidths(ctl, x0, (dx) => widths.map((w, i) => (i === col ? Math.max(MIN_COL, Math.round(start + dx)) : w)));
+}
+
+/** Glisser le coin du cadre : toutes les colonnes s'élargissent (ou rétrécissent) proportionnellement. */
+function resizeTable(ctl: TableCtl, x0: number): void {
+  const widths = columnWidths(ctl);
+  const total = widths.reduce((a, b) => a + b, 0) || 1;
+  dragWidths(ctl, x0, (dx) => {
+    const factor = Math.max(total + dx, MIN_COL * widths.length) / total;
+    return widths.map((w) => Math.max(MIN_COL, Math.round(w * factor)));
+  });
 }
 
 export function decorateTable(ctl: TableCtl): void {
@@ -58,10 +75,19 @@ export function decorateTable(ctl: TableCtl): void {
   table.classList.add("codoc-table");
   const wrap = h("div", { className: "codoc-table-wrap" });
   table.replaceWith(wrap);
+  // Coin bas-droit du cadre : élargir ou rétrécir tout le tableau.
+  const sizer = h("div", { className: "codoc-table-sizer", title: "Glisser pour élargir ou rétrécir tout le tableau" });
+  sizer.addEventListener("mousedown", (e) => {
+    if (state.editing || e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    resizeTable(ctl, e.clientX);
+  });
   wrap.append(
     table,
     button("+", "Ajouter une colonne à droite", () => tableOp(ctl, { op: "insertCol", at: ctl.width }), "codoc-table-add codoc-add-col"),
     button("+", "Ajouter une ligne en bas", () => tableOp(ctl, { op: "insertRow", at: ctl.height }, { row: ctl.height, col: 0, edit: true }), "codoc-table-add codoc-add-row"),
+    sizer,
   );
   // Tableau Markdown de premier niveau : le conteneur porte `data-block` (sélection, édition brute).
   if (ctl.kind === "gfm" && table.dataset.block) {
@@ -81,8 +107,8 @@ export function decorateTable(ctl: TableCtl): void {
     const p = cell && ctl.pos(cell);
     if (!cell || !p) return undefined;
     const r = cell.getBoundingClientRect();
-    if (r.right - e.clientX <= 5) return p.col + cell.colSpan - 1;
-    return p.col > 0 && e.clientX - r.left <= 3 ? p.col - 1 : undefined;
+    if (r.right - e.clientX <= 6) return p.col + cell.colSpan - 1;
+    return p.col > 0 && e.clientX - r.left <= 4 ? p.col - 1 : undefined;
   };
   table.addEventListener("mousemove", (e) => {
     if (!state.editing && e.buttons === 0) table.style.cursor = edgeAt(e) === undefined ? "" : "col-resize";

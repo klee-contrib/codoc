@@ -57,25 +57,32 @@ const config: ConfluenceConfig = {
 }
 
 describe('ConfluencePagesClient.fetchChildren', () => {
-  it("suit la pagination start/limit jusqu'à un batch incomplet (garde-fou contre la troncature silencieuse à 200)", async () => {
-    const page1 = Array.from({length: 200}, (_, i) => ({id: String(i), title: `Page ${i}`}))
-    const page2 = [{id: '200', title: 'Page 200'}, {id: '201', title: 'Page 201'}]
+  it('suit la pagination par curseur (_links.next) jusqu’à la dernière tranche', async () => {
+    const page1 = Array.from({length: 250}, (_, i) => ({id: String(i), title: `Page ${i}`}))
+    const page2 = [{id: '250', title: 'Page 250'}, {id: '251', title: 'Page 251'}]
 
     const {http, calls} = fakeHttp({
-      get: (_path, _opts, callIndex) => ({results: callIndex === 0 ? page1 : page2}),
+      get: (_path, _opts, callIndex) =>
+        callIndex === 0
+          ? {results: page1, _links: {next: '/wiki/api/v2/pages/123/children?cursor=abc&limit=250'}}
+          : {results: page2, _links: {}},
     })
     const client = new ConfluencePagesClient(http, config)
 
     const result = await client.fetchChildren('123')
 
-    assert.strictEqual(result.length, 202)
+    assert.strictEqual(result.length, 252)
     assert.deepEqual(result[0], {id: '0', title: 'Page 0'})
-    assert.deepEqual(result[201], {id: '201', title: 'Page 201'})
+    assert.deepEqual(result[251], {id: '251', title: 'Page 251'})
 
     const getCalls = calls.filter((c) => c.method === 'GET')
-    assert.strictEqual(getCalls.length, 2)
-    assert.strictEqual(getCalls[0].opts.searchParams.start, 0)
-    assert.strictEqual(getCalls[1].opts.searchParams.start, 200)
+    assert.deepEqual(
+      getCalls.map((c) => [c.path, c.opts.searchParams.cursor]),
+      [
+        ['pages/123/children', undefined],
+        ['pages/123/children', 'abc'],
+      ],
+    )
   })
 
   it("s'arrête dès le premier batch incomplet (pas d'appel superflu)", async () => {
@@ -92,7 +99,8 @@ describe('ConfluencePagesClient.fetchChildren', () => {
 describe('ConfluencePagesClient.findByTitle', () => {
   it("essaie les variantes d'apostrophe dans l'ordre et s'arrête à la première trouvée", async () => {
     const {http, calls} = fakeHttp({
-      get: (_path, opts) => {
+      get: (path, opts) => {
+        if (path === "spaces") return {results: [{id: "7"}]}
         const variant = opts.searchParams.title as string
         return {results: variant.includes('’') ? [{id: '42', title: variant}] : []}
       },
@@ -102,7 +110,22 @@ describe('ConfluencePagesClient.findByTitle', () => {
     const result = await client.findByTitle("Guide de l'utilisateur")
 
     assert.deepEqual(result, {id: '42', title: "Guide de l’utilisateur"})
-    assert.strictEqual(calls.length, 2)
+    assert.deepEqual(
+      calls.map((c) => c.path),
+      ["spaces", "pages", "pages"],
+    )
+    assert.strictEqual(calls[1].opts.searchParams["space-id"], "7")
+  })
+
+  it("retourne undefined sans chercher de page si l'espace est introuvable", async () => {
+    const {http, calls} = fakeHttp({get: () => ({results: []})})
+    const client = new ConfluencePagesClient(http, config)
+
+    assert.strictEqual(await client.findByTitle("Titre", "XX"), undefined)
+    assert.deepEqual(
+      calls.map((c) => c.path),
+      ["spaces"],
+    )
   })
 
   it('retourne undefined si aucune variante ne matche', async () => {
@@ -137,23 +160,24 @@ describe('ConfluencePagesClient.exists / testConnection', () => {
 
 describe('ConfluencePagesClient.create', () => {
   it('utilise defaultParentPageId de la config si aucun parentId explicite', async () => {
-    const {http, calls} = fakeHttp({post: () => ({id: 'new-id'})})
+    const {http, calls} = fakeHttp({get: () => ({results: [{id: '7'}]}), post: () => ({id: 'new-id'})})
     const client = new ConfluencePagesClient(http, {...config, defaultParentPageId: '999'})
 
     await client.create('Titre', '<p/>')
 
     const postCall = calls.find((c) => c.method === 'POST')!
-    assert.deepEqual(postCall.opts.json.ancestors, [{id: '999'}])
+    assert.strictEqual(postCall.opts.json.parentId, '999')
+    assert.strictEqual(postCall.opts.json.spaceId, '7')
   })
 
   it('un parentId explicite prend le pas sur defaultParentPageId', async () => {
-    const {http, calls} = fakeHttp({post: () => ({id: 'new-id'})})
+    const {http, calls} = fakeHttp({get: () => ({results: [{id: '7'}]}), post: () => ({id: 'new-id'})})
     const client = new ConfluencePagesClient(http, {...config, defaultParentPageId: '999'})
 
     await client.create('Titre', '<p/>', 111)
 
     const postCall = calls.find((c) => c.method === 'POST')!
-    assert.deepEqual(postCall.opts.json.ancestors, [{id: '111'}])
+    assert.strictEqual(postCall.opts.json.parentId, '111')
   })
 })
 
@@ -210,34 +234,37 @@ describe('ConfluencePagesClient.update (versions)', () => {
 describe('ConfluencePagesClient : emoji du titre', () => {
   it('fetchPage le demande et le lit', async () => {
     const {http, calls} = fakeHttp({
-      get: () => ({
-        id: '1',
-        title: 'T',
-        version: {number: 3},
-        metadata: {properties: {'emoji-title-published': {value: '1f7e2'}}},
-      }),
+      get: (path) =>
+        path.startsWith('spaces/')
+          ? {key: 'SP'}
+          : {
+              id: '1',
+              title: 'T',
+              spaceId: '7',
+              version: {number: 3},
+              properties: {results: [{key: 'emoji-title-published', value: '1f7e2'}]},
+            },
     })
     const page = await new ConfluencePagesClient(http, config).fetchPage('1')
     assert.strictEqual(page.titleEmoji, '1f7e2')
-    assert.match(calls[0].opts.searchParams.expand, /metadata\.properties\.emoji-title-published/)
+    assert.strictEqual(calls[0].opts.searchParams['include-properties'], true)
   })
 
   it('setTitleEmoji : crée la propriété absente, met à jour l’autre, ignore celle déjà à jour', async () => {
-    const {http, calls} = fakeHttp({get: () => ({value: '1f44d', version: {number: 2}})})
-    const get = (http.v1 as any).get
-    ;(http.v1 as any).get = (path: string, opts?: any) => {
-      if (!path.endsWith('emoji-title-draft')) return get(path, opts)
-      calls.push({method: 'GET', path})
-      return {json: async () => Promise.reject(Object.assign(new Error('404'), {response: {status: 404}}))}
-    }
+    const {http, calls} = fakeHttp({
+      get: (_path, opts) =>
+        opts.searchParams.key === 'emoji-title-published'
+          ? {results: [{id: 'p1', value: '1f44d', version: {number: 2}}]}
+          : {results: []},
+    })
     await new ConfluencePagesClient(http, config).setTitleEmoji('1', '1f7e2')
     const writes = calls.filter((c) => c.method !== 'GET').map((c) => [c.method, c.path, c.opts.json])
     assert.deepEqual(writes, [
-      ['PUT', 'content/1/property/emoji-title-published', {key: 'emoji-title-published', value: '1f7e2', version: {number: 3, minorEdit: true}}],
-      ['POST', 'content/1/property', {key: 'emoji-title-draft', value: '1f7e2'}],
+      ['PUT', 'pages/1/properties/p1', {key: 'emoji-title-published', value: '1f7e2', version: {number: 3, message: ''}}],
+      ['POST', 'pages/1/properties', {key: 'emoji-title-draft', value: '1f7e2'}],
     ])
 
-    const {http: upToDate, calls: none} = fakeHttp({get: () => ({value: '1f7e2', version: {number: 1}})})
+    const {http: upToDate, calls: none} = fakeHttp({get: () => ({results: [{id: 'p', value: '1f7e2', version: {number: 1}}]})})
     await new ConfluencePagesClient(upToDate, config).setTitleEmoji('1', '1f7e2')
     assert.ok(none.every((c) => c.method === 'GET'))
   })

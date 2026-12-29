@@ -2,6 +2,7 @@
 // - `data-block="début-fin"` sur chaque bloc de premier niveau (lignes 0-based, fin exclue) ;
 // - `data-table="début-fin"` sur chaque tableau Markdown, quel que soit son niveau ;
 // - `data-html-table="début-fin"` sur le conteneur d'un tableau HTML de premier niveau (fusion de cellules…) ;
+// - `data-block` aussi sur une section en colonnes (`<!-- layout -->` … `<!-- /layout -->`), dont les blocs gardent le leur ;
 // - `data-line="n"` sur chaque élément de liste (cases à cocher) ;
 // - `data-text="début-fin"` sur chaque paragraphe et titre (édition en place), et de quoi retrouver le Markdown
 //   d'origine du contenu en ligne (`data-md`, `data-href`, `data-src`…, cf. webview/serialize.ts).
@@ -16,6 +17,8 @@ const CONTAINER_COMMENT = /^<!--\s*\/?(layout|column|toc|excerpt|jira-chart-prev
 const HTML_TABLE = /^<table\b/i;
 const TOC_OPEN = /^<!--\s*toc\b/;
 const TOC_CLOSE = /^<!--\s*\/toc\b/;
+const LAYOUT_OPEN = /^<!--\s*layout\b/;
+const LAYOUT_CLOSE = /^<!--\s*\/layout\b/;
 
 /** Résolution des images relatives (URI de webview), portée par `env`. */
 export interface SourceMapEnv {
@@ -68,6 +71,7 @@ export function sourceMap(md: MarkdownIt): MarkdownIt {
         i = groupHtmlTable(state.Token, tokens, i);
       }
       if (token.type === "html_block" && token.level === 0 && TOC_OPEN.test(token.content.trim())) i = groupToc(state.Token, tokens, i);
+      else if (token.type === "html_block" && token.level === 0 && LAYOUT_OPEN.test(token.content.trim())) i = groupLayout(state.Token, tokens, i);
     }
   });
 
@@ -148,6 +152,35 @@ function groupToc(TokenCtor: typeof Token, tokens: Token[], first: number): numb
   tokens.splice(last + 1, 0, close);
   tokens.splice(first, 0, open);
   return last + 2;
+}
+
+/**
+ * Section en colonnes `<!-- layout … -->` … `<!-- /layout -->` : enveloppée dans un bloc (sélection, suppression,
+ * type et largeur, cf. webview/layout-ui.ts) ; ses blocs intérieurs restent des blocs. Renvoie l'index du jeton
+ * d'ouverture, pour que la boucle traite ensuite le contenu (sections imbriquées comprises).
+ */
+function groupLayout(TokenCtor: typeof Token, tokens: Token[], first: number): number {
+  let depth = 0;
+  let last = -1;
+  for (let j = first; j < tokens.length; j++) {
+    const t = tokens[j];
+    if (t.type !== "html_block" || t.level !== 0) continue;
+    const content = t.content.trim();
+    if (LAYOUT_OPEN.test(content)) depth++;
+    else if (LAYOUT_CLOSE.test(content) && --depth === 0) {
+      last = j;
+      break;
+    }
+  }
+  if (last < 0 || !tokens[first].map || !tokens[last].map) return first;
+  const range = `${tokens[first].map![0]}-${tokens[last].map![1]}`;
+  const open = new TokenCtor("html_block", "", 0);
+  open.content = `<div class="codoc-layout-block" data-block="${range}">\n`;
+  const close = new TokenCtor("html_block", "", 0);
+  close.content = "</div>\n";
+  tokens.splice(last + 1, 0, close);
+  tokens.splice(first, 0, open);
+  return first + 1;
 }
 
 /**

@@ -27,6 +27,7 @@ const EXPECTED: Record<string, RegExp[]> = {
   'panel-warning': [/ac:name="note"/, /ac:name="title">Titre</],
   'panel-error': [/ac:name="warning"/, /ac:name="title">Titre</],
   'panel-note': [/<ac:adf-node type="panel"><ac:adf-attribute key="panel-type">note</, /<p>Contenu<\/p>/],
+  'panel-panel': [/ac:name="panel"/, /ac:name="panelIconId">atlassian-triangular_flag</, /ac:name="bgColor">#EFFFD6</, /<p>Contenu<\/p>/],
   expand: [/ac:name="expand"/, /ac:name="title">Titre</],
   quote: [/<blockquote>\s*<p>Texte cité<\/p>\s*<\/blockquote>/],
   'layout-2': [/<ac:layout-section ac:type="two_equal" ac:breakout-mode="default">/, /Colonne 1[\s\S]*<\/ac:layout-cell>\s*<ac:layout-cell>\s*<p>Colonne 2/],

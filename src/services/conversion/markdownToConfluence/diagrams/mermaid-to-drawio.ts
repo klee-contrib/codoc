@@ -13,11 +13,12 @@ import {escapeAttr} from '../../shared/xml-escaping.js'
 interface Node {
   id: string
   label: string // HTML (peut contenir <b>, <br/>, <a>)
-  shape: 'rect' | 'stadium'
+  shape: NodeShape
   group: number // index de subgraph (-1 si aucun)
   link?: string // URL (directive click)
   fill?: string // couleur de remplissage (directive style)
   stroke?: string
+  color?: string // couleur du texte (directive style `color:`)
   dashed?: boolean // bordure en pointillés (directive style/classDef `stroke-dasharray`)
   size?: {width: number; height: number} // estimé depuis le texte (mode dagre uniquement) - voir estimateNodeSize
 }
@@ -32,7 +33,14 @@ interface Edge {
   to: string
   label?: string
   dashed?: boolean // ligne en pointillés (flèche mermaid `-.->`, ex. renvoi inter-domaines comu-tools)
+  thick?: boolean // trait épais (`==>`)
+  head?: 'none' | 'oval' | 'cross' // pointe d'arrivée autre que la flèche par défaut (`---`, `--o`, `--x`)
+  bothWays?: boolean // pointe aussi au départ (`<-->`)
 }
+
+type NodeShape =
+  | 'rect' | 'round' | 'stadium' | 'subroutine' | 'cylinder' | 'circle' | 'double-circle' | 'asymmetric'
+  | 'rhombus' | 'hexagon' | 'parallelogram' | 'parallelogram-alt' | 'trapezoid' | 'trapezoid-alt'
 
 interface ParsedGraph {
   groups: Group[]
@@ -46,13 +54,6 @@ interface ParsedGraph {
 
 const RE_DIRECTION = /^(?:graph|flowchart)\s+(LR|RL|TB|TD|BT)/
 const RE_SUBGRAPH = /^subgraph\s+(\w+)(?:\["([^"]*)"\])?/
-const RE_NODE_STADIUM = /^(\w+)\(\["([\s\S]*)"\]\)$/
-const RE_NODE_RECT = /^(\w+)\["([\s\S]*)"\]$/
-const RE_EDGE = /^(\w+)\s*-->\s*(\w+)$/
-const RE_EDGE_PIPE_LABEL = /^(\w+)\s*-->\s*\|([^|]*)\|\s*(\w+)$/
-const RE_EDGE_MID_LABEL = /^(\w+)\s*--(?!>)\s*(.+?)\s*-->\s*(\w+)$/
-// Flèche en pointillés (ex. renvoi inter-domaines comu-tools) - sans libellé, seule variante émise à ce jour.
-const RE_EDGE_DASHED = /^(\w+)\s*-\.->\s*(\w+)$/
 const RE_CLICK = /^click\s+(\w+)\s+href\s+"([^"]+)"/
 const RE_STYLE = /^style\s+(\w+)\s+(.+)$/
 const RE_CLASS_DEF = /^classDef\s+(\w+)\s+(.+)$/
@@ -71,13 +72,144 @@ const RE_UML_STEREOTYPE = /^(?:<<(\w+)>>|&lt;&lt;(\w+)&gt;&gt;)$/
 const RE_UML_ASSOC = /^(\w+)\s+"([^"]*)"\s*-->\s*"([^"]*)"\s*(\w+)$/
 const RE_UML_INHERIT = /^(\w+)\s*<\|--\s*(\w+)$/
 
-interface FillStroke {fill?: string; stroke?: string; dashed?: boolean}
+// ─── Instructions flowchart : `A[x] --> B & C -->|oui| D{y}`, nœuds inline et arêtes chaînées ───
+
+// Délimiteurs de forme, les plus longs d'abord (`((` avant `(`). Plusieurs entrées peuvent partager
+// une ouverture (`[/` : parallélogramme `/]` ou trapèze `\]`).
+const SHAPE_DELIMITERS: ReadonlyArray<[open: string, close: string, shape: NodeShape]> = [
+  ['(((', ')))', 'double-circle'],
+  ['([', '])', 'stadium'],
+  ['[[', ']]', 'subroutine'],
+  ['[(', ')]', 'cylinder'],
+  ['((', '))', 'circle'],
+  ['{{', '}}', 'hexagon'],
+  ['[/', '/]', 'parallelogram'],
+  ['[/', '\\]', 'trapezoid'],
+  ['[\\', '\\]', 'parallelogram-alt'],
+  ['[\\', '/]', 'trapezoid-alt'],
+  ['>', ']', 'asymmetric'],
+  ['[', ']', 'rect'],
+  ['(', ')', 'round'],
+  ['{', '}', 'rhombus'],
+]
+const BRACKETS = '[](){}'
+const RE_NODE_ID = /[\p{L}\p{N}_]+/uy
+const RE_NODE_CLASS = /:::([\w-]+)/y
+const RE_AMP = /\s*&\s*/y
+// `-- texte -->`, `== texte ==>`, `-. texte .->` (libellé au milieu).
+const RE_LINK_MID = /\s*(<?)(--|==|-\.)\s+(\S.*?)\s+(-{2,}|={2,}|\.-+)([>ox]?)\s*/y
+// `-->`, `---`, `==>`, `-.->`, `<-->`, `--o`… suivi d'un éventuel `|libellé|`.
+const RE_LINK = /\s*(<?)(-{2,}|={2,}|-?\.+-)([>ox]?)\s*(?:\|([^|]*)\|\s*)?/y
+
+interface StatementNode {id: string; label?: string; shape?: NodeShape; className?: string}
+interface Statement {groups: StatementNode[][]; links: Omit<Edge, 'from' | 'to'>[]}
+
+function matchAt(re: RegExp, s: string, pos: number): RegExpExecArray | null {
+  re.lastIndex = pos
+  return re.exec(s)
+}
+
+/** Forme + libellé juste après l'identifiant (`[x]`, `{{"x"}}`, `[/x\]`…), ou undefined. */
+function readShape(s: string, pos: number): {label: string; shape: NodeShape; end: number} | undefined {
+  for (const [open, close, shape] of SHAPE_DELIMITERS) {
+    if (!s.startsWith(open, pos)) continue
+    const start = pos + open.length
+    if (s[start] === '"') {
+      // Libellé entre guillemets : le guillemet fermant est celui suivi du délimiteur (guillemets internes tolérés).
+      let q = s.indexOf('"', start + 1)
+      while (q >= 0 && !s.startsWith(close, q + 1)) q = s.indexOf('"', q + 1)
+      if (q >= 0) return {label: s.slice(start + 1, q), shape, end: q + 1 + close.length}
+      continue
+    }
+    // Libellé nu : s'arrête au premier crochet/parenthèse/accolade, qui doit appartenir au délimiteur fermant.
+    let b = start
+    while (b < s.length && !BRACKETS.includes(s[b])) b++
+    const k = [...close].findIndex((c) => BRACKETS.includes(c))
+    const closeAt = b - k
+    if (closeAt >= start && s.startsWith(close, closeAt)) return {label: s.slice(start, closeAt).trim(), shape, end: closeAt + close.length}
+  }
+  return undefined
+}
+
+function readNode(s: string, pos: number): {node: StatementNode; end: number} | undefined {
+  const id = matchAt(RE_NODE_ID, s, pos)
+  if (!id) return undefined
+  const node: StatementNode = {id: id[0]}
+  let end = pos + id[0].length
+  const shape = readShape(s, end)
+  if (shape) {
+    node.label = shape.label
+    node.shape = shape.shape
+    end = shape.end
+  }
+  const cls = matchAt(RE_NODE_CLASS, s, end)
+  if (cls) {
+    node.className = cls[1]
+    end += cls[0].length
+  }
+  return {node, end}
+}
+
+function linkOf(tail: string, op: string, head: string, label: string | undefined): Omit<Edge, 'from' | 'to'> {
+  const link: Omit<Edge, 'from' | 'to'> = {}
+  if (label?.trim()) link.label = label.trim()
+  if (op.includes('.')) link.dashed = true
+  if (op.includes('=')) link.thick = true
+  if (head !== '>') link.head = head === 'o' ? 'oval' : head === 'x' ? 'cross' : 'none'
+  if (tail) link.bothWays = true
+  return link
+}
+
+/** Analyse une instruction complète ; undefined si elle n'est pas entièrement reconnue. */
+function parseStatement(s: string): Statement | undefined {
+  const groups: StatementNode[][] = []
+  const links: Statement['links'] = []
+  let pos = 0
+  for (;;) {
+    const group: StatementNode[] = []
+    for (;;) {
+      const read = readNode(s, pos)
+      if (!read) return undefined
+      group.push(read.node)
+      pos = read.end
+      const amp = matchAt(RE_AMP, s, pos)
+      if (!amp) break
+      pos += amp[0].length
+    }
+    groups.push(group)
+    if (pos >= s.length) return {groups, links}
+    const mid = matchAt(RE_LINK_MID, s, pos)
+    const link = mid ?? matchAt(RE_LINK, s, pos)
+    if (!link) return undefined
+    links.push(mid ? linkOf(mid[1], mid[2] + mid[4], mid[5], mid[3]) : linkOf(link[1], link[2], link[3], link[4]))
+    pos += link[0].length
+  }
+}
+
+/** Découpe une ligne sur les `;` hors guillemets (`A-->B; B-->C`). */
+function splitStatements(line: string): string[] {
+  const out: string[] = []
+  let quoted = false
+  let start = 0
+  for (let i = 0; i < line.length; i++) {
+    if (line[i] === '"') quoted = !quoted
+    else if (line[i] === ';' && !quoted) {
+      out.push(line.slice(start, i))
+      start = i + 1
+    }
+  }
+  out.push(line.slice(start))
+  return out.map((s) => s.trim()).filter(Boolean)
+}
+
+interface FillStroke {fill?: string; stroke?: string; color?: string; dashed?: boolean}
 
 /** Extrait `fill`, `stroke` et `stroke-dasharray` d'une chaîne de directive style (`fill:#xxx,stroke:#yyy,…`). */
 function parseFillStroke(directive: string): FillStroke {
   return {
     fill: directive.match(/fill:\s*([^,;]+)/)?.[1]?.trim(),
     stroke: directive.match(/stroke:\s*([^,;]+)/)?.[1]?.trim(),
+    color: directive.match(/(?:^|[,;\s])color:\s*([^,;]+)/)?.[1]?.trim(),
     // `|| undefined` important, pas cosmétique : sans lui, un style qui NE mentionne PAS
     // stroke-dasharray renverrait `dashed: false` (pas `undefined`), ce qui casserait la priorité
     // `inline?.dashed ?? fromClass?.dashed` ci-dessous (un style inline sans rapport avec le
@@ -87,12 +219,12 @@ function parseFillStroke(directive: string): FillStroke {
 }
 
 /** Dispatch selon le type de diagramme, détecté sur sa première ligne significative. */
-function parseMermaid(mermaid: string): ParsedGraph {
+function parseMermaid(mermaid: string, implicitNodes: boolean): ParsedGraph {
   const firstLine = mermaid
     .split('\n')
     .map((l) => l.trim())
     .find((l) => l && !l.startsWith('%%'))
-  return firstLine && RE_CLASSDIAGRAM_HEADER.test(firstLine) ? parseClassDiagram(mermaid) : parseFlowchart(mermaid)
+  return firstLine && RE_CLASSDIAGRAM_HEADER.test(firstLine) ? parseClassDiagram(mermaid) : parseFlowchart(mermaid, implicitNodes)
 }
 
 /** Cardinalités d'une association (`"0..1" --> "0..*"`) → libellé unique au milieu de l'arête. */
@@ -187,7 +319,7 @@ function parseClassDiagram(mermaid: string): ParsedGraph {
   return {groups: [], nodes, edges: validEdges, direction: 'LR', droppedEdges}
 }
 
-function parseFlowchart(mermaid: string): ParsedGraph {
+function parseFlowchart(mermaid: string, implicitNodes: boolean): ParsedGraph {
   const groups: Group[] = []
   const nodes: Node[] = []
   const edges: Edge[] = []
@@ -197,6 +329,11 @@ function parseFlowchart(mermaid: string): ParsedGraph {
   const classDefs = new Map<string, FillStroke>()
   const nodeClasses = new Map<string, string>() // nodeId → className
   const nodeById = new Map<string, Node>()
+  const implicit = new Map<string, Node>() // nœuds référencés sans forme ni libellé
+  const declare = (n: Node): void => {
+    nodes.push(n)
+    nodeById.set(n.id, n)
+  }
   let direction = 'LR'
   let currentGroup = -1
 
@@ -252,43 +389,35 @@ function parseFlowchart(mermaid: string): ParsedGraph {
       continue
     }
 
-    const pipeLabel = line.match(RE_EDGE_PIPE_LABEL)
-    const midLabel = pipeLabel ? null : line.match(RE_EDGE_MID_LABEL)
-    const labelled = pipeLabel ?? midLabel
-    if (labelled) {
-      edges.push({from: labelled[1], to: labelled[3], label: labelled[2].trim() || undefined})
-      continue
-    }
-
-    const edge = line.match(RE_EDGE)
-    if (edge) {
-      edges.push({from: edge[1], to: edge[2]})
-      continue
-    }
-
-    const dashedEdge = line.match(RE_EDGE_DASHED)
-    if (dashedEdge) {
-      edges.push({from: dashedEdge[1], to: dashedEdge[2], dashed: true})
-      continue
-    }
-
-    const stadium = line.match(RE_NODE_STADIUM)
-    const rect = stadium ? null : line.match(RE_NODE_RECT)
-    const m = stadium ?? rect
-    if (m) {
-      const node: Node = {id: m[1], label: m[2], shape: stadium ? 'stadium' : 'rect', group: currentGroup}
-      nodes.push(node)
-      nodeById.set(node.id, node)
-      continue
-    }
-
-    // `.->` couvre aussi une variante pointillée avec libellé (ex. `A -. texte .-> B`), non supportée à ce
-    // jour (aucun usage actuel) - signalée plutôt que silencieusement perdue, comme les autres arêtes non
-    // reconnues ci-dessous.
-    if (line.includes('-->') || line.includes('.->')) {
-      unparsedEdgeLines.push(line)
+    for (const statement of splitStatements(line)) {
+      const parsed = parseStatement(statement)
+      if (!parsed) {
+        // Instruction non reconnue évoquant une arête : signalée plutôt que silencieusement perdue.
+        if (/--|==|\.-/.test(statement)) unparsedEdgeLines.push(statement)
+        continue
+      }
+      for (const group of parsed.groups) {
+        for (const n of group) {
+          if (n.className) nodeClasses.set(n.id, n.className)
+          const existing = nodeById.get(n.id)
+          if (n.shape) {
+            // Définition (forme + libellé) : la dernière l'emporte, comme dans Mermaid.
+            if (existing) Object.assign(existing, {label: n.label ?? '', shape: n.shape})
+            else declare({id: n.id, label: n.label ?? '', shape: n.shape, group: currentGroup})
+          } else if (!existing && !implicit.has(n.id)) {
+            implicit.set(n.id, {id: n.id, label: n.id, shape: 'rect', group: currentGroup})
+          }
+        }
+      }
+      parsed.links.forEach((link, i) => {
+        for (const from of parsed.groups[i]) for (const to of parsed.groups[i + 1]) edges.push({from: from.id, to: to.id, ...link})
+      })
     }
   }
+
+  // Nœuds seulement référencés (`A --> B` sans `B[…]`) : déclarés avec leur identifiant comme libellé
+  // si demandé (rendu fidèle à Mermaid), sinon laissés de côté et signalés via les arêtes ignorées.
+  if (implicitNodes) for (const n of implicit.values()) if (!nodeById.has(n.id)) declare(n)
 
   for (const [id, url] of links) {
     const n = nodeById.get(id)
@@ -301,6 +430,7 @@ function parseFlowchart(mermaid: string): ParsedGraph {
     const fromClass = className ? classDefs.get(className) : undefined
     n.fill = inline?.fill ?? fromClass?.fill
     n.stroke = inline?.stroke ?? fromClass?.stroke
+    n.color = inline?.color ?? fromClass?.color
     n.dashed = inline?.dashed ?? fromClass?.dashed
   }
 
@@ -310,7 +440,7 @@ function parseFlowchart(mermaid: string): ParsedGraph {
       const missing = [e.from, e.to].filter((id) => !known.has(id))
       return `arête "${e.from} --> ${e.to}" ignorée : nœud(s) non déclaré(s) (${missing.join(', ')}) - déclarez-les avec ${missing[0]}["label"]`
     }),
-    ...unparsedEdgeLines.map((line) => `ligne ignorée (syntaxe d'arête non reconnue, ex. arêtes chaînées ou label avec "|") : "${line}"`),
+    ...unparsedEdgeLines.map((line) => `ligne ignorée (syntaxe d'arête non reconnue, ex. label avec "|") : "${line}"`),
   ]
 
   return {groups, nodes, edges: validEdges, direction, droppedEdges}
@@ -401,7 +531,7 @@ function dagreLevelPositions(nodes: Node[], edges: Edge[], direction: string, lo
   g.setDefaultEdgeLabel(() => ({}))
 
   for (const node of nodes) {
-    node.size = estimateNodeSize(node.label)
+    node.size = sizeForShape(estimateNodeSize(node.label), node.shape)
     g.setNode(node.id, {width: node.size.width, height: node.size.height})
   }
   // `edges` vient toujours de parseMermaid() (validEdges, déjà filtré par splitValidEdges) - pas
@@ -443,12 +573,51 @@ function edgeAnchorStyle(direction: string): string {
 }
 
 // Couleur du `style`/`classDef` mermaid source → fillColor, sinon défaut draw.io neutre.
+const SHAPE_STYLES: Record<NodeShape, string> = {
+  rect: 'rounded=0;',
+  round: 'rounded=1;',
+  stadium: 'rounded=1;arcSize=50;',
+  subroutine: 'shape=process;backgroundOutline=1;',
+  cylinder: 'shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=10;',
+  circle: 'ellipse;',
+  'double-circle': 'ellipse;shape=doubleEllipse;',
+  asymmetric: 'shape=step;perimeter=stepPerimeter;fixedSize=1;size=15;',
+  rhombus: 'rhombus;',
+  hexagon: 'shape=hexagon;perimeter=hexagonPerimeter2;fixedSize=1;size=15;',
+  parallelogram: 'shape=parallelogram;perimeter=parallelogramPerimeter;fixedSize=1;size=15;',
+  'parallelogram-alt': 'shape=parallelogram;perimeter=parallelogramPerimeter;fixedSize=1;size=15;flipH=1;',
+  trapezoid: 'shape=trapezoid;perimeter=trapezoidPerimeter;fixedSize=1;size=15;flipV=1;',
+  'trapezoid-alt': 'shape=trapezoid;perimeter=trapezoidPerimeter;fixedSize=1;size=15;',
+}
+
 function styleFor(node: Node): string {
   const base = 'whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=11;'
-  const rounded = node.shape === 'stadium' ? 'rounded=1;arcSize=50;' : 'rounded=0;'
+  const shape = SHAPE_STYLES[node.shape]
   const dash = node.dashed ? 'dashed=1;' : ''
-  if (node.fill) return `${rounded}${base}fillColor=${node.fill};strokeColor=${node.stroke ?? '#666666'};${dash}`
-  return `${rounded}${base}${dash}` // pas de couleur déclarée → couleurs draw.io par défaut
+  const font = node.color ? `fontColor=${node.color};` : ''
+  if (node.fill) return `${shape}${base}fillColor=${node.fill};strokeColor=${node.stroke ?? '#666666'};${dash}${font}`
+  const stroke = node.stroke ? `strokeColor=${node.stroke};` : ''
+  return `${shape}${base}${stroke}${dash}${font}` // pas de remplissage déclaré → couleurs draw.io par défaut
+}
+
+/** Losange, cercle, hexagone : le texte n'occupe qu'une partie de la forme, qui doit donc grandir. */
+function sizeForShape(size: {width: number; height: number}, shape: NodeShape): {width: number; height: number} {
+  if (shape === 'rhombus') return {width: Math.round(size.width * 1.4), height: Math.round(size.height * 1.8)}
+  if (shape === 'circle' || shape === 'double-circle') {
+    const d = Math.max(size.width, size.height)
+    return {width: d, height: d}
+  }
+  if (shape === 'hexagon' || shape.startsWith('parallelogram') || shape.startsWith('trapezoid')) return {...size, width: size.width + 30}
+  return size
+}
+
+/** Variantes de trait et de pointes (`==>`, `---`, `--o`, `<-->`, `-.->`). */
+function edgeStyleExtras(e: Edge): string {
+  let extra = e.dashed ? 'dashed=1;' : ''
+  if (e.thick) extra += 'strokeWidth=2;'
+  if (e.head) extra += `endArrow=${e.head === 'none' ? 'none' : e.head === 'oval' ? 'oval;endFill=0' : 'cross'};`
+  if (e.bothWays) extra += 'startArrow=block;'
+  return extra
 }
 
 function nodeCell(node: Node, pos: Pos, lo: DrawioLayout): string {
@@ -496,9 +665,14 @@ export interface MermaidToDrawioResult {
   warnings: string[]
 }
 
-export function mermaidToDrawio(mermaid: string, diagramName = 'diagram'): MermaidToDrawioResult {
+export interface MermaidToDrawioOptions {
+  /** Déclare les nœuds seulement référencés (`A --> B` sans `B[…]`) avec leur identifiant pour libellé, comme Mermaid. Sinon leurs arêtes sont ignorées et signalées. */
+  implicitNodes?: boolean
+}
+
+export function mermaidToDrawio(mermaid: string, diagramName = 'diagram', options: MermaidToDrawioOptions = {}): MermaidToDrawioResult {
   const lo = DEFAULT_LAYOUT
-  const {groups, nodes, edges, direction, droppedEdges} = parseMermaid(mermaid)
+  const {groups, nodes, edges, direction, droppedEdges} = parseMermaid(mermaid, options.implicitNodes ?? false)
 
   // Subgraphs → colonnes par groupe (+ titres) ; sinon → layout dagre.
   const positions = groups.length ? columnPositions(nodes, lo) : dagreLevelPositions(nodes, edges, direction, lo)
@@ -509,7 +683,7 @@ export function mermaidToDrawio(mermaid: string, diagramName = 'diagram'): Merma
     cells.push(nodeCell(node, positions.get(node.id) ?? {x: MARGIN, y: MARGIN}, lo))
   }
   const baseEdgeStyle = edgeRouting() + edgeAnchorStyle(direction)
-  edges.forEach((e, i) => cells.push(edgeCell(e.from, e.to, i, e.dashed ? `${baseEdgeStyle}dashed=1;` : baseEdgeStyle, e.label)))
+  edges.forEach((e, i) => cells.push(edgeCell(e.from, e.to, i, baseEdgeStyle + edgeStyleExtras(e), e.label)))
 
   const xml = [
     `<mxfile host="app.diagrams.net" type="device">`,
